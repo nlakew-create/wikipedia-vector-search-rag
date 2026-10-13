@@ -3,4 +3,5 @@ MariaDB Bachelor Hackathon 2026 group project
 
 ## Status
 
-Project selection in progress.
+Selected project: Project 4 — Vector Search + RAG.
+Status: Initial setup and planning.
