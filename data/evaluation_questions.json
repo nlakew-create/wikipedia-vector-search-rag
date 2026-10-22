@@ -1,0 +1,42 @@
+[
+  {
+    "question": "What are Saturn's rings made of?",
+    "expected_articles": ["Saturn"]
+  },
+  {
+    "question": "Why is Venus hotter than Mercury?",
+    "expected_articles": ["Venus", "Mercury (planet)"]
+  },
+  {
+    "question": "How does the Sun produce energy?",
+    "expected_articles": ["Sun"]
+  },
+  {
+    "question": "What is Jupiter's Great Red Spot?",
+    "expected_articles": ["Jupiter"]
+  },
+  {
+    "question": "Why does Mars look red?",
+    "expected_articles": ["Mars"]
+  },
+  {
+    "question": "Why does Uranus rotate on its side?",
+    "expected_articles": ["Uranus"]
+  },
+  {
+    "question": "What is the largest moon of Neptune?",
+    "expected_articles": ["Neptune"]
+  },
+  {
+    "question": "Why are temperatures so different between day and night on Mercury?",
+    "expected_articles": ["Mercury (planet)"]
+  },
+  {
+    "question": "What makes Earth suitable for life?",
+    "expected_articles": ["Earth"]
+  },
+  {
+    "question": "What objects make up the Solar System?",
+    "expected_articles": ["Solar System"]
+  }
+]

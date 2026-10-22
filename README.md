@@ -224,3 +224,27 @@ This retrieves source passages. It does not generate an answer.
 When prompted for an article title, enter a title such as Saturn
 to search only that article, or press Enter to search all articles.
 The article filter and vector similarity search run in the same SQL query.
+
+## Initial search evaluation
+
+Run:
+
+```bash
+python src/evaluate_search.py
+```
+
+Questions and preliminary expected article labels are stored in
+data/evaluation_questions.json.
+
+Initial results on 10 articles and 908 chunks:
+- Questions: 10
+- Hit rate within the top 5 passages: 100%
+- Mean expected-article recall within the top 5 passages: 100%
+- Mean database request time: 78.4 ms
+- Median search time, including query embedding: 88.6 ms
+
+Model loading is excluded. Timings come from one local run and will vary.
+
+These are development questions with preliminary article labels.
+Article matches do not prove that retrieved passages answer the questions.
+A larger collection and independently checked questions are still needed.
