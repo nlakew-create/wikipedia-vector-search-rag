@@ -51,3 +51,32 @@ docker compose stop
 ```
 
 Keep `.env` private. Never commit it to Git.
+
+## Create the database tables
+
+With MariaDB running, copy the schema into the container:
+
+```bash
+docker compose cp sql/schema.sql mariadb:/tmp/schema.sql
+```
+
+Connect to the database:
+
+```bash
+docker compose exec mariadb mariadb -u wikiuser -p wikipedia
+```
+
+Enter your MARIADB_PASSWORD, then run:
+
+```sql
+SOURCE /tmp/schema.sql;
+SHOW TABLES;
+```
+
+Expected tables: articles, article_categories, and chunks.
+
+Leave the database console:
+
+```sql
+exit;
+```
