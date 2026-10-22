@@ -4,7 +4,57 @@ MariaDB Bachelor Hackathon 2026 group project
 ## Status
 
 Selected project: Project 4 — Vector Search + RAG.
-Status: Initial setup and planning.
+Status: MariaDB setup, article download, import, chunking, and embedding storage completed.
+Semantic search is next.
+
+## Required software
+
+- Git — to download the repository and share code changes.
+- Python 3.13 — to run the Python scripts.
+- Docker Desktop — to run MariaDB locally.
+- VS Code or another code editor — to edit project files.
+
+MariaDB runs inside Docker, so a separate MariaDB installation is not needed.
+
+## Get the project
+
+After accepting the GitHub repository invitation, run:
+
+```bash
+git clone https://github.com/nlakew-create/mariadb-hackathon-2026.git
+cd mariadb-hackathon-2026
+```
+
+## Set up Python
+
+Install Python 3.13.
+
+Open a terminal in the project folder and create a virtual environment:
+
+```bash
+python3 -m venv .venv
+```
+
+Activate it on macOS or Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Or on Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Install the required Python packages:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Repeat the activation step whenever you open a new terminal.
+Run the installation command again when requirements.txt changes.
 
 ## Run MariaDB locally
 
@@ -122,4 +172,28 @@ Each chunk contains up to 120 words, with 25 words repeated between
 consecutive chunks to preserve context.
 
 The initial 10 articles produced 908 chunks.
-Chunks will be stored in MariaDB after their embeddings are generated.
+
+
+## Generate and import embeddings
+
+We use sentence-transformers/all-MiniLM-L6-v2.
+It produces 384-dimensional embeddings, matching our VECTOR(384) column.
+
+Chunks contain up to 120 words with a 25-word overlap.
+Chunks are shortened when necessary to fit the model's 256-token limit.
+
+With the virtual environment active, run:
+
+```bash
+python src/chunk_articles.py
+python src/embed_chunks.py
+python src/import_chunks.py
+```
+
+The first run downloads the model. Embeddings are generated locally
+on the CPU in batches of 16 and normalized to unit length.
+
+The generated data/embedded_chunks.json file is excluded from Git.
+The import inserts new chunks and updates matching article/chunk pairs.
+
+Verified: 908 chunks from 10 articles stored in MariaDB.
