@@ -1,11 +1,13 @@
 # mariadb-hackathon-2026
 MariaDB Bachelor Hackathon 2026 group project
 
+
 ## Status
 
 Selected project: Project 4 — Vector Search + RAG.
-Status: MariaDB setup, article download, import, chunking, and embedding storage completed.
-Semantic search is next.
+Status: Article download, import, chunking, embedding storage, and basic semantic search completed.
+SQL filtering and search evaluation are next.
+
 
 ## Required software
 
@@ -15,6 +17,7 @@ Semantic search is next.
 - VS Code or another code editor — to edit project files.
 
 MariaDB runs inside Docker, so a separate MariaDB installation is not needed.
+
 
 ## Get the project
 
@@ -55,6 +58,7 @@ python -m pip install -r requirements.txt
 
 Repeat the activation step whenever you open a new terminal.
 Run the installation command again when requirements.txt changes.
+
 
 ## Run MariaDB locally
 
@@ -197,3 +201,22 @@ The generated data/embedded_chunks.json file is excluded from Git.
 The import inserts new chunks and updates matching article/chunk pairs.
 
 Verified: 908 chunks from 10 articles stored in MariaDB.
+
+## Search the articles
+
+With MariaDB running and the chunks and embeddings imported, run:
+
+```bash
+python src/search.py
+```
+
+Enter a question when prompted, for example:
+
+- What are Saturn's rings made of?
+- Why is Venus hotter than Mercury?
+
+The script returns the five closest passages using cosine vector
+distance, together with article titles and Wikipedia links.
+Lower distances indicate closer matches; they are not confidence scores.
+
+This retrieves source passages. It does not generate an answer.
