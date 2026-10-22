@@ -108,3 +108,18 @@ With the Python virtual environment active and dependencies installed:
 
 The download saves article text and metadata in `data/articles.json`.
 The import stores articles in MariaDB and skips articles already stored.
+
+## Split articles into chunks
+
+After importing the articles, run:
+
+```bash
+python src/chunk_articles.py
+```
+
+This reads articles from MariaDB and saves chunks in `data/chunks.json`.
+Each chunk contains up to 120 words, with 25 words repeated between
+consecutive chunks to preserve context.
+
+The initial 10 articles produced 908 chunks.
+Chunks will be stored in MariaDB after their embeddings are generated.
