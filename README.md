@@ -80,3 +80,31 @@ Leave the database console:
 ```sql
 exit;
 ```
+
+## Download and import Wikipedia articles
+
+Our initial collection contains 10 articles about the solar system.
+The article titles are listed in `data/article_titles.txt`.
+
+With the Python virtual environment active and dependencies installed:
+
+1. Download the articles:
+
+   ```bash
+   python src/fetch_articles.py
+   ```
+
+2. Start MariaDB:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Import the articles:
+
+   ```bash
+   python src/import_articles.py
+   ```
+
+The download saves article text and metadata in `data/articles.json`.
+The import stores articles in MariaDB and skips articles already stored.
