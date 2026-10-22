@@ -220,3 +220,7 @@ distance, together with article titles and Wikipedia links.
 Lower distances indicate closer matches; they are not confidence scores.
 
 This retrieves source passages. It does not generate an answer.
+
+When prompted for an article title, enter a title such as Saturn
+to search only that article, or press Enter to search all articles.
+The article filter and vector similarity search run in the same SQL query.

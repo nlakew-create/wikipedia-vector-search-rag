@@ -18,6 +18,10 @@ def main():
         print("Enter a question before searching.")
         return
 
+    article_title = input(
+        "Limit to an article title (Enter for all): "
+    ).strip()
+
     model = SentenceTransformer(MODEL_NAME, device="cpu")
 
     tokens = model.tokenizer.encode(question, truncation=False)
@@ -54,17 +58,18 @@ def main():
                     ) AS distance
                 FROM chunks AS c
                 JOIN articles AS a ON a.id = c.article_id
+                WHERE (%s = '' OR a.title = %s)
                 ORDER BY distance ASC
                 LIMIT 5
                 """,
-                (vector_text,),
+                (vector_text, article_title, article_title),
             )
             results = cursor.fetchall()
     finally:
         connection.close()
 
     if not results:
-        print("No stored chunks found. Import the chunks first.")
+        print("No matching chunks found. Check the article title.")
         return
 
     for rank, (title, url, content, distance) in enumerate(
