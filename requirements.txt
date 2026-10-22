@@ -1,2 +1,9 @@
+# This file lists the Python packages required for the project.
+# For other required software, such as Python, Git, and Docker Desktop,
+# follow the setup instructions in README.md.
+# Activate your virtual environment, then run:
+# python -m pip install -r requirements.txt
+
 PyMySQL==1.1.1
 python-dotenv==1.0.1
+sentence-transformers==6.1.0

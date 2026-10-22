@@ -1,5 +1,6 @@
 import json
 import os
+from transformers import AutoTokenizer
 from pathlib import Path
 
 import pymysql
@@ -11,6 +12,11 @@ load_dotenv(PROJECT_ROOT / ".env")
 CHUNK_SIZE = 120
 OVERLAP = 25
 
+TOKENIZER = AutoTokenizer.from_pretrained(
+    "sentence-transformers/all-MiniLM-L6-v2"
+)
+MAX_TOKENS = 256
+
 
 def split_text(text):
     words = text.split()
@@ -18,13 +24,29 @@ def split_text(text):
     start = 0
 
     while start < len(words):
-        end = start + CHUNK_SIZE
-        chunks.append(" ".join(words[start:end]))
+        end = min(start + CHUNK_SIZE, len(words))
 
-        if end >= len(words):
+        # Shorten this chunk until it fits the model.
+        while end > start:
+            piece = " ".join(words[start:end])
+            token_count = len(
+                TOKENIZER.encode(piece, truncation=False)
+            )
+
+            if token_count <= MAX_TOKENS:
+                break
+
+            end -= 1
+
+        if end == start:
+            raise ValueError("A single word exceeds the token limit.")
+
+        chunks.append(piece)
+
+        if end == len(words):
             break
 
-        start = end - OVERLAP
+        start = max(start + 1, end - OVERLAP)
 
     return chunks
 
