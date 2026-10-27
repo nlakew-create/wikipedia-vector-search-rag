@@ -248,3 +248,18 @@ Model loading is excluded. Timings come from one local run and will vary.
 These are development questions with preliminary article labels.
 Article matches do not prove that retrieved passages answer the questions.
 A larger collection and independently checked questions are still needed.
+
+## Expanded collection
+
+The collection now contains 30 astronomy articles and 2,202 embedded chunks.
+
+Using the same 10 development questions:
+- Hit rate within the top 5 passages: 100%
+- Mean expected-article recall: 100%
+- Mean database request time: 18.9 ms
+- Median search time, including query embedding: 15.8 ms
+
+These measurements come from one local run and exclude model loading.
+Timing differences may reflect caching and system conditions.
+Article matches do not establish answer accuracy.
+The questions still primarily cover the original 10 articles.
