@@ -1,5 +1,6 @@
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 
 import pymysql
@@ -11,23 +12,26 @@ MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 load_dotenv(PROJECT_ROOT / ".env")
 
 
-def main():
-    question = input("Enter your search question: ").strip()
+@lru_cache(maxsize=1)
+def get_model():
+    return SentenceTransformer(MODEL_NAME, device="cpu")
+
+
+def search_articles(question, article_title="", limit=5):
+    question = question.strip()
+    article_title = article_title.strip()
 
     if not question:
-        print("Enter a question before searching.")
-        return
+        raise ValueError("Enter a question before searching.")
 
-    article_title = input(
-        "Limit to an article title (Enter for all): "
-    ).strip()
+    if not isinstance(limit, int) or not 1 <= limit <= 20:
+        raise ValueError("The result limit must be between 1 and 20.")
 
-    model = SentenceTransformer(MODEL_NAME, device="cpu")
-
+    model = get_model()
     tokens = model.tokenizer.encode(question, truncation=False)
+
     if len(tokens) > model.max_seq_length:
-        print("Your question is too long. Try a shorter question.")
-        return
+        raise ValueError("Your question is too long. Try a shorter question.")
 
     embedding = model.encode(
         question,
@@ -43,6 +47,7 @@ def main():
         database="wikipedia",
         charset="utf8mb4",
         connect_timeout=10,
+        cursorclass=pymysql.cursors.DictCursor,
     )
 
     try:
@@ -50,6 +55,9 @@ def main():
             cursor.execute(
                 """
                 SELECT
+                    c.id AS chunk_id,
+                    c.article_id,
+                    c.chunk_index,
                     a.title,
                     a.url,
                     c.content,
@@ -60,25 +68,39 @@ def main():
                 JOIN articles AS a ON a.id = c.article_id
                 WHERE (%s = '' OR a.title = %s)
                 ORDER BY distance ASC
-                LIMIT 5
+                LIMIT %s
                 """,
-                (vector_text, article_title, article_title),
+                (vector_text, article_title, article_title, limit),
             )
-            results = cursor.fetchall()
+            return cursor.fetchall()
     finally:
         connection.close()
+
+
+def main():
+    question = input("Enter your search question: ")
+    article_title = input(
+        "Limit to an article title (Enter for all): "
+    )
+
+    try:
+        results = search_articles(question, article_title)
+    except ValueError as error:
+        print(error)
+        return
 
     if not results:
         print("No matching chunks found. Check the article title.")
         return
 
-    for rank, (title, url, content, distance) in enumerate(
-        results, start=1
-    ):
-        print(f"\n{rank}. {title}")
-        print(f"Cosine distance: {distance:.4f} (lower is closer)")
-        print(f"Source: {url}")
-        print(content)
+    for rank, result in enumerate(results, start=1):
+        print(f"\n{rank}. {result['title']}")
+        print(
+            f"Cosine distance: {result['distance']:.4f} "
+            "(lower is closer)"
+        )
+        print(f"Source: {result['url']}")
+        print(result["content"])
 
 
 if __name__ == "__main__":
