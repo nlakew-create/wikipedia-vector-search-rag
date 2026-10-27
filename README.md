@@ -272,3 +272,19 @@ These measurements come from one local run and exclude model loading.
 Timing differences may reflect caching and system conditions.
 Article matches do not establish answer accuracy.
 The questions still primarily cover the original 10 articles.
+
+## Prepare RAG context
+
+Run:
+
+```bash
+python src/rag.py
+```
+
+Enter a question and an optional article title filter.
+
+The script uses the shared search function to retrieve five passages
+and prepares a prompt with numbered sources and citation instructions.
+
+This step displays the prepared prompt. It does not call an answer
+model or generate an answer yet.
