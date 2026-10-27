@@ -8,3 +8,23 @@ Jupiter
 Saturn
 Uranus
 Neptune
+Moon
+Pluto
+Ceres (dwarf planet)
+Eris (dwarf planet)
+Haumea
+Makemake
+Titan (moon)
+Enceladus
+Europa (moon)
+Ganymede (moon)
+Callisto (moon)
+Io (moon)
+Triton (moon)
+Phobos (moon)
+Deimos (moon)
+Asteroid belt
+Kuiper belt
+Oort cloud
+Comet
+Solar wind
