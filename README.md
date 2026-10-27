@@ -225,6 +225,15 @@ When prompted for an article title, enter a title such as Saturn
 to search only that article, or press Enter to search all articles.
 The article filter and vector similarity search run in the same SQL query.
 
+The reusable search_articles(question, article_title="", limit=5)
+function returns passages with chunk IDs, article IDs, titles,
+source URLs, content, and cosine distances.
+
+The terminal interface calls this function. The website and RAG
+answer generator will also use it.
+
+The embedding model is loaded once per Python process and reused.
+
 ## Initial search evaluation
 
 Run:
