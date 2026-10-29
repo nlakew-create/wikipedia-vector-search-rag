@@ -2,9 +2,15 @@
 MediaWiki API: plain text, metadata, categories and outgoing links.
 
 Writes data/articles.json.
+
+    python src/fetch_articles.py               # everything, latest revisions
+    python src/fetch_articles.py --links-only  # only refresh the links of the
+                                               # revisions already in the file
 """
 
+import argparse
 import json
+import re
 import time
 from pathlib import Path
 from urllib.parse import urlencode
@@ -33,7 +39,7 @@ def api_get(parameters):
 
 
 def fetch_list(title, prop, limit_key, extra):
-    """Fetch a list property (categories or links), following the API's
+    """Fetch a list property (e.g. categories), following the API's
     'continue' token until every page of results has been read."""
     items = []
     parameters = {"action": "query", "prop": prop, "titles": title,
@@ -47,6 +53,51 @@ def fetch_list(title, prop, limit_key, extra):
         if "continue" not in result:
             return items
         parameters.update(result["continue"])
+
+
+# [[Target]], [[Target|label]], [[Target#Section|label]]. The label may
+# not contain brackets, so a File: caption with a link inside it does not
+# swallow that inner link.
+WIKILINK = re.compile(r"\[\[([^\[\]|]+?)(?:\|[^\[\]]*)?\]\]")
+
+# Prefixes that mean "not an article" (namespace 0). Lower-case prefixes
+# such as "wikt:" or "fr:" are interwiki or language links.
+OTHER_NAMESPACES = {
+    "talk", "user", "user talk", "wikipedia", "wp", "project", "file",
+    "image", "media", "mediawiki", "template", "help", "category",
+    "portal", "draft", "module", "special", "timedtext", "book",
+    "education program", "gadget", "topic", "mos",
+}
+
+
+def wikitext_links(wikitext, own_title=None):
+    """Article titles linked from the article's own wikitext.
+
+    Links that come from templates ({{Solar System}} navigation boxes,
+    {{Main|...}} hatnotes) are not in the wikitext as [[...]], so they
+    are not included. Titles are normalised the way MediaWiki does:
+    underscores become spaces and the first letter is upper case.
+    """
+    links = set()
+    for match in WIKILINK.finditer(wikitext):
+        target = match.group(1).split("#", 1)[0]
+        target = " ".join(target.replace("_", " ").split()).lstrip(":")
+        if not target:
+            continue  # [[#Section]] links to the same page
+        prefix, colon, _ = target.partition(":")
+        if colon and (prefix.strip().lower() in OTHER_NAMESPACES
+                      or prefix.islower()):
+            continue
+        target = target[0].upper() + target[1:]
+        if target != own_title:
+            links.add(target)
+    return sorted(links)
+
+
+def fetch_links(revision_id, title):
+    result = api_get({"action": "parse", "oldid": revision_id,
+                      "prop": "wikitext"})
+    return wikitext_links(result["parse"]["wikitext"], title)
 
 
 def fetch_article(title):
@@ -68,9 +119,10 @@ def fetch_article(title):
     # description"), not topics, so they are left out.
     categories = fetch_list(page["title"], "categories", "cllimit",
                             {"clshow": "!hidden"})
-    # Namespace 0 = articles only (no Talk:, File:, Template: pages).
-    links = fetch_list(page["title"], "links", "pllimit",
-                       {"plnamespace": "0"})
+    # Links from the same revision's wikitext. prop=links would also
+    # return every link in transcluded navigation boxes, which made
+    # almost every article link to every other one.
+    links = fetch_links(page["revisions"][0]["revid"], page["title"])
 
     return {
         "page_id": page["pageid"],
@@ -85,7 +137,31 @@ def fetch_article(title):
     }
 
 
+def refresh_links(output):
+    """Re-read the links of the revisions already in articles.json, so
+    the text (and the chunks and embeddings made from it) stay the same."""
+    articles = json.loads(output.read_text(encoding="utf-8"))
+    for article in articles:
+        article["links"] = fetch_links(article["revision_id"],
+                                       article["title"])
+        print(f"Links: {article['title']} ({len(article['links'])})")
+        time.sleep(1)
+    return articles
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--links-only", action="store_true",
+                        help="only refresh links for the stored revisions")
+    args = parser.parse_args()
+    output = PROJECT_ROOT / "data" / "articles.json"
+    if args.links_only:
+        articles = refresh_links(output)
+        output.write_text(json.dumps(articles, ensure_ascii=False, indent=2),
+                          encoding="utf-8")
+        print(f"Updated links of {len(articles)} articles in {output.name}")
+        return
+
     titles_file = PROJECT_ROOT / "data" / "article_titles.txt"
     titles = [t.strip() for t in
               titles_file.read_text(encoding="utf-8").splitlines()
@@ -100,7 +176,6 @@ def main():
               f"{len(article['links'])} links)")
         time.sleep(1)  # be polite to the Wikipedia API
 
-    output = PROJECT_ROOT / "data" / "articles.json"
     output.write_text(
         json.dumps(articles, ensure_ascii=False, indent=2),
         encoding="utf-8",
