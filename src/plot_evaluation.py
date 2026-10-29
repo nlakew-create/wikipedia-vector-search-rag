@@ -19,13 +19,14 @@ from db import PROJECT_ROOT  # noqa: E402
 RESULTS = PROJECT_ROOT / "results"
 DOCS = PROJECT_ROOT / "docs"
 
-# Validated categorical slots 1-2 (blue, orange) on the light surface.
+# Validated categorical slots 1-3 (blue, orange, aqua) on the light surface.
 SURFACE = "#fcfcfb"
 TEXT = "#0b0b0b"
 TEXT_2 = "#52514e"
 GRID = "#e4e3df"
 VECTOR = "#2a78d6"
 KEYWORD = "#eb6834"
+HYBRID = "#1baf7a"
 
 GROUPS = ["named", "unnamed", "reworded", "cross_article", "filtered"]
 
@@ -61,47 +62,59 @@ def save(fig, name):
 
 
 def quality_chart(summary, n_by_group):
-    """Chunk hit@5 per question type, vector search vs FULLTEXT."""
-    value = {(r["system"], r["questions_group"]): float(r["chunk_hit@5"])
-             for r in summary}
-    fig, ax = new_figure(7.5, 4.2)
-    height = 0.36
-    for i, group in enumerate(reversed(GROUPS)):
-        for offset, system, color, label in (
-                (height / 2 + 0.02, "vector_hnsw", VECTOR, "Vector (HNSW)"),
-                (-height / 2 - 0.02, "fulltext", KEYWORD, "FULLTEXT")):
-            v = value[(system, group)]
-            ax.barh(i + offset, v, height, color=color,
-                    label=label if i == 0 else None)
-            ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
-                    fontsize=8, color=TEXT_2)
-    ax.set_yticks(range(len(GROUPS)))
-    ax.set_yticklabels([f"{g.replace('_', ' ')} (n={n_by_group[g]})"
-                        for g in reversed(GROUPS)], color=TEXT)
-    ax.set_xlim(0, 1.35)
-    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    ax.set_xlabel("Share of questions with an answer-bearing chunk in the "
-                  "top 5", color=TEXT_2)
-    ax.set_title("Chunk hit@5 by question type", loc="left", color=TEXT,
-                 fontsize=11)
-    ax.legend(frameon=False, loc="upper right", labelcolor=TEXT)
-    save(fig, "eval_quality.png")
+    """Chunk hit@5 and chunk MRR per question type, side by side."""
+    fig, axes = plt.subplots(1, 2, figsize=(10, 5.4), dpi=150, sharey=True)
+    fig.patch.set_facecolor(SURFACE)
+    height = 0.26
+    step = height + 0.02  # small gap between adjacent bars
+    systems = ((step, "vector_hnsw", VECTOR, "Vector (HNSW)"),
+               (0, "fulltext", KEYWORD, "FULLTEXT"),
+               (-step, "hybrid_rrf", HYBRID, "Hybrid (RRF)"))
+    for ax, metric, title in (
+            (axes[0], "chunk_hit@5", "Chunk hit@5"),
+            (axes[1], "chunk_mrr@10", "Chunk MRR (1 / rank of first hit)")):
+        style(ax)
+        value = {(r["system"], r["questions_group"]): float(r[metric])
+                 for r in summary}
+        for i, group in enumerate(reversed(GROUPS)):
+            for offset, system, color, label in systems:
+                v = value[(system, group)]
+                ax.barh(i + offset, v, height, color=color,
+                        label=label if i == 0 else None)
+                ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
+                        fontsize=7.5, color=TEXT_2)
+        ax.set_xlim(0, 1.12)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+        ax.set_title(title, loc="left", color=TEXT, fontsize=11)
+    axes[0].set_yticks(range(len(GROUPS)))
+    axes[0].set_yticklabels([f"{g.replace('_', ' ')} (n={n_by_group[g]})"
+                             for g in reversed(GROUPS)], color=TEXT)
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False,
+               loc="upper left", bbox_to_anchor=(0.01, 1.0), ncol=3,
+               labelcolor=TEXT)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    DOCS.mkdir(exist_ok=True)
+    # Not save(): its tight_layout() would drop the room kept for the legend.
+    fig.savefig(DOCS / "eval_quality.png", facecolor=SURFACE)
+    plt.close(fig)
+    print(f"Wrote {DOCS / 'eval_quality.png'}")
 
 
 def latency_chart(latency, env):
     """Median with p95 as a whisker, one row per stage."""
     rows = list(reversed(latency))
     fig, ax = new_figure(7.5, 2.8)
+    xmax = max(float(r["p95_ms"]) for r in rows) * 1.45
     for i, row in enumerate(rows):
         median_ms, p95 = float(row["median_ms"]), float(row["p95_ms"])
         ax.plot([median_ms, p95], [i, i], color=VECTOR, linewidth=2)
         ax.plot(median_ms, i, "o", color=VECTOR, markersize=8,
                 markeredgecolor=SURFACE, markeredgewidth=2)
-        ax.text(p95 + 0.4, i, f"{median_ms:.1f} ms (p95 {p95:.1f})",
+        ax.text(p95 + xmax * 0.015, i, f"{median_ms:.1f} ms (p95 {p95:.1f})",
                 va="center", fontsize=8, color=TEXT_2)
     ax.set_yticks(range(len(rows)))
     ax.set_yticklabels([r["stage"] for r in rows], color=TEXT)
-    ax.set_xlim(0, max(float(r["p95_ms"]) for r in rows) * 1.45)
+    ax.set_xlim(0, xmax)
     ax.set_xlabel(f"Milliseconds per query, {rows[0]['samples']} samples "
                   "each (dot = median, line to p95)", color=TEXT_2)
     ax.set_title(f"Latency, {env['chunks']} chunks, MariaDB "

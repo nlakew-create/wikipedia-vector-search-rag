@@ -142,24 +142,109 @@ LIMIT %s"""
     return sql, [question, question] + filter_params + [limit]
 
 
+# Reciprocal Rank Fusion: score = sum over both lists of 1 / (RRF_K + rank).
+# RRF_K = 60 is the value from the original RRF paper (Cormack et al.,
+# 2009); it is not tuned on our evaluation questions. Each list
+# contributes its top HYBRID_DEPTH chunks.
+RRF_K = 60
+HYBRID_DEPTH = 50
+
+
+def build_hybrid_query(question, vector, limit=5, depth=HYBRID_DEPTH,
+                       rrf_k=RRF_K, **filters):
+    """Return (sql, params): vector search and FULLTEXT search fused with
+    Reciprocal Rank Fusion, in ONE statement.
+
+    Each CTE takes its top `depth` chunks with a plain ORDER BY ... LIMIT
+    (so the vector CTE can use the HNSW index), and only then numbers
+    them with ROW_NUMBER(). Each CTE is read once: the two lists are
+    stacked with UNION ALL and fused with GROUP BY.
+    """
+    where, filter_params = _where(filters)
+    filter_sql = "".join("\n      AND " + w for w in where)
+    sql = f"""
+WITH vector_hits AS (
+    SELECT c.id AS chunk_id,
+           VEC_DISTANCE_COSINE(c.embedding, %s) AS distance
+    FROM chunks AS c
+    STRAIGHT_JOIN articles AS a ON a.id = c.article_id
+    WHERE TRUE{filter_sql}
+    ORDER BY VEC_DISTANCE_COSINE(c.embedding, %s)
+    LIMIT %s
+),
+keyword_hits AS (
+    SELECT c.id AS chunk_id,
+           MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score
+    FROM chunks AS c
+    JOIN articles AS a ON a.id = c.article_id
+    WHERE MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE){filter_sql}
+    ORDER BY score DESC, c.id
+    LIMIT %s
+),
+ranked AS (
+    SELECT chunk_id,
+           ROW_NUMBER() OVER (ORDER BY distance, chunk_id) AS vector_rank,
+           NULL AS keyword_rank
+    FROM vector_hits
+    UNION ALL
+    SELECT chunk_id,
+           NULL,
+           ROW_NUMBER() OVER (ORDER BY score DESC, chunk_id)
+    FROM keyword_hits
+),
+fused AS (
+    SELECT chunk_id,
+           SUM(1.0 / (%s + COALESCE(vector_rank, keyword_rank))) AS rrf_score,
+           MAX(vector_rank) AS vector_rank,
+           MAX(keyword_rank) AS keyword_rank
+    FROM ranked
+    GROUP BY chunk_id
+)
+SELECT
+    c.id AS chunk_id,
+    c.article_id,
+    c.chunk_index,
+    a.title,
+    a.url,
+    a.word_count,
+    a.last_edited,
+    c.content,
+    f.rrf_score,
+    f.vector_rank,
+    f.keyword_rank
+FROM fused AS f
+JOIN chunks AS c ON c.id = f.chunk_id
+JOIN articles AS a ON a.id = c.article_id
+ORDER BY f.rrf_score DESC, c.id
+LIMIT %s"""
+    params = ([vector] + filter_params + [vector, depth]
+              + [question, question] + filter_params + [depth]
+              + [rrf_k, limit])
+    return sql, params
+
+
 def search_articles(question, article_title="", limit=5, *,
                     category=None, min_words=None, edited_after=None,
-                    linked_from=None, show_sql=False, explain=False):
+                    linked_from=None, show_sql=False, explain=False,
+                    hybrid=False):
     question = question.strip()
     if not question:
         raise ValueError("Enter a question before searching.")
     if not isinstance(limit, int) or not 1 <= limit <= 50:
         raise ValueError("The result limit must be between 1 and 50.")
 
-    sql, params = build_query(
-        embed(question),
-        limit,
+    filters = dict(
         article_title=article_title.strip() if article_title else None,
         category=category,
         min_words=min_words,
         edited_after=edited_after,
         linked_from=linked_from,
     )
+    if hybrid:
+        sql, params = build_hybrid_query(question, embed(question), limit,
+                                         **filters)
+    else:
+        sql, params = build_query(embed(question), limit, **filters)
 
     if show_sql:
         shown = [p if not isinstance(p, bytes)
@@ -202,6 +287,9 @@ def parse_args():
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--show-sql", action="store_true",
                         help="print the SQL statement that is run")
+    parser.add_argument("--hybrid", action="store_true",
+                        help="combine vector and keyword (FULLTEXT) ranking "
+                             "with Reciprocal Rank Fusion")
     parser.add_argument("--explain", action="store_true",
                         help="print the query plan, e.g. whether the "
                              "vector index idx_embedding is used")
@@ -218,6 +306,7 @@ def main():
             category=args.category, min_words=args.min_words,
             edited_after=args.edited_after, linked_from=args.linked_from,
             show_sql=args.show_sql, explain=args.explain,
+            hybrid=args.hybrid,
         )
     except ValueError as error:
         print(error)
@@ -232,8 +321,16 @@ def main():
               "candidates before LIMIT is reached (see README).\n")
 
     for rank, result in enumerate(results, start=1):
-        print(f"{rank}. {result['title']}  "
-              f"(distance {result['distance']:.4f}, lower is closer)")
+        if "rrf_score" in result:
+            def place(r):
+                return f"#{r}" if r else "-"
+            print(f"{rank}. {result['title']}  (RRF score "
+                  f"{result['rrf_score']:.4f}; vector rank "
+                  f"{place(result['vector_rank'])}, keyword rank "
+                  f"{place(result['keyword_rank'])})")
+        else:
+            print(f"{rank}. {result['title']}  "
+                  f"(distance {result['distance']:.4f}, lower is closer)")
         print(f"   {result['url']}")
         print(f"   {result['content'][:300]}...\n")
 

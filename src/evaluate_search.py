@@ -5,6 +5,8 @@ Three ways to search the same chunks are compared:
   vector_exact  the same query with IGNORE INDEX: every distance computed,
                 so it is the ground truth for the approximate index
   fulltext      InnoDB FULLTEXT (MATCH ... AGAINST), a keyword baseline
+  hybrid_rrf    vector + FULLTEXT fused with Reciprocal Rank Fusion in
+                one statement (search.build_hybrid_query)
 
 Each question in data/evaluation_questions.json names the articles that
 answer it and a few answer phrases. A chunk is "relevant" when it comes
@@ -42,11 +44,11 @@ import numpy as np
 import pymysql
 
 from db import PROJECT_ROOT, connect
-from search import (MODEL_NAME, build_keyword_query, build_query,
-                    get_model, to_vector_bytes)
+from search import (MODEL_NAME, build_hybrid_query, build_keyword_query,
+                    build_query, get_model, to_vector_bytes)
 
 K = 10
-SYSTEMS = ["vector_hnsw", "vector_exact", "fulltext"]
+SYSTEMS = ["vector_hnsw", "vector_exact", "fulltext", "hybrid_rrf"]
 QUESTION_TYPES = ["named", "unnamed", "reworded", "cross_article", "filtered",
                   "unanswerable"]
 RESULTS_DIR = PROJECT_ROOT / "results"
@@ -105,6 +107,8 @@ def query_for(system, q, vector, limit=K, use_filters=True):
     filters = q.get("filters", {}) if use_filters else {}
     if system == "fulltext":
         return build_keyword_query(q["question"], limit, **filters)
+    if system == "hybrid_rrf":
+        return build_hybrid_query(q["question"], vector, limit, **filters)
     return build_query(vector, limit, exact=(system == "vector_exact"),
                        **filters)
 
@@ -134,9 +138,11 @@ def score(q, rows, exact_ids=None):
     result = {
         "returned": len(rows),
         "top1_title": titles[0] if rows else "",
-        # distance for vector search (lower is closer), score for fulltext
-        "top1_value": (top.get("distance", top.get("score")) if top
-                       else None),
+        # distance for vector search (lower is closer), score for
+        # fulltext, RRF score for hybrid
+        "top1_value": (top.get("distance", top.get("score",
+                                                   top.get("rrf_score")))
+                       if top else None),
         "top_titles": " | ".join(titles[:5]),
     }
     if expected:
