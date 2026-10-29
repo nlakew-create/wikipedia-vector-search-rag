@@ -21,6 +21,11 @@ ALTER TABLE chunks
     ADD CONSTRAINT fk_chunks_article FOREIGN KEY IF NOT EXISTS (article_id)
         REFERENCES articles(id) ON DELETE RESTRICT;
 
+-- ALTER TABLE can leave the optimizer statistics wrong (we saw an
+-- estimate of 1 row for 10,417 chunks); the optimizer then stops using
+-- the vector index. Refresh them.
+ANALYZE TABLE chunks, articles;
+
 -- If an earlier cascade delete already left stale entries in the vector
 -- index, this migration does NOT repair them (neither do OPTIMIZE TABLE or
 -- ALTER TABLE ... FORCE; see sql/repro_cascade_vector_index.sql).

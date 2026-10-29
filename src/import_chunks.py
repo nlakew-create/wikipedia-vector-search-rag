@@ -73,6 +73,14 @@ def main():
         connection.commit()
         print(f"Successfully saved {len(chunks)} chunks and embeddings.")
 
+        # Refresh the optimizer statistics. After bulk changes or an ALTER
+        # TABLE they can be badly wrong (we saw an estimate of 1 row for
+        # 10,417 chunks), and the optimizer then scans every chunk
+        # instead of using the vector index.
+        with connection.cursor() as cursor:
+            cursor.execute("ANALYZE TABLE chunks, articles")
+            cursor.fetchall()
+
     except Exception:
         connection.rollback()
         raise
