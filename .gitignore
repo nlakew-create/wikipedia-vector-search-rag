@@ -5,3 +5,4 @@ __pycache__/
 data/articles.json
 data/chunks.json
 data/embedded_chunks.json
+HANDOFF.md

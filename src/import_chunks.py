@@ -1,13 +1,8 @@
 import json
-import os
-from pathlib import Path
 
-import pymysql
-from dotenv import load_dotenv
+from db import PROJECT_ROOT, connect
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-load_dotenv(PROJECT_ROOT / ".env")
 
 
 def main():
@@ -25,15 +20,7 @@ def main():
         if len(chunk["embedding"]) != 384:
             raise ValueError("Each embedding must have 384 numbers.")
 
-    connection = pymysql.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="wikiuser",
-        password=os.environ["MARIADB_PASSWORD"],
-        database="wikipedia",
-        charset="utf8mb4",
-        connect_timeout=10,
-    )
+    connection = connect()
 
     try:
         with connection.cursor() as cursor:
@@ -66,6 +53,21 @@ def main():
                         chunk["content"],
                         json.dumps(chunk["embedding"], allow_nan=False),
                     ),
+                )
+
+            # If an article now has fewer chunks than before (for example
+            # after changing the chunk size), remove the leftover ones.
+            chunk_counts = {}
+            for chunk in chunks:
+                chunk_counts[chunk["article_id"]] = max(
+                    chunk_counts.get(chunk["article_id"], 0),
+                    chunk["chunk_index"] + 1,
+                )
+            for article_id, count in chunk_counts.items():
+                cursor.execute(
+                    "DELETE FROM chunks "
+                    "WHERE article_id = %s AND chunk_index >= %s",
+                    (article_id, count),
                 )
 
         connection.commit()

@@ -1,12 +1,24 @@
+A project for area 4, "Vector search and RAG, natively" for the [MariaDB student database projects, 2026-09](https://mariadb.org/bachelor_hackathon_2026-09/).
+
 # mariadb-hackathon-2026
-MariaDB Bachelor Hackathon 2026 group project
 
+Semantic search over Wikipedia astronomy articles, stored and queried entirely
+in MariaDB: the chunk text, the article metadata and the embedding vectors
+live in the same database, and one SQL statement combines vector similarity
+with ordinary filters (category, length, edit date, links).
 
-## Status
+Developed against **MariaDB 11.8 LTS** (Docker image `mariadb:11.8`).
 
-Selected project: Project 4 — Vector Search + RAG.
-Status: Article download, import, chunking, embedding storage, and basic semantic search completed.
-SQL filtering and search evaluation are next.
+## Quick start
+
+With Docker Desktop running and the Python virtual environment active
+(see the setup sections below):
+
+```bash
+cp .env.example .env      # then set both passwords in .env
+bash scripts/setup.sh     # starts MariaDB, downloads, imports, chunks, embeds
+python src/search.py "What are Saturn's rings made of?" --show-sql
+```
 
 
 ## Required software
@@ -21,7 +33,7 @@ MariaDB runs inside Docker, so a separate MariaDB installation is not needed.
 
 ## Get the project
 
-After accepting the GitHub repository invitation, run:
+Clone the repository:
 
 ```bash
 git clone https://github.com/nlakew-create/mariadb-hackathon-2026.git
@@ -108,31 +120,23 @@ Keep `.env` private. Never commit it to Git.
 
 ## Create the database tables
 
-With MariaDB running, copy the schema into the container:
+The tables are created automatically: `compose.yaml` mounts `sql/` into the
+container, and MariaDB runs `sql/schema.sql` the first time the database
+volume is created. Check them with:
 
 ```bash
-docker compose cp sql/schema.sql mariadb:/tmp/schema.sql
+docker compose exec mariadb mariadb -u wikiuser -p wikipedia -e "SHOW TABLES;"
 ```
 
-Connect to the database:
+Expected tables: `articles`, `article_categories`, `article_links`, `chunks`.
+
+If you created the database before the schema last changed, the automatic
+load does not run again. Delete the volume and start over (this removes the
+stored data, which `bash scripts/setup.sh` rebuilds):
 
 ```bash
-docker compose exec mariadb mariadb -u wikiuser -p wikipedia
-```
-
-Enter your MARIADB_PASSWORD, then run:
-
-```sql
-SOURCE /tmp/schema.sql;
-SHOW TABLES;
-```
-
-Expected tables: articles, article_categories, and chunks.
-
-Leave the database console:
-
-```sql
-exit;
+docker compose down -v
+docker compose up -d --wait
 ```
 
 ## Download and import Wikipedia articles
@@ -142,7 +146,7 @@ The article titles are listed in `data/article_titles.txt`.
 
 With the Python virtual environment active and dependencies installed:
 
-1. Download the articles:
+1. Download the articles, with their categories and outgoing links:
 
    ```bash
    python src/fetch_articles.py
@@ -221,9 +225,35 @@ Lower distances indicate closer matches; they are not confidence scores.
 
 This retrieves source passages. It does not generate an answer.
 
-When prompted for an article title, enter a title such as Saturn
-to search only that article, or press Enter to search all articles.
-The article filter and vector similarity search run in the same SQL query.
+### Hybrid search: vector similarity plus SQL filters
+
+Every filter below is added to the same `SELECT` that ranks chunks by
+`VEC_DISTANCE_COSINE`, so MariaDB does the semantic ranking, the relational
+filtering and the join back to the article in one statement:
+
+```bash
+python src/search.py "Which moons may have liquid water?" --category "Moons of Jupiter"
+python src/search.py "volcanic activity" --min-words 5000
+python src/search.py "space probes" --edited-after 2026-01-01
+python src/search.py "made of ice" --linked-from "Kuiper belt"
+python src/search.py "made of ice" --linked-from "Kuiper belt" --show-sql   # print the SQL
+```
+
+`--show-sql` prints the exact statement, for example:
+
+```sql
+SELECT c.id AS chunk_id, a.title, a.url, c.content,
+       VEC_DISTANCE_COSINE(c.embedding, VEC_FromText(?)) AS distance
+FROM chunks AS c
+JOIN articles AS a ON a.id = c.article_id
+WHERE a.title IN (SELECT l.target_title FROM article_links AS l
+                  JOIN articles AS src ON src.id = l.article_id
+                  WHERE src.title = ?)
+ORDER BY VEC_DISTANCE_COSINE(c.embedding, VEC_FromText(?))
+LIMIT 5;
+```
+
+Without arguments, the script asks for a question interactively.
 
 The reusable search_articles(question, article_title="", limit=5)
 function returns passages with chunk IDs, article IDs, titles,

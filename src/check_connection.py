@@ -1,20 +1,8 @@
-import os
-from pathlib import Path
+"""Check that Python can reach MariaDB with the settings in .env."""
 
-import pymysql
-from dotenv import load_dotenv
+from db import connect
 
-project_root = Path(__file__).resolve().parent.parent
-load_dotenv(project_root / ".env")
-
-connection = pymysql.connect(
-    host="127.0.0.1",
-    port=3306,
-    user="wikiuser",
-    password=os.environ["MARIADB_PASSWORD"],
-    database="wikipedia",
-    connect_timeout=10,
-)
+connection = connect()
 
 try:
     with connection.cursor() as cursor:

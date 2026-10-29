@@ -1,67 +1,94 @@
+"""Load data/articles.json into MariaDB: articles, their categories and
+their outgoing links. Safe to run again: an article already stored is
+updated in place, and its categories and links are replaced.
+"""
+
 import json
-import os
 from datetime import datetime
-from pathlib import Path
 
-import pymysql
-from dotenv import load_dotenv
+from db import PROJECT_ROOT, connect
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_ROOT / ".env")
+
+def parse_timestamp(value):
+    # Wikipedia gives UTC timestamps like 2026-10-01T12:34:56Z.
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).replace(
+        tzinfo=None
+    )
 
 
 def main():
     articles_file = PROJECT_ROOT / "data" / "articles.json"
     articles = json.loads(articles_file.read_text(encoding="utf-8"))
 
-    connection = pymysql.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="wikiuser",
-        password=os.environ["MARIADB_PASSWORD"],
-        database="wikipedia",
-        charset="utf8mb4",
-        connect_timeout=10,
-    )
+    missing = [a["title"] for a in articles
+               if "categories" not in a or "links" not in a]
+    if missing:
+        raise ValueError(
+            "These articles have no categories or links: "
+            f"{', '.join(missing[:5])}... "
+            "Run python src/fetch_articles.py again."
+        )
 
-    imported = 0
+    connection = connect()
 
     try:
         with connection.cursor() as cursor:
             for article in articles:
                 cursor.execute(
-                    "SELECT id FROM articles WHERE page_id = %s",
-                    (article["page_id"],),
-                )
-
-                if cursor.fetchone():
-                    print(f"Already stored: {article['title']}")
-                    continue
-
-                last_edited = datetime.fromisoformat(
-                    article["last_edited"].replace("Z", "+00:00")
-                ).replace(tzinfo=None)
-
-                cursor.execute(
                     """
                     INSERT INTO articles
-                        (page_id, title, url, content,
+                        (page_id, revision_id, title, url, content,
                          word_count, last_edited)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON DUPLICATE KEY UPDATE
+                        -- LAST_INSERT_ID(id) makes lastrowid return the
+                        -- existing row's id when this is an update.
+                        id = LAST_INSERT_ID(id),
+                        revision_id = VALUES(revision_id),
+                        title = VALUES(title),
+                        url = VALUES(url),
+                        content = VALUES(content),
+                        word_count = VALUES(word_count),
+                        last_edited = VALUES(last_edited)
                     """,
                     (
                         article["page_id"],
+                        article["revision_id"],
                         article["title"],
                         article["url"],
                         article["content"],
                         article["word_count"],
-                        last_edited,
+                        parse_timestamp(article["last_edited"]),
                     ),
                 )
-                imported += 1
+                article_id = cursor.lastrowid
+
+                cursor.execute(
+                    "DELETE FROM article_categories WHERE article_id = %s",
+                    (article_id,),
+                )
+                cursor.executemany(
+                    "INSERT IGNORE INTO article_categories "
+                    "(article_id, category) VALUES (%s, %s)",
+                    [(article_id, c) for c in article["categories"]],
+                )
+
+                cursor.execute(
+                    "DELETE FROM article_links WHERE article_id = %s",
+                    (article_id,),
+                )
+                cursor.executemany(
+                    "INSERT IGNORE INTO article_links "
+                    "(article_id, target_title) VALUES (%s, %s)",
+                    [(article_id, t) for t in article["links"]],
+                )
+
+                print(f"Stored: {article['title']} "
+                      f"({len(article['categories'])} categories, "
+                      f"{len(article['links'])} links)")
 
         connection.commit()
-        print(f"Successfully imported {imported} new articles.")
+        print(f"Imported {len(articles)} articles.")
 
     except Exception:
         connection.rollback()

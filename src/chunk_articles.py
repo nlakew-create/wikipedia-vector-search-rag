@@ -1,13 +1,8 @@
 import json
-import os
+
 from transformers import AutoTokenizer
-from pathlib import Path
 
-import pymysql
-from dotenv import load_dotenv
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_ROOT / ".env")
+from db import PROJECT_ROOT, connect
 
 CHUNK_SIZE = 120
 OVERLAP = 25
@@ -52,15 +47,7 @@ def split_text(text):
 
 
 def main():
-    connection = pymysql.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="wikiuser",
-        password=os.environ["MARIADB_PASSWORD"],
-        database="wikipedia",
-        charset="utf8mb4",
-        connect_timeout=10,
-    )
+    connection = connect()
 
     try:
         with connection.cursor() as cursor:

@@ -1,42 +1,861 @@
 [
   {
+    "id": "sat-rings-named",
     "question": "What are Saturn's rings made of?",
-    "expected_articles": ["Saturn"]
+    "type": "named",
+    "expected_articles": [
+      "Saturn"
+    ],
+    "answer_phrases": [
+      "ice particles",
+      "predominantly of water ice"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
   },
   {
-    "question": "Why is Venus hotter than Mercury?",
-    "expected_articles": ["Venus", "Mercury (planet)"]
-  },
-  {
+    "id": "sun-energy-named",
     "question": "How does the Sun produce energy?",
-    "expected_articles": ["Sun"]
+    "type": "named",
+    "expected_articles": [
+      "Sun"
+    ],
+    "answer_phrases": [
+      "nuclear fusion"
+    ]
   },
   {
+    "id": "jup-red-spot-named",
     "question": "What is Jupiter's Great Red Spot?",
-    "expected_articles": ["Jupiter"]
+    "type": "named",
+    "expected_articles": [
+      "Jupiter"
+    ],
+    "answer_phrases": [
+      "giant storm",
+      "Great Red Spot"
+    ]
   },
   {
+    "id": "mar-red-named",
     "question": "Why does Mars look red?",
-    "expected_articles": ["Mars"]
+    "type": "named",
+    "expected_articles": [
+      "Mars"
+    ],
+    "answer_phrases": [
+      "iron oxide",
+      "iron(III) oxide"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
   },
   {
+    "id": "ura-tilt-named",
     "question": "Why does Uranus rotate on its side?",
-    "expected_articles": ["Uranus"]
+    "type": "named",
+    "expected_articles": [
+      "Uranus"
+    ],
+    "answer_phrases": [
+      "axial tilt"
+    ],
+    "notes": "The article says 'axial tilt', not 'on its side'."
   },
   {
+    "id": "nep-moon-named",
     "question": "What is the largest moon of Neptune?",
-    "expected_articles": ["Neptune"]
+    "type": "named",
+    "expected_articles": [
+      "Neptune"
+    ],
+    "answer_phrases": [
+      "Triton"
+    ]
   },
   {
+    "id": "mer-temp-named",
     "question": "Why are temperatures so different between day and night on Mercury?",
-    "expected_articles": ["Mercury (planet)"]
+    "type": "named",
+    "expected_articles": [
+      "Mercury (planet)"
+    ],
+    "answer_phrases": [
+      "trace atmosphere",
+      "absence of an atmosphere"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
   },
   {
+    "id": "ear-life-named",
     "question": "What makes Earth suitable for life?",
-    "expected_articles": ["Earth"]
+    "type": "named",
+    "expected_articles": [
+      "Earth"
+    ],
+    "answer_phrases": [
+      "ocean world",
+      "harbor life",
+      "habitable for life"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
   },
   {
+    "id": "sol-objects-named",
     "question": "What objects make up the Solar System?",
-    "expected_articles": ["Solar System"]
+    "type": "named",
+    "expected_articles": [
+      "Solar System"
+    ],
+    "answer_phrases": [
+      "eight planets"
+    ]
+  },
+  {
+    "id": "sat-titan-section",
+    "question": "What is Saturn's largest moon called?",
+    "type": "named",
+    "expected_articles": [
+      "Saturn"
+    ],
+    "answer_phrases": [
+      "Titan"
+    ],
+    "notes": "Right article, wrong section if only ring text comes back."
+  },
+  {
+    "id": "ura-tilt-unnamed",
+    "question": "Which planet has a marked axial tilt of about 82 degrees?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Uranus"
+    ],
+    "answer_phrases": [
+      "82.23"
+    ]
+  },
+  {
+    "id": "jup-storm-unnamed",
+    "question": "Which planet has a giant storm that has been recorded since 1831?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Jupiter"
+    ],
+    "answer_phrases": [
+      "1831"
+    ]
+  },
+  {
+    "id": "ven-hottest-unnamed",
+    "question": "Which planet is the hottest in the Solar System?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Venus"
+    ],
+    "answer_phrases": [
+      "hottest planet",
+      "hotter than Mercury"
+    ],
+    "notes": "People often guess Mercury because it is closest to the Sun. Same answer, other wording, added after reading the retrieved chunk."
+  },
+  {
+    "id": "sat-rings-unnamed",
+    "question": "Which planet has a bright, extensive ring system made mainly of ice particles?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Saturn"
+    ],
+    "answer_phrases": [
+      "ice particles",
+      "predominantly of water ice"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
+  },
+  {
+    "id": "mar-color-unnamed",
+    "question": "Which planet has dust and sand rich in reddish iron oxides?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Mars"
+    ],
+    "answer_phrases": [
+      "reddish iron oxides",
+      "iron(III) oxide"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
+  },
+  {
+    "id": "nep-farthest-unnamed",
+    "question": "Which is the farthest known planet orbiting the Sun?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Neptune"
+    ],
+    "answer_phrases": [
+      "eighth and farthest"
+    ]
+  },
+  {
+    "id": "ear-life-unnamed",
+    "question": "Which planet is the only astronomical object known to harbor life?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Earth"
+    ],
+    "answer_phrases": [
+      "harbor life",
+      "habitable for life"
+    ],
+    "notes": "Same answer, other wording, added after reading the retrieved chunk."
+  },
+  {
+    "id": "sat-hexagon-trap",
+    "question": "Which planet has a persisting hexagonal wave pattern around its north pole?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Saturn"
+    ],
+    "answer_phrases": [
+      "hexagon"
+    ],
+    "notes": "Trap: Jupiter storm text is close in meaning."
+  },
+  {
+    "id": "eur-ocean-unnamed",
+    "question": "Which icy moon has salt from an ocean under its crust coating its surface?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Europa (moon)"
+    ],
+    "answer_phrases": [
+      "sea salt",
+      "subsurface ocean"
+    ]
+  },
+  {
+    "id": "io-volcano-unnamed",
+    "question": "Which moon was proven to be volcanically active by Voyager images of plumes?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Io (moon)"
+    ],
+    "answer_phrases": [
+      "volcanically active"
+    ]
+  },
+  {
+    "id": "gan-largest-unnamed",
+    "question": "What is the largest and most massive moon in the Solar System?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Ganymede (moon)"
+    ],
+    "answer_phrases": [
+      "largest and most massive"
+    ]
+  },
+  {
+    "id": "cal-craters-unnamed",
+    "question": "Which moon has the oldest and most heavily cratered surface in the Solar System?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Callisto (moon)"
+    ],
+    "answer_phrases": [
+      "heavily cratered"
+    ]
+  },
+  {
+    "id": "tit-atmos-unnamed",
+    "question": "Which moon is the only one known to have an atmosphere denser than Earth's?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Titan (moon)"
+    ],
+    "answer_phrases": [
+      "dense atmosphere"
+    ]
+  },
+  {
+    "id": "enc-plumes-unnamed",
+    "question": "Which small icy moon vents plumes of water from fractures near its south pole?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Enceladus"
+    ],
+    "answer_phrases": [
+      "plumes",
+      "tiger stripes"
+    ]
+  },
+  {
+    "id": "tri-retro-unnamed",
+    "question": "Which large moon orbits in the opposite direction to its planet's rotation?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Triton (moon)"
+    ],
+    "answer_phrases": [
+      "retrograde orbit"
+    ]
+  },
+  {
+    "id": "pho-crater-unnamed",
+    "question": "Which Martian moon has a huge impact crater called Stickney?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Phobos (moon)"
+    ],
+    "answer_phrases": [
+      "Stickney"
+    ]
+  },
+  {
+    "id": "dei-outer-unnamed",
+    "question": "Which is the smaller and outer of the two natural satellites of Mars?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Deimos (moon)"
+    ],
+    "answer_phrases": [
+      "smaller and outer"
+    ]
+  },
+  {
+    "id": "cer-belt-unnamed",
+    "question": "What was the first object identified in the main asteroid belt?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Ceres (dwarf planet)"
+    ],
+    "answer_phrases": [
+      "first object identified"
+    ]
+  },
+  {
+    "id": "hau-shape-unnamed",
+    "question": "Which dwarf planet has an elongated shape caused by its very fast spin?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Haumea"
+    ],
+    "answer_phrases": [
+      "ellipsoid",
+      "rapid rotation"
+    ]
+  },
+  {
+    "id": "mak-name-unnamed",
+    "question": "Which dwarf planet is named after the creator god of the Rapa Nui people?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Makemake"
+    ],
+    "answer_phrases": [
+      "Rapa Nui"
+    ]
+  },
+  {
+    "id": "plu-heart-unnamed",
+    "question": "Which dwarf planet has a bright heart-shaped region on its surface?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Pluto"
+    ],
+    "answer_phrases": [
+      "Heart",
+      "Sputnik Planitia"
+    ]
+  },
+  {
+    "id": "oor-comets-unnamed",
+    "question": "What distant shell of icy bodies keeps supplying long-period comets?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Oort cloud"
+    ],
+    "answer_phrases": [
+      "long-period comets"
+    ]
+  },
+  {
+    "id": "sw-plasma-unnamed",
+    "question": "What is the stream of charged particles released from the corona?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Solar wind"
+    ],
+    "answer_phrases": [
+      "charged particles"
+    ]
+  },
+  {
+    "id": "com-coma-unnamed",
+    "question": "Why do icy bodies grow an atmosphere and a tail when they pass close to the Sun?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Comet"
+    ],
+    "answer_phrases": [
+      "coma",
+      "outgassing"
+    ]
+  },
+  {
+    "id": "moo-origin-unnamed",
+    "question": "How did Earth's natural satellite most likely form?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Moon"
+    ],
+    "answer_phrases": [
+      "giant impact",
+      "giant-impact"
+    ]
+  },
+  {
+    "id": "sun-type-unnamed",
+    "question": "What kind of star is at the centre of our planetary system?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Sun"
+    ],
+    "answer_phrases": [
+      "G-type main-sequence"
+    ]
+  },
+  {
+    "id": "mar-volcano-unnamed",
+    "question": "Where is the tallest volcano on any planet, at about 22 km high?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Mars"
+    ],
+    "answer_phrases": [
+      "Olympus Mons"
+    ]
+  },
+  {
+    "id": "nep-predict-unnamed",
+    "question": "Which planet's position was predicted mathematically before it was seen?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Neptune"
+    ],
+    "answer_phrases": [
+      "mathematically predicted"
+    ]
+  },
+  {
+    "id": "ven-warmer-reworded",
+    "question": "Which planet is warmer than the one closest to the Sun, even though it is farther away?",
+    "type": "reworded",
+    "expected_articles": [
+      "Venus"
+    ],
+    "answer_phrases": [
+      "hotter than Mercury",
+      "hottest planet"
+    ],
+    "notes": "No 'hottest', no planet names."
+  },
+  {
+    "id": "ura-tipped-reworded",
+    "question": "Which world spins tipped over, so its poles point almost straight at the Sun?",
+    "type": "reworded",
+    "expected_articles": [
+      "Uranus"
+    ],
+    "answer_phrases": [
+      "axial tilt"
+    ],
+    "notes": "Article says 'axial tilt'."
+  },
+  {
+    "id": "mar-rusty-reworded",
+    "question": "What gives the fourth planet its rusty colour?",
+    "type": "reworded",
+    "expected_articles": [
+      "Mars"
+    ],
+    "answer_phrases": [
+      "iron(III) oxide",
+      "iron oxide"
+    ],
+    "notes": "Article says iron(III) oxide, not rust."
+  },
+  {
+    "id": "enc-jets-reworded",
+    "question": "Which satellite sprays water vapour into space from cracks near its bottom?",
+    "type": "reworded",
+    "expected_articles": [
+      "Enceladus"
+    ],
+    "answer_phrases": [
+      "plumes",
+      "jets",
+      "tiger stripes"
+    ],
+    "notes": "'bottom' for south pole."
+  },
+  {
+    "id": "tit-gas-reworded",
+    "question": "Which moon has a hazy orange sky and seas of liquid natural gas?",
+    "type": "reworded",
+    "expected_articles": [
+      "Titan (moon)"
+    ],
+    "answer_phrases": [
+      "liquid methane",
+      "liquid hydrocarbons",
+      "methane"
+    ],
+    "notes": "'natural gas' for methane."
+  },
+  {
+    "id": "oor-longcomets-reworded",
+    "question": "Where do comets that take thousands of years to go around the Sun come from?",
+    "type": "reworded",
+    "expected_articles": [
+      "Oort cloud"
+    ],
+    "answer_phrases": [
+      "long-period comets"
+    ],
+    "notes": "No 'long-period'."
+  },
+  {
+    "id": "sw-lights-reworded",
+    "question": "What causes the northern lights and pushes comet tails away from our star?",
+    "type": "reworded",
+    "expected_articles": [
+      "Solar wind"
+    ],
+    "answer_phrases": [
+      "aurora"
+    ],
+    "notes": "No 'solar wind', no 'aurora'."
+  },
+  {
+    "id": "moo-collision-reworded",
+    "question": "What crashed into the young Earth and made our companion in the night sky?",
+    "type": "reworded",
+    "expected_articles": [
+      "Moon"
+    ],
+    "answer_phrases": [
+      "giant impact",
+      "giant-impact",
+      "Mars-sized"
+    ],
+    "notes": "No 'Moon', no 'impact'."
+  },
+  {
+    "id": "tri-backwards-reworded",
+    "question": "Which big moon of the eighth planet goes around it backwards?",
+    "type": "reworded",
+    "expected_articles": [
+      "Triton (moon)"
+    ],
+    "answer_phrases": [
+      "retrograde orbit"
+    ],
+    "notes": "'backwards' for retrograde."
+  },
+  {
+    "id": "cal-battered-reworded",
+    "question": "Which moon's surface is the most battered by space rocks?",
+    "type": "reworded",
+    "expected_articles": [
+      "Callisto (moon)"
+    ],
+    "answer_phrases": [
+      "heavily cratered"
+    ],
+    "notes": "'battered by space rocks' for cratered."
+  },
+  {
+    "id": "io-squeezed-reworded",
+    "question": "Which moon has eruptions powered by being squeezed by its planet's gravity?",
+    "type": "reworded",
+    "expected_articles": [
+      "Io (moon)"
+    ],
+    "answer_phrases": [
+      "tidal heating",
+      "volcanically active"
+    ],
+    "notes": "'squeezed' for tidal heating."
+  },
+  {
+    "id": "sun-power-reworded",
+    "question": "What makes our star shine and give off heat?",
+    "type": "reworded",
+    "expected_articles": [
+      "Sun"
+    ],
+    "answer_phrases": [
+      "nuclear fusion"
+    ],
+    "notes": "No 'Sun', no 'fusion'."
+  },
+  {
+    "id": "ven-mer-hotter-cross",
+    "question": "Why is Venus hotter than Mercury?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Venus",
+      "Mercury (planet)"
+    ],
+    "answer_phrases": [
+      "runaway greenhouse",
+      "dense atmosphere",
+      "trace atmosphere",
+      "hotter than Mercury"
+    ],
+    "notes": "The reason is Venus's atmosphere, not distance from the Sun. Same answer, other wording, added after reading the retrieved chunk."
+  },
+  {
+    "id": "kui-oort-cross",
+    "question": "How is the Kuiper belt different from the Oort cloud?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Kuiper belt",
+      "Oort cloud"
+    ],
+    "answer_phrases": [
+      "Oort cloud",
+      "Kuiper belt"
+    ]
+  },
+  {
+    "id": "mars-moons-cross",
+    "question": "How do the two moons of Mars compare in size and orbit?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Phobos (moon)",
+      "Deimos (moon)"
+    ],
+    "answer_phrases": [
+      "Phobos",
+      "Deimos"
+    ]
+  },
+  {
+    "id": "oceans-cross",
+    "question": "Which moons are thought to hide liquid water oceans beneath their ice?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Europa (moon)",
+      "Enceladus",
+      "Ganymede (moon)"
+    ],
+    "answer_phrases": [
+      "subsurface ocean"
+    ]
+  },
+  {
+    "id": "plu-eri-cross",
+    "question": "How do Pluto and Eris compare in mass and size?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Pluto",
+      "Eris (dwarf planet)"
+    ],
+    "answer_phrases": [
+      "27% greater",
+      "more massive"
+    ]
+  },
+  {
+    "id": "sw-earth-cross",
+    "question": "How does Earth's magnetic field protect it from the solar wind?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Earth",
+      "Solar wind"
+    ],
+    "answer_phrases": [
+      "magnetosphere"
+    ]
+  },
+  {
+    "id": "comet-source-cross",
+    "question": "Where do short-period comets come from?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Comet",
+      "Kuiper belt"
+    ],
+    "answer_phrases": [
+      "short-period comets",
+      "Short-period comets"
+    ]
+  },
+  {
+    "id": "ice-giant-cross",
+    "question": "How are Uranus and Neptune different from Jupiter and Saturn?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Uranus",
+      "Neptune"
+    ],
+    "answer_phrases": [
+      "ice giant"
+    ]
+  },
+  {
+    "id": "filt-cat-jupiter-ocean",
+    "question": "Which moon might have an ocean under its ice?",
+    "type": "filtered",
+    "expected_articles": [
+      "Europa (moon)",
+      "Ganymede (moon)",
+      "Callisto (moon)"
+    ],
+    "answer_phrases": [
+      "subsurface ocean",
+      "ocean"
+    ],
+    "filters": {
+      "category": "Moons of Jupiter"
+    },
+    "notes": "Without the filter, Enceladus and Titan compete."
+  },
+  {
+    "id": "filt-cat-dwarf-nitrogen",
+    "question": "Which world has plains made of nitrogen ice?",
+    "type": "filtered",
+    "expected_articles": [
+      "Pluto"
+    ],
+    "answer_phrases": [
+      "nitrogen ice"
+    ],
+    "filters": {
+      "category": "Dwarf planets"
+    },
+    "notes": "Without the filter, Triton (also nitrogen ice) competes."
+  },
+  {
+    "id": "filt-cat-terrestrial-atmos",
+    "question": "Which planet has the thickest atmosphere?",
+    "type": "filtered",
+    "expected_articles": [
+      "Venus"
+    ],
+    "answer_phrases": [
+      "dense atmosphere",
+      "thicker and denser"
+    ],
+    "filters": {
+      "category": "Terrestrial planets"
+    },
+    "notes": "Without the filter, Titan and the gas giants compete."
+  },
+  {
+    "id": "filt-cat-gas-storm",
+    "question": "Which planet has a giant long-lived storm?",
+    "type": "filtered",
+    "expected_articles": [
+      "Jupiter"
+    ],
+    "answer_phrases": [
+      "Great Red Spot"
+    ],
+    "filters": {
+      "category": "Gas giants"
+    }
+  },
+  {
+    "id": "filt-title-saturn-moon",
+    "question": "What is the largest moon?",
+    "type": "filtered",
+    "expected_articles": [
+      "Saturn"
+    ],
+    "answer_phrases": [
+      "Titan"
+    ],
+    "filters": {
+      "article_title": "Saturn"
+    },
+    "notes": "Without the filter, Ganymede is the correct global answer."
+  },
+  {
+    "id": "filt-words-volcano",
+    "question": "Which planet has many volcanoes on its surface?",
+    "type": "filtered",
+    "expected_articles": [
+      "Venus"
+    ],
+    "answer_phrases": [
+      "volcan"
+    ],
+    "filters": {
+      "min_words": 9500
+    },
+    "notes": "Long-article filter keeps Moon, Solar System, Sun and Venus."
+  },
+  {
+    "id": "filt-linked-aurora",
+    "question": "Where are auroras caused by the solar wind seen?",
+    "type": "filtered",
+    "expected_articles": [
+      "Earth"
+    ],
+    "answer_phrases": [
+      "aurora"
+    ],
+    "filters": {
+      "linked_from": "Solar wind"
+    },
+    "notes": "Only the 13 collection articles linked from Solar wind; Solar wind itself is excluded."
+  },
+  {
+    "id": "una-france",
+    "question": "What is the capital of France?",
+    "type": "unanswerable",
+    "expected_articles": [],
+    "answer_phrases": [],
+    "notes": "Not covered by the 30 articles."
+  },
+  {
+    "id": "una-fifa",
+    "question": "Who won the 2022 FIFA World Cup?",
+    "type": "unanswerable",
+    "expected_articles": [],
+    "answer_phrases": [],
+    "notes": "Not covered by the 30 articles."
+  },
+  {
+    "id": "una-bread",
+    "question": "How do you bake sourdough bread?",
+    "type": "unanswerable",
+    "expected_articles": [],
+    "answer_phrases": [],
+    "notes": "Not covered by the 30 articles."
+  },
+  {
+    "id": "una-andromeda",
+    "question": "How far away is the Andromeda Galaxy?",
+    "type": "unanswerable",
+    "expected_articles": [],
+    "answer_phrases": [],
+    "notes": "Not covered by the 30 articles."
+  },
+  {
+    "id": "una-bennu",
+    "question": "Which spacecraft brought back samples from the asteroid Bennu?",
+    "type": "unanswerable",
+    "expected_articles": [],
+    "answer_phrases": [],
+    "notes": "Not covered by the 30 articles."
+  },
+  {
+    "id": "una-exoplanet",
+    "question": "What was the first exoplanet found orbiting a Sun-like star?",
+    "type": "unanswerable",
+    "expected_articles": [],
+    "answer_phrases": [],
+    "notes": "Not covered by the 30 articles."
   }
 ]

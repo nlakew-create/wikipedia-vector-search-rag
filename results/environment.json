@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-29T21:43:24+00:00",
+  "mariadb_version": "11.8.9-MariaDB-ubu2404",
+  "mhnsw_variables": {
+    "mhnsw_default_distance": "euclidean",
+    "mhnsw_default_m": "6",
+    "mhnsw_ef_search": "20",
+    "mhnsw_max_cache_size": "16777216"
+  },
+  "chunks": 2203,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "k": 10,
+  "timed_repeats_per_query": 5,
+  "machine": "arm64",
+  "cpu": "Apple M4",
+  "ram_gb": 16.0,
+  "docker_vm": {
+    "cpus": 10,
+    "memory_gb": 7.7
+  },
+  "os": "macOS-26.1-arm64-arm-64bit",
+  "python": "3.12.10",
+  "unanswerable": {
+    "top1_distance_median_answerable": 0.3630505305869842,
+    "top1_distance_median_unanswerable": 0.6129766742431753,
+    "min_unanswerable_top1_distance": 0.43023830336279323,
+    "cutoff_keeping_all_answerable": 0.5371975255727961,
+    "unanswerable_rejected": 3,
+    "unanswerable_not_rejected": [
+      "una-andromeda",
+      "una-bennu",
+      "una-exoplanet"
+    ],
+    "fulltext_returned_nothing": "0/6"
+  },
+  "ann_recall@10_all_questions": 1.0
+}

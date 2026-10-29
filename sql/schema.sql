@@ -1,19 +1,26 @@
-USE wikipedia;
+-- Loaded automatically by Docker the first time the database is created
+-- (see compose.yaml). To load it by hand, connect to the wikipedia database
+-- and run: SOURCE /path/to/schema.sql;
 
 -- Wikipedia articles and their metadata.
+-- These columns are what the hybrid search filters on: word_count,
+-- last_edited and, through the tables below, categories and links.
 CREATE TABLE IF NOT EXISTS articles (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     page_id BIGINT UNSIGNED NOT NULL UNIQUE,
+    revision_id BIGINT UNSIGNED NOT NULL,
     title VARCHAR(512) NOT NULL,
     url TEXT NOT NULL,
     content LONGTEXT NOT NULL,
     word_count INT UNSIGNED NOT NULL,
-    last_edited DATETIME,
+    last_edited DATETIME NOT NULL,
+    UNIQUE KEY uq_title (title),
     INDEX idx_word_count (word_count),
     INDEX idx_last_edited (last_edited)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- An article can belong to several categories.
+-- An article can belong to several categories (many-to-many),
+-- so categories get their own table instead of a column.
 CREATE TABLE IF NOT EXISTS article_categories (
     article_id BIGINT UNSIGNED NOT NULL,
     category VARCHAR(255) NOT NULL,
@@ -23,7 +30,21 @@ CREATE TABLE IF NOT EXISTS article_categories (
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Smaller text pieces and their embeddings.
+-- Outgoing links from each article to other Wikipedia pages.
+-- The target is stored by title, not by id, because most linked pages
+-- are not in our collection. Joining on articles.title finds the ones
+-- that are.
+CREATE TABLE IF NOT EXISTS article_links (
+    article_id BIGINT UNSIGNED NOT NULL,
+    target_title VARCHAR(512) NOT NULL,
+    PRIMARY KEY (article_id, target_title),
+    INDEX idx_target_title (target_title),
+    FOREIGN KEY (article_id) REFERENCES articles(id)
+        ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Smaller text pieces and their embeddings, in the same table and the
+-- same transaction as the text they were computed from.
 CREATE TABLE IF NOT EXISTS chunks (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     article_id BIGINT UNSIGNED NOT NULL,
@@ -33,5 +54,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     UNIQUE KEY uq_article_chunk (article_id, chunk_index),
     FOREIGN KEY (article_id) REFERENCES articles(id)
         ON DELETE CASCADE,
-    VECTOR INDEX (embedding) M=8 DISTANCE=cosine
+    VECTOR INDEX idx_embedding (embedding) M=8 DISTANCE=cosine,
+    -- Keyword index, used only as a baseline in src/evaluate_search.py.
+    FULLTEXT INDEX ft_content (content)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

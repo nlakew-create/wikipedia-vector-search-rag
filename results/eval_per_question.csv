@@ -1,0 +1,221 @@
+id,type,system,returned,top1_title,top1_value,top_titles,article_rank,chunk_rank,article_recall@5,article_recall@10,chunk_recall@10,ann_recall@10
+sat-rings-named,named,vector_hnsw,10,Saturn,0.3234545072534567,Saturn | Jupiter | Solar System | Saturn | Jupiter,1,1,1.0,1.0,1.0,1.0
+sat-rings-named,named,vector_exact,10,Saturn,0.3234545072534567,Saturn | Jupiter | Solar System | Saturn | Jupiter,1,1,1.0,1.0,1.0,
+sat-rings-named,named,fulltext,10,Uranus,15.204249382019043,Uranus | Uranus | Saturn | Jupiter | Saturn,3,5,1.0,1.0,0.5,
+sun-energy-named,named,vector_hnsw,10,Sun,0.35202464178326576,Sun | Sun | Sun | Sun | Sun,1,1,1.0,1.0,0.625,1.0
+sun-energy-named,named,vector_exact,10,Sun,0.35202464178326576,Sun | Sun | Sun | Sun | Sun,1,1,1.0,1.0,0.625,
+sun-energy-named,named,fulltext,10,Earth,8.843385696411133,Earth | Sun | Sun | Sun | Sun,2,2,1.0,1.0,0.375,
+jup-red-spot-named,named,vector_hnsw,10,Jupiter,0.23209660834211776,Jupiter | Jupiter | Jupiter | Jupiter | Jupiter,1,1,1.0,1.0,0.75,1.0
+jup-red-spot-named,named,vector_exact,10,Jupiter,0.23209660834211776,Jupiter | Jupiter | Jupiter | Jupiter | Jupiter,1,1,1.0,1.0,0.75,
+jup-red-spot-named,named,fulltext,10,Jupiter,26.388870239257812,Jupiter | Neptune | Neptune | Jupiter | Neptune,1,1,1.0,1.0,0.625,
+mar-red-named,named,vector_hnsw,10,Mars,0.34714017812772713,Mars | Phobos (moon) | Mars | Mars | Mars,1,4,1.0,1.0,0.5,1.0
+mar-red-named,named,vector_exact,10,Mars,0.34714017812772713,Mars | Phobos (moon) | Mars | Mars | Mars,1,4,1.0,1.0,0.5,
+mar-red-named,named,fulltext,10,Moon,10.690157890319824,Moon | Mars | Mars | Mars | Ganymede (moon),2,4,1.0,1.0,0.25,
+ura-tilt-named,named,vector_hnsw,10,Uranus,0.3085090512851948,Uranus | Uranus | Uranus | Neptune | Uranus,1,1,1.0,1.0,0.3333333333333333,1.0
+ura-tilt-named,named,vector_exact,10,Uranus,0.3085090512851948,Uranus | Uranus | Uranus | Neptune | Uranus,1,1,1.0,1.0,0.3333333333333333,
+ura-tilt-named,named,fulltext,10,Moon,15.993853569030762,Moon | Moon | Uranus | Uranus | Uranus,3,3,1.0,1.0,0.2222222222222222,
+nep-moon-named,named,vector_hnsw,10,Triton (moon),0.303732902861768,Triton (moon) | Triton (moon) | Neptune | Moon | Solar System,3,7,1.0,1.0,0.2,1.0
+nep-moon-named,named,vector_exact,10,Triton (moon),0.303732902861768,Triton (moon) | Triton (moon) | Neptune | Moon | Solar System,3,7,1.0,1.0,0.2,
+nep-moon-named,named,fulltext,10,Triton (moon),9.030672073364258,Triton (moon) | Triton (moon) | Neptune | Neptune | Triton (moon),3,10,1.0,1.0,0.1,
+mer-temp-named,named,vector_hnsw,10,Mercury (planet),0.38728063254829026,Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet),1,1,1.0,1.0,0.5,1.0
+mer-temp-named,named,vector_exact,10,Mercury (planet),0.38728063254829026,Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet),1,1,1.0,1.0,0.5,
+mer-temp-named,named,fulltext,10,Moon,14.279813766479492,Moon | Mercury (planet) | Earth | Solar System | Mercury (planet),2,,1.0,1.0,0.0,
+ear-life-named,named,vector_hnsw,10,Earth,0.35092594012164013,Earth | Ceres (dwarf planet) | Earth | Earth | Earth,1,1,1.0,1.0,0.5,1.0
+ear-life-named,named,vector_exact,10,Earth,0.35092594012164013,Earth | Ceres (dwarf planet) | Earth | Earth | Earth,1,1,1.0,1.0,0.5,
+ear-life-named,named,fulltext,10,Jupiter,10.4812593460083,Jupiter | Venus | Titan (moon) | Mercury (planet) | Enceladus,,,0.0,0.0,0.0,
+sol-objects-named,named,vector_hnsw,10,Solar System,0.3192972498907971,Solar System | Solar System | Solar System | Solar System | Solar System,1,1,1.0,1.0,0.6,1.0
+sol-objects-named,named,vector_exact,10,Solar System,0.3192972498907971,Solar System | Solar System | Solar System | Solar System | Solar System,1,1,1.0,1.0,0.6,
+sol-objects-named,named,fulltext,10,Solar System,7.222060203552246,Solar System | Kuiper belt | Venus | Asteroid belt | Kuiper belt,1,7,1.0,1.0,0.4,
+sat-titan-section,named,vector_hnsw,10,Saturn,0.2981789618062667,Saturn | Saturn | Titan (moon) | Triton (moon) | Titan (moon),1,1,1.0,1.0,0.2,1.0
+sat-titan-section,named,vector_exact,10,Saturn,0.2981789618062667,Saturn | Saturn | Titan (moon) | Triton (moon) | Titan (moon),1,1,1.0,1.0,0.2,
+sat-titan-section,named,fulltext,10,Triton (moon),8.177582740783691,Triton (moon) | Saturn | Titan (moon) | Saturn | Titan (moon),2,2,1.0,1.0,0.2,
+ura-tilt-unnamed,unnamed,vector_hnsw,10,Uranus,0.3364453402926648,Uranus | Uranus | Mercury (planet) | Earth | Uranus,1,2,1.0,1.0,1.0,1.0
+ura-tilt-unnamed,unnamed,vector_exact,10,Uranus,0.3364453402926648,Uranus | Uranus | Mercury (planet) | Earth | Uranus,1,2,1.0,1.0,1.0,
+ura-tilt-unnamed,unnamed,fulltext,10,Ceres (dwarf planet),21.97117042541504,Ceres (dwarf planet) | Mercury (planet) | Mars | Mars | Uranus,5,5,1.0,1.0,1.0,
+jup-storm-unnamed,unnamed,vector_hnsw,10,Saturn,0.33382833708939064,Saturn | Jupiter | Jupiter | Jupiter | Neptune,2,4,1.0,1.0,0.6666666666666666,1.0
+jup-storm-unnamed,unnamed,vector_exact,10,Saturn,0.33382833708939064,Saturn | Jupiter | Jupiter | Jupiter | Neptune,2,4,1.0,1.0,0.6666666666666666,
+jup-storm-unnamed,unnamed,fulltext,10,Jupiter,19.625869750976562,Jupiter | Jupiter | Neptune | Jupiter | Saturn,1,1,1.0,1.0,1.0,
+ven-hottest-unnamed,unnamed,vector_hnsw,10,Uranus,0.36478344929491313,Uranus | Solar System | Solar System | Sun | Neptune,10,10,0.0,1.0,0.3333333333333333,1.0
+ven-hottest-unnamed,unnamed,vector_exact,10,Uranus,0.36478344929491313,Uranus | Solar System | Solar System | Sun | Neptune,10,10,0.0,1.0,0.3333333333333333,
+ven-hottest-unnamed,unnamed,fulltext,10,Venus,7.876241207122803,Venus | Mercury (planet) | Mercury (planet) | Mercury (planet) | Sun,1,1,1.0,1.0,0.3333333333333333,
+sat-rings-unnamed,unnamed,vector_hnsw,10,Saturn,0.3046810884347545,Saturn | Solar System | Jupiter | Neptune | Jupiter,1,1,1.0,1.0,0.5,1.0
+sat-rings-unnamed,unnamed,vector_exact,10,Saturn,0.3046810884347545,Saturn | Solar System | Jupiter | Neptune | Jupiter,1,1,1.0,1.0,0.5,
+sat-rings-unnamed,unnamed,fulltext,10,Jupiter,16.557762145996094,Jupiter | Enceladus | Neptune | Jupiter | Saturn,5,5,1.0,1.0,0.5,
+mar-color-unnamed,unnamed,vector_hnsw,10,Mars,0.4210005139866555,Mars | Mars | Mercury (planet) | Mercury (planet) | Kuiper belt,1,1,1.0,1.0,0.6666666666666666,1.0
+mar-color-unnamed,unnamed,vector_exact,10,Mars,0.4210005139866555,Mars | Mars | Mercury (planet) | Mercury (planet) | Kuiper belt,1,1,1.0,1.0,0.6666666666666666,
+mar-color-unnamed,unnamed,fulltext,10,Earth,32.6151008605957,Earth | Titan (moon) | Mars | Titan (moon) | Io (moon),3,3,1.0,1.0,0.3333333333333333,
+nep-farthest-unnamed,unnamed,vector_hnsw,10,Solar System,0.3545813068934983,Solar System | Sun | Sun | Neptune | Jupiter,4,4,1.0,1.0,1.0,1.0
+nep-farthest-unnamed,unnamed,vector_exact,10,Solar System,0.3545813068934983,Solar System | Sun | Sun | Neptune | Jupiter,4,4,1.0,1.0,1.0,
+nep-farthest-unnamed,unnamed,fulltext,10,Neptune,11.796676635742188,Neptune | Neptune | Earth | Moon | Jupiter,1,2,1.0,1.0,1.0,
+ear-life-unnamed,unnamed,vector_hnsw,10,Mercury (planet),0.45033607269977105,Mercury (planet) | Solar System | Solar System | Enceladus | Earth,5,5,1.0,1.0,0.5,1.0
+ear-life-unnamed,unnamed,vector_exact,10,Mercury (planet),0.45033607269977105,Mercury (planet) | Solar System | Solar System | Enceladus | Earth,5,5,1.0,1.0,0.5,
+ear-life-unnamed,unnamed,fulltext,10,Earth,13.05766773223877,Earth | Enceladus | Eris (dwarf planet) | Europa (moon) | Callisto (moon),1,1,1.0,1.0,0.5,
+sat-hexagon-trap,unnamed,vector_hnsw,10,Saturn,0.276446177635303,Saturn | Saturn | Saturn | Saturn | Uranus,1,1,1.0,1.0,1.0,1.0
+sat-hexagon-trap,unnamed,vector_exact,10,Saturn,0.276446177635303,Saturn | Saturn | Saturn | Saturn | Uranus,1,1,1.0,1.0,1.0,
+sat-hexagon-trap,unnamed,fulltext,10,Saturn,46.444820404052734,Saturn | Saturn | Saturn | Uranus | Neptune,1,1,1.0,1.0,1.0,
+eur-ocean-unnamed,unnamed,vector_hnsw,10,Europa (moon),0.36201435207351984,Europa (moon) | Titan (moon) | Moon | Moon | Moon,1,1,1.0,1.0,0.2,1.0
+eur-ocean-unnamed,unnamed,vector_exact,10,Europa (moon),0.36201435207351984,Europa (moon) | Titan (moon) | Moon | Moon | Moon,1,1,1.0,1.0,0.2,
+eur-ocean-unnamed,unnamed,fulltext,10,Earth,20.538745880126953,Earth | Europa (moon) | Earth | Europa (moon) | Saturn,2,2,1.0,1.0,0.4,
+io-volcano-unnamed,unnamed,vector_hnsw,10,Io (moon),0.37120972519579354,Io (moon) | Moon | Europa (moon) | Io (moon) | Io (moon),1,1,1.0,1.0,0.25,1.0
+io-volcano-unnamed,unnamed,vector_exact,10,Io (moon),0.37120972519579354,Io (moon) | Moon | Europa (moon) | Io (moon) | Io (moon),1,1,1.0,1.0,0.25,
+io-volcano-unnamed,unnamed,fulltext,10,Io (moon),20.26190185546875,Io (moon) | Io (moon) | Io (moon) | Io (moon) | Io (moon),1,1,1.0,1.0,0.75,
+gan-largest-unnamed,unnamed,vector_hnsw,10,Moon,0.286947202334791,Moon | Triton (moon) | Moon | Solar System | Ganymede (moon),5,5,1.0,1.0,0.5,1.0
+gan-largest-unnamed,unnamed,vector_exact,10,Moon,0.286947202334791,Moon | Triton (moon) | Moon | Solar System | Ganymede (moon),5,5,1.0,1.0,0.5,
+gan-largest-unnamed,unnamed,fulltext,10,Solar System,12.950627326965332,Solar System | Moon | Ganymede (moon) | Titan (moon) | Eris (dwarf planet),3,6,1.0,1.0,0.5,
+cal-craters-unnamed,unnamed,vector_hnsw,10,Moon,0.34153916863132283,Moon | Moon | Moon | Callisto (moon) | Moon,4,4,1.0,1.0,0.5,1.0
+cal-craters-unnamed,unnamed,vector_exact,10,Moon,0.34153916863132283,Moon | Moon | Moon | Callisto (moon) | Moon,4,4,1.0,1.0,0.5,
+cal-craters-unnamed,unnamed,fulltext,10,Enceladus,19.004619598388672,Enceladus | Callisto (moon) | Callisto (moon) | Enceladus | Ceres (dwarf planet),2,2,1.0,1.0,1.0,
+tit-atmos-unnamed,unnamed,vector_hnsw,10,Moon,0.3978428647911293,Moon | Moon | Titan (moon) | Titan (moon) | Moon,3,4,1.0,1.0,1.0,1.0
+tit-atmos-unnamed,unnamed,vector_exact,10,Moon,0.3978428647911293,Moon | Moon | Titan (moon) | Titan (moon) | Moon,3,4,1.0,1.0,1.0,
+tit-atmos-unnamed,unnamed,fulltext,10,Titan (moon),11.269181251525879,Titan (moon) | Jupiter | Titan (moon) | Moon | Venus,1,1,1.0,1.0,1.0,
+enc-plumes-unnamed,unnamed,vector_hnsw,10,Moon,0.43126414228936116,Moon | Mercury (planet) | Moon | Moon | Moon,7,7,0.0,1.0,0.2,1.0
+enc-plumes-unnamed,unnamed,vector_exact,10,Moon,0.43126414228936116,Moon | Mercury (planet) | Moon | Moon | Moon,7,7,0.0,1.0,0.2,
+enc-plumes-unnamed,unnamed,fulltext,10,Enceladus,20.418066024780273,Enceladus | Io (moon) | Enceladus | Neptune | Enceladus,1,3,1.0,1.0,0.1,
+tri-retro-unnamed,unnamed,vector_hnsw,10,Solar System,0.3053243760781956,Solar System | Solar System | Triton (moon) | Moon | Moon,3,3,1.0,1.0,0.14285714285714285,1.0
+tri-retro-unnamed,unnamed,vector_exact,10,Solar System,0.3053243760781956,Solar System | Solar System | Triton (moon) | Moon | Moon,3,3,1.0,1.0,0.14285714285714285,
+tri-retro-unnamed,unnamed,fulltext,10,Solar System,18.27412223815918,Solar System | Neptune | Moon | Triton (moon) | Triton (moon),4,4,1.0,1.0,0.2857142857142857,
+pho-crater-unnamed,unnamed,vector_hnsw,10,Phobos (moon),0.2206802196081309,Phobos (moon) | Phobos (moon) | Phobos (moon) | Mars | Moon,1,1,1.0,1.0,0.5714285714285714,1.0
+pho-crater-unnamed,unnamed,vector_exact,10,Phobos (moon),0.2206802196081309,Phobos (moon) | Phobos (moon) | Phobos (moon) | Mars | Moon,1,1,1.0,1.0,0.5714285714285714,
+pho-crater-unnamed,unnamed,fulltext,10,Phobos (moon),33.28850555419922,Phobos (moon) | Phobos (moon) | Moon | Phobos (moon) | Solar System,1,1,1.0,1.0,0.5714285714285714,
+dei-outer-unnamed,unnamed,vector_hnsw,10,Mars,0.4175918066170923,Mars | Phobos (moon) | Solar System | Solar System | Moon,9,,0.0,1.0,0.0,1.0
+dei-outer-unnamed,unnamed,vector_exact,10,Mars,0.4175918066170923,Mars | Phobos (moon) | Solar System | Solar System | Moon,9,,0.0,1.0,0.0,
+dei-outer-unnamed,unnamed,fulltext,10,Phobos (moon),11.77194881439209,Phobos (moon) | Deimos (moon) | Solar System | Deimos (moon) | Deimos (moon),2,5,1.0,1.0,1.0,
+cer-belt-unnamed,unnamed,vector_hnsw,10,Asteroid belt,0.34524378723642946,Asteroid belt | Asteroid belt | Asteroid belt | Kuiper belt | Asteroid belt,,,0.0,0.0,0.0,1.0
+cer-belt-unnamed,unnamed,vector_exact,10,Asteroid belt,0.34524378723642946,Asteroid belt | Asteroid belt | Asteroid belt | Kuiper belt | Asteroid belt,,,0.0,0.0,0.0,
+cer-belt-unnamed,unnamed,fulltext,10,Asteroid belt,18.026639938354492,Asteroid belt | Ceres (dwarf planet) | Solar System | Asteroid belt | Asteroid belt,2,2,1.0,1.0,1.0,
+hau-shape-unnamed,unnamed,vector_hnsw,10,Pluto,0.47045702446919024,Pluto | Solar System | Pluto | Pluto | Pluto,,,0.0,0.0,0.0,1.0
+hau-shape-unnamed,unnamed,vector_exact,10,Pluto,0.47045702446919024,Pluto | Solar System | Pluto | Pluto | Pluto,,,0.0,0.0,0.0,
+hau-shape-unnamed,unnamed,fulltext,10,Haumea,15.745314598083496,Haumea | Moon | Mercury (planet) | Haumea | Enceladus,1,1,1.0,1.0,0.2,
+mak-name-unnamed,unnamed,vector_hnsw,10,Makemake,0.2894101575489716,Makemake | Neptune | Haumea | Neptune | Haumea,1,1,1.0,1.0,1.0,1.0
+mak-name-unnamed,unnamed,vector_exact,10,Makemake,0.2894101575489716,Makemake | Neptune | Haumea | Neptune | Haumea,1,1,1.0,1.0,1.0,
+mak-name-unnamed,unnamed,fulltext,10,Makemake,47.775978088378906,Makemake | Jupiter | Jupiter | Neptune | Phobos (moon),1,1,1.0,1.0,1.0,
+plu-heart-unnamed,unnamed,vector_hnsw,10,Pluto,0.39677694048014256,Pluto | Solar System | Neptune | Eris (dwarf planet) | Uranus,1,1,1.0,1.0,0.16666666666666666,1.0
+plu-heart-unnamed,unnamed,vector_exact,10,Pluto,0.39677694048014256,Pluto | Solar System | Neptune | Eris (dwarf planet) | Uranus,1,1,1.0,1.0,0.16666666666666666,
+plu-heart-unnamed,unnamed,fulltext,10,Pluto,20.480758666992188,Pluto | Enceladus | Pluto | Ceres (dwarf planet) | Ceres (dwarf planet),1,1,1.0,1.0,0.3333333333333333,
+oor-comets-unnamed,unnamed,vector_hnsw,10,Comet,0.30936394583221716,Comet | Oort cloud | Comet | Solar System | Comet,2,2,1.0,1.0,0.3,1.0
+oor-comets-unnamed,unnamed,vector_exact,10,Comet,0.30936394583221716,Comet | Oort cloud | Comet | Solar System | Comet,2,2,1.0,1.0,0.3,
+oor-comets-unnamed,unnamed,fulltext,10,Oort cloud,16.1159725189209,Oort cloud | Solar System | Comet | Oort cloud | Europa (moon),1,1,1.0,1.0,0.3,
+sw-plasma-unnamed,unnamed,vector_hnsw,10,Solar wind,0.41726344663763715,Solar wind | Sun | Solar wind | Solar wind | Solar wind,1,3,1.0,1.0,0.3333333333333333,1.0
+sw-plasma-unnamed,unnamed,vector_exact,10,Solar wind,0.41726344663763715,Solar wind | Sun | Solar wind | Solar wind | Solar wind,1,3,1.0,1.0,0.3333333333333333,
+sw-plasma-unnamed,unnamed,fulltext,10,Solar wind,18.738513946533203,Solar wind | Sun | Solar System | Solar wind | Sun,1,1,1.0,1.0,0.6666666666666666,
+com-coma-unnamed,unnamed,vector_hnsw,10,Solar System,0.489757279358917,Solar System | Comet | Solar System | Solar System | Comet,2,2,1.0,1.0,0.1,1.0
+com-coma-unnamed,unnamed,vector_exact,10,Solar System,0.489757279358917,Solar System | Comet | Solar System | Solar System | Comet,2,2,1.0,1.0,0.1,
+com-coma-unnamed,unnamed,fulltext,10,Comet,13.856385231018066,Comet | Solar System | Comet | Comet | Comet,1,4,1.0,1.0,0.1,
+moo-origin-unnamed,unnamed,vector_hnsw,10,Earth,0.4538408197829311,Earth | Moon | Enceladus | Earth | Solar System,2,2,1.0,1.0,0.14285714285714285,1.0
+moo-origin-unnamed,unnamed,vector_exact,10,Earth,0.4538408197829311,Earth | Moon | Enceladus | Earth | Solar System,2,2,1.0,1.0,0.14285714285714285,
+moo-origin-unnamed,unnamed,fulltext,10,Io (moon),9.22123908996582,Io (moon) | Moon | Moon | Earth | Earth,2,,1.0,1.0,0.0,
+sun-type-unnamed,unnamed,vector_hnsw,10,Solar System,0.4344118562332421,Solar System | Solar System | Sun | Solar System | Solar System,3,3,1.0,1.0,0.5,1.0
+sun-type-unnamed,unnamed,vector_exact,10,Solar System,0.4344118562332421,Solar System | Solar System | Sun | Solar System | Solar System,3,3,1.0,1.0,0.5,
+sun-type-unnamed,unnamed,fulltext,10,Mars,11.708624839782715,Mars | Neptune | Solar System | Venus | Venus,,,0.0,0.0,0.0,
+mar-volcano-unnamed,unnamed,vector_hnsw,10,Earth,0.3640867091004486,Earth | Mars | Mars | Io (moon) | Io (moon),2,2,1.0,1.0,0.42857142857142855,1.0
+mar-volcano-unnamed,unnamed,vector_exact,10,Earth,0.3640867091004486,Earth | Mars | Mars | Io (moon) | Io (moon),2,2,1.0,1.0,0.42857142857142855,
+mar-volcano-unnamed,unnamed,fulltext,10,Mars,16.426687240600586,Mars | Io (moon) | Mars | Mars | Earth,1,1,1.0,1.0,0.42857142857142855,
+nep-predict-unnamed,unnamed,vector_hnsw,10,Neptune,0.4026845461838172,Neptune | Mercury (planet) | Asteroid belt | Pluto | Solar System,1,1,1.0,1.0,1.0,1.0
+nep-predict-unnamed,unnamed,vector_exact,10,Neptune,0.4026845461838172,Neptune | Mercury (planet) | Asteroid belt | Pluto | Solar System,1,1,1.0,1.0,1.0,
+nep-predict-unnamed,unnamed,fulltext,10,Neptune,17.021724700927734,Neptune | Ceres (dwarf planet) | Comet | Phobos (moon) | Mercury (planet),1,1,1.0,1.0,1.0,
+ven-warmer-reworded,reworded,vector_hnsw,10,Mercury (planet),0.3876128667764178,Mercury (planet) | Uranus | Solar System | Solar System | Neptune,8,8,0.0,1.0,0.3333333333333333,1.0
+ven-warmer-reworded,reworded,vector_exact,10,Mercury (planet),0.3876128667764178,Mercury (planet) | Uranus | Solar System | Solar System | Neptune,8,8,0.0,1.0,0.3333333333333333,
+ven-warmer-reworded,reworded,fulltext,10,Mars,12.313497543334961,Mars | Mars | Sun | Solar System | Solar System,,,0.0,0.0,0.0,
+ura-tipped-reworded,reworded,vector_hnsw,10,Sun,0.3926454323530294,Sun | Earth | Mercury (planet) | Mercury (planet) | Uranus,5,5,1.0,1.0,0.2222222222222222,1.0
+ura-tipped-reworded,reworded,vector_exact,10,Sun,0.3926454323530294,Sun | Earth | Mercury (planet) | Mercury (planet) | Uranus,5,5,1.0,1.0,0.2222222222222222,
+ura-tipped-reworded,reworded,fulltext,10,Europa (moon),14.13261890411377,Europa (moon) | Earth | Earth | Uranus | Sun,4,,1.0,1.0,0.0,
+mar-rusty-reworded,reworded,vector_hnsw,10,Kuiper belt,0.4454717923277576,Kuiper belt | Solar System | Mars | Europa (moon) | Mars,3,3,1.0,1.0,0.25,1.0
+mar-rusty-reworded,reworded,vector_exact,10,Kuiper belt,0.4454717923277576,Kuiper belt | Solar System | Mars | Europa (moon) | Mars,3,3,1.0,1.0,0.25,
+mar-rusty-reworded,reworded,fulltext,10,Neptune,11.313425064086914,Neptune | Neptune | Neptune | Pluto | Callisto (moon),10,,0.0,1.0,0.0,
+enc-jets-reworded,reworded,vector_hnsw,10,Ceres (dwarf planet),0.5307067629545574,Ceres (dwarf planet) | Ganymede (moon) | Moon | Ceres (dwarf planet) | Ganymede (moon),7,7,0.0,1.0,0.2,1.0
+enc-jets-reworded,reworded,vector_exact,10,Ceres (dwarf planet),0.5307067629545574,Ceres (dwarf planet) | Ganymede (moon) | Moon | Ceres (dwarf planet) | Ganymede (moon),7,7,0.0,1.0,0.2,
+enc-jets-reworded,reworded,fulltext,10,Ceres (dwarf planet),15.850281715393066,Ceres (dwarf planet) | Enceladus | Enceladus | Europa (moon) | Enceladus,2,2,1.0,1.0,0.3,
+tit-gas-reworded,reworded,vector_hnsw,10,Moon,0.4219562092758272,Moon | Moon | Moon | Moon | Moon,,,0.0,0.0,0.0,1.0
+tit-gas-reworded,reworded,vector_exact,10,Moon,0.4219562092758272,Moon | Moon | Moon | Moon | Moon,,,0.0,0.0,0.0,
+tit-gas-reworded,reworded,fulltext,10,Titan (moon),12.59266471862793,Titan (moon) | Triton (moon) | Uranus | Solar System | Jupiter,1,1,1.0,1.0,0.2,
+oor-longcomets-reworded,reworded,vector_hnsw,10,Comet,0.31162005221892575,Comet | Solar System | Comet | Oort cloud | Comet,4,4,1.0,1.0,0.4,1.0
+oor-longcomets-reworded,reworded,vector_exact,10,Comet,0.31162005221892575,Comet | Solar System | Comet | Oort cloud | Comet,4,4,1.0,1.0,0.4,
+oor-longcomets-reworded,reworded,fulltext,10,Oort cloud,14.730711936950684,Oort cloud | Oort cloud | Solar System | Comet | Comet,1,1,1.0,1.0,0.3,
+sw-lights-reworded,reworded,vector_hnsw,10,Comet,0.3692342677456433,Comet | Solar System | Comet | Comet | Asteroid belt,6,8,0.0,1.0,0.2,1.0
+sw-lights-reworded,reworded,vector_exact,10,Comet,0.3692342677456433,Comet | Solar System | Comet | Comet | Asteroid belt,6,8,0.0,1.0,0.2,
+sw-lights-reworded,reworded,fulltext,10,Comet,25.05834197998047,Comet | Solar wind | Solar wind | Comet | Solar wind,2,2,1.0,1.0,0.2,
+moo-collision-reworded,reworded,vector_hnsw,10,Comet,0.5371975255727961,Comet | Earth | Uranus | Comet | Oort cloud,,,0.0,0.0,0.0,1.0
+moo-collision-reworded,reworded,vector_exact,10,Comet,0.5371975255727961,Comet | Earth | Uranus | Comet | Oort cloud,,,0.0,0.0,0.0,
+moo-collision-reworded,reworded,fulltext,10,Moon,14.880829811096191,Moon | Moon | Venus | Earth | Haumea,1,,1.0,1.0,0.0,
+tri-backwards-reworded,reworded,vector_hnsw,10,Triton (moon),0.42758111381155794,Triton (moon) | Solar System | Solar System | Jupiter | Moon,1,,1.0,1.0,0.0,1.0
+tri-backwards-reworded,reworded,vector_exact,10,Triton (moon),0.42758111381155794,Triton (moon) | Solar System | Solar System | Jupiter | Moon,1,,1.0,1.0,0.0,
+tri-backwards-reworded,reworded,fulltext,10,Saturn,13.872111320495605,Saturn | Mars | Sun | Triton (moon) | Neptune,4,4,1.0,1.0,0.14285714285714285,
+cal-battered-reworded,reworded,vector_hnsw,10,Moon,0.3375779311047259,Moon | Moon | Moon | Io (moon) | Moon,,,0.0,0.0,0.0,1.0
+cal-battered-reworded,reworded,vector_exact,10,Moon,0.3375779311047259,Moon | Moon | Moon | Io (moon) | Moon,,,0.0,0.0,0.0,
+cal-battered-reworded,reworded,fulltext,10,Callisto (moon),11.886931419372559,Callisto (moon) | Earth | Ganymede (moon) | Titan (moon) | Moon,1,,1.0,1.0,0.0,
+io-squeezed-reworded,reworded,vector_hnsw,10,Moon,0.46045034975147836,Moon | Moon | Moon | Moon | Moon,9,9,0.0,1.0,0.1,1.0
+io-squeezed-reworded,reworded,vector_exact,10,Moon,0.46045034975147836,Moon | Moon | Moon | Moon | Moon,9,9,0.0,1.0,0.1,
+io-squeezed-reworded,reworded,fulltext,10,Makemake,18.454233169555664,Makemake | Europa (moon) | Europa (moon) | Makemake | Ceres (dwarf planet),,,0.0,0.0,0.0,
+sun-power-reworded,reworded,vector_hnsw,10,Solar System,0.46763673654891036,Solar System | Sun | Sun | Sun | Sun,2,6,1.0,1.0,0.125,1.0
+sun-power-reworded,reworded,vector_exact,10,Solar System,0.46763673654891036,Solar System | Sun | Sun | Sun | Sun,2,6,1.0,1.0,0.125,
+sun-power-reworded,reworded,fulltext,10,Sun,13.685199737548828,Sun | Pluto | Earth | Jupiter | Sun,1,,1.0,1.0,0.0,
+ven-mer-hotter-cross,cross_article,vector_hnsw,10,Venus,0.29524218183813733,Venus | Solar System | Mercury (planet) | Mercury (planet) | Venus,1,1,1.0,1.0,0.2,1.0
+ven-mer-hotter-cross,cross_article,vector_exact,10,Venus,0.29524218183813733,Venus | Solar System | Mercury (planet) | Mercury (planet) | Venus,1,1,1.0,1.0,0.2,
+ven-mer-hotter-cross,cross_article,fulltext,10,Venus,14.056442260742188,Venus | Venus | Sun | Sun | Venus,1,1,0.5,1.0,0.1,
+kui-oort-cross,cross_article,vector_hnsw,10,Kuiper belt,0.3351875728810928,Kuiper belt | Solar System | Oort cloud | Kuiper belt | Comet,1,1,1.0,1.0,0.7,1.0
+kui-oort-cross,cross_article,vector_exact,10,Kuiper belt,0.3351875728810928,Kuiper belt | Solar System | Oort cloud | Kuiper belt | Comet,1,1,1.0,1.0,0.7,
+kui-oort-cross,cross_article,fulltext,10,Oort cloud,21.858646392822266,Oort cloud | Comet | Oort cloud | Oort cloud | Oort cloud,1,1,0.5,1.0,0.8,
+mars-moons-cross,cross_article,vector_hnsw,10,Moon,0.40575327047147314,Moon | Mars | Phobos (moon) | Moon | Solar System,3,3,0.5,1.0,0.2,1.0
+mars-moons-cross,cross_article,vector_exact,10,Moon,0.40575327047147314,Moon | Mars | Phobos (moon) | Moon | Solar System,3,3,0.5,1.0,0.2,
+mars-moons-cross,cross_article,fulltext,10,Mars,10.161336898803711,Mars | Mars | Mars | Mars | Neptune,7,7,0.0,0.5,0.2,
+oceans-cross,cross_article,vector_hnsw,10,Moon,0.4162787046651012,Moon | Moon | Moon | Europa (moon) | Europa (moon),4,4,0.3333333333333333,0.6666666666666666,0.3,1.0
+oceans-cross,cross_article,vector_exact,10,Moon,0.4162787046651012,Moon | Moon | Moon | Europa (moon) | Europa (moon),4,4,0.3333333333333333,0.6666666666666666,0.3,
+oceans-cross,cross_article,fulltext,10,Titan (moon),16.060531616210938,Titan (moon) | Europa (moon) | Earth | Titan (moon) | Ganymede (moon),2,5,0.6666666666666666,1.0,0.2,
+plu-eri-cross,cross_article,vector_hnsw,10,Pluto,0.27519230716349996,Pluto | Kuiper belt | Pluto | Eris (dwarf planet) | Eris (dwarf planet),1,4,1.0,1.0,0.5,1.0
+plu-eri-cross,cross_article,vector_exact,10,Pluto,0.27519230716349996,Pluto | Kuiper belt | Pluto | Eris (dwarf planet) | Eris (dwarf planet),1,4,1.0,1.0,0.5,
+plu-eri-cross,cross_article,fulltext,10,Eris (dwarf planet),16.186279296875,Eris (dwarf planet) | Eris (dwarf planet) | Eris (dwarf planet) | Eris (dwarf planet) | Pluto,1,2,1.0,1.0,0.5,
+sw-earth-cross,cross_article,vector_hnsw,10,Solar wind,0.387908666659583,Solar wind | Earth | Earth | Solar wind | Solar wind,1,1,1.0,1.0,0.7,1.0
+sw-earth-cross,cross_article,vector_exact,10,Solar wind,0.387908666659583,Solar wind | Earth | Earth | Solar wind | Solar wind,1,1,1.0,1.0,0.7,
+sw-earth-cross,cross_article,fulltext,10,Sun,20.27576446533203,Sun | Sun | Earth | Ganymede (moon) | Mercury (planet),3,6,0.5,0.5,0.2,
+comet-source-cross,cross_article,vector_hnsw,10,Comet,0.2172153221325347,Comet | Solar System | Comet | Oort cloud | Oort cloud,1,1,0.5,1.0,0.4,1.0
+comet-source-cross,cross_article,vector_exact,10,Comet,0.2172153221325347,Comet | Solar System | Comet | Oort cloud | Oort cloud,1,1,0.5,1.0,0.4,
+comet-source-cross,cross_article,fulltext,10,Oort cloud,23.892744064331055,Oort cloud | Oort cloud | Kuiper belt | Solar System | Oort cloud,3,3,0.5,1.0,0.4,
+ice-giant-cross,cross_article,vector_hnsw,10,Jupiter,0.3579342018974745,Jupiter | Uranus | Uranus | Neptune | Neptune,2,4,1.0,1.0,0.1,1.0
+ice-giant-cross,cross_article,vector_exact,10,Jupiter,0.3579342018974745,Jupiter | Uranus | Uranus | Neptune | Neptune,2,4,1.0,1.0,0.1,
+ice-giant-cross,cross_article,fulltext,10,Saturn,10.469429969787598,Saturn | Neptune | Kuiper belt | Uranus | Sun,2,,1.0,1.0,0.0,
+filt-cat-jupiter-ocean,filtered,vector_hnsw,10,Europa (moon),0.395990675005245,Europa (moon) | Europa (moon) | Europa (moon) | Europa (moon) | Europa (moon),1,1,0.3333333333333333,0.6666666666666666,1.0,1.0
+filt-cat-jupiter-ocean,filtered,vector_exact,10,Europa (moon),0.395990675005245,Europa (moon) | Europa (moon) | Europa (moon) | Europa (moon) | Europa (moon),1,1,0.3333333333333333,0.6666666666666666,1.0,
+filt-cat-jupiter-ocean,filtered,fulltext,10,Ganymede (moon),8.840188980102539,Ganymede (moon) | Europa (moon) | Europa (moon) | Ganymede (moon) | Europa (moon),1,1,0.6666666666666666,1.0,1.0,
+filt-cat-jupiter-ocean,filtered,vector_hnsw_no_filter,10,Moon,0.3941162572665071,Moon | Europa (moon) | Moon | Titan (moon) | Europa (moon),2,2,0.3333333333333333,0.3333333333333333,0.5,
+filt-cat-dwarf-nitrogen,filtered,vector_hnsw,10,Pluto,0.4539260084763018,Pluto | Pluto | Makemake | Makemake | Haumea,1,2,1.0,1.0,1.0,1.0
+filt-cat-dwarf-nitrogen,filtered,vector_exact,10,Pluto,0.4539260084763018,Pluto | Pluto | Makemake | Makemake | Haumea,1,2,1.0,1.0,1.0,
+filt-cat-dwarf-nitrogen,filtered,fulltext,10,Makemake,12.993365287780762,Makemake | Pluto | Pluto | Eris (dwarf planet) | Eris (dwarf planet),2,2,1.0,1.0,1.0,
+filt-cat-dwarf-nitrogen,filtered,vector_hnsw_no_filter,10,Pluto,0.4539260084763018,Pluto | Kuiper belt | Earth | Triton (moon) | Titan (moon),1,6,1.0,1.0,1.0,
+filt-cat-terrestrial-atmos,filtered,vector_hnsw,10,Venus,0.38813863743189225,Venus | Mars | Venus | Earth | Mars,1,3,1.0,1.0,0.14285714285714285,1.0
+filt-cat-terrestrial-atmos,filtered,vector_exact,10,Venus,0.38813863743189225,Venus | Mars | Venus | Earth | Mars,1,3,1.0,1.0,0.14285714285714285,
+filt-cat-terrestrial-atmos,filtered,fulltext,10,Earth,4.348069667816162,Earth | Venus | Earth | Venus | Venus,2,2,1.0,1.0,0.42857142857142855,
+filt-cat-terrestrial-atmos,filtered,vector_hnsw_no_filter,10,Jupiter,0.3830772217996996,Jupiter | Uranus | Venus | Mars | Neptune,3,6,1.0,1.0,0.14285714285714285,
+filt-cat-gas-storm,filtered,vector_hnsw,10,Saturn,0.3727091813225728,Saturn | Jupiter | Jupiter | Jupiter | Neptune,2,2,1.0,1.0,0.5,1.0
+filt-cat-gas-storm,filtered,vector_exact,10,Saturn,0.3727091813225728,Saturn | Jupiter | Jupiter | Jupiter | Neptune,2,2,1.0,1.0,0.5,
+filt-cat-gas-storm,filtered,fulltext,10,Saturn,18.140518188476562,Saturn | Neptune | Jupiter | Saturn | Neptune,3,3,1.0,1.0,0.375,
+filt-cat-gas-storm,filtered,vector_hnsw_no_filter,10,Saturn,0.3727091813225728,Saturn | Jupiter | Jupiter | Jupiter | Neptune,2,2,1.0,1.0,0.5,
+filt-title-saturn-moon,filtered,vector_hnsw,10,Saturn,0.48795928539236266,Saturn | Saturn | Saturn | Saturn | Saturn,1,1,1.0,1.0,0.4,1.0
+filt-title-saturn-moon,filtered,vector_exact,10,Saturn,0.48795928539236266,Saturn | Saturn | Saturn | Saturn | Saturn,1,1,1.0,1.0,0.4,
+filt-title-saturn-moon,filtered,fulltext,10,Saturn,3.2341949939727783,Saturn | Saturn | Saturn | Saturn | Saturn,1,1,1.0,1.0,0.5,
+filt-title-saturn-moon,filtered,vector_hnsw_no_filter,10,Moon,0.32264194907813026,Moon | Moon | Triton (moon) | Jupiter | Moon,,,0.0,0.0,0.0,
+filt-words-volcano,filtered,vector_hnsw,10,Venus,0.3427274803604191,Venus | Venus | Venus | Venus | Solar System,1,1,1.0,1.0,0.8,1.0
+filt-words-volcano,filtered,vector_exact,10,Venus,0.3427274803604191,Venus | Venus | Venus | Venus | Solar System,1,1,1.0,1.0,0.8,
+filt-words-volcano,filtered,fulltext,10,Venus,11.265473365783691,Venus | Venus | Solar System | Solar System | Venus,1,1,1.0,1.0,0.5,
+filt-words-volcano,filtered,vector_hnsw_no_filter,10,Venus,0.3427274803604191,Venus | Venus | Venus | Io (moon) | Io (moon),1,1,1.0,1.0,0.4,
+filt-linked-aurora,filtered,vector_hnsw,10,Sun,0.33643477355426044,Sun | Solar System | Sun | Sun | Sun,7,,0.0,1.0,0.0,1.0
+filt-linked-aurora,filtered,vector_exact,10,Sun,0.33643477355426044,Sun | Solar System | Sun | Sun | Sun,7,,0.0,1.0,0.0,
+filt-linked-aurora,filtered,fulltext,10,Mars,10.830227851867676,Mars | Sun | Earth | Ganymede (moon) | Ganymede (moon),3,10,1.0,1.0,0.5,
+filt-linked-aurora,filtered,vector_hnsw_no_filter,10,Solar wind,0.32054191009573696,Solar wind | Sun | Solar System | Solar wind | Sun,,,0.0,0.0,0.0,
+una-france,unanswerable,vector_hnsw,10,Ceres (dwarf planet),0.7569592262901644,Ceres (dwarf planet) | Ceres (dwarf planet) | Europa (moon) | Ceres (dwarf planet) | Ceres (dwarf planet),,,,,,1.0
+una-france,unanswerable,vector_exact,10,Ceres (dwarf planet),0.7569592262901644,Ceres (dwarf planet) | Ceres (dwarf planet) | Europa (moon) | Ceres (dwarf planet) | Ceres (dwarf planet),,,,,,
+una-france,unanswerable,fulltext,5,Neptune,11.175745964050293,Neptune | Moon | Moon | Moon | Phobos (moon),,,,,,
+una-fifa,unanswerable,vector_hnsw,10,Moon,0.767321886539891,Moon | Asteroid belt | Enceladus | Earth | Earth,,,,,,1.0
+una-fifa,unanswerable,vector_exact,10,Moon,0.767321886539891,Moon | Asteroid belt | Enceladus | Earth | Earth,,,,,,
+una-fifa,unanswerable,fulltext,10,Earth,12.435933113098145,Earth | Eris (dwarf planet) | Earth | Uranus | Earth,,,,,,
+una-bread,unanswerable,vector_hnsw,10,Makemake,0.7411470441130263,Makemake | Makemake | Makemake | Makemake | Makemake,,,,,,1.0
+una-bread,unanswerable,vector_exact,10,Makemake,0.7411470441130263,Makemake | Makemake | Makemake | Makemake | Makemake,,,,,,
+una-bread,unanswerable,fulltext,5,Eris (dwarf planet),20.97291374206543,Eris (dwarf planet) | Eris (dwarf planet) | Earth | Earth | Uranus,,,,,,
+una-andromeda,unanswerable,vector_hnsw,10,Sun,0.4847147742201584,Sun | Sun | Solar System | Sun | Solar System,,,,,,1.0
+una-andromeda,unanswerable,vector_exact,10,Sun,0.4847147742201584,Sun | Sun | Solar System | Sun | Solar System,,,,,,
+una-andromeda,unanswerable,fulltext,10,Sun,17.317012786865234,Sun | Sun | Sun | Sun | Solar wind,,,,,,
+una-bennu,unanswerable,vector_hnsw,10,Comet,0.4848063043733243,Comet | Comet | Asteroid belt | Comet | Moon,,,,,,1.0
+una-bennu,unanswerable,vector_exact,10,Comet,0.4848063043733243,Comet | Comet | Asteroid belt | Comet | Moon,,,,,,
+una-bennu,unanswerable,fulltext,10,Phobos (moon),13.52225399017334,Phobos (moon) | Phobos (moon) | Venus | Moon | Comet,,,,,,
+una-exoplanet,unanswerable,vector_hnsw,10,Comet,0.43023830336279323,Comet | Solar System | Comet | Sun | Solar System,,,,,,1.0
+una-exoplanet,unanswerable,vector_exact,10,Comet,0.43023830336279323,Comet | Solar System | Comet | Sun | Solar System,,,,,,
+una-exoplanet,unanswerable,fulltext,10,Solar System,23.036598205566406,Solar System | Venus | Jupiter | Solar System | Moon,,,,,,

@@ -3,13 +3,16 @@ services:
     image: mariadb:11.8
     environment:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set in .env}
-      MARIADB_DATABASE: wikipedia
-      MARIADB_USER: wikiuser
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-wikipedia}
+      MARIADB_USER: ${MARIADB_USER:-wikiuser}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set in .env}
     ports:
-      - "127.0.0.1:3306:3306"
+      # Local only. Set DB_PORT in .env if 3306 is already in use.
+      - "127.0.0.1:${DB_PORT:-3306}:3306"
     volumes:
       - mariadb_data:/var/lib/mysql
+      # Runs sql/*.sql automatically the first time the database is created.
+      - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
