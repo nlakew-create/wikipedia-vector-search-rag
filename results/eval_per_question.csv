@@ -261,10 +261,10 @@ filt-words-volcano,filtered,vector_exact,10,Venus,0.3427274803604191,Venus | Ven
 filt-words-volcano,filtered,fulltext,10,Venus,11.265473365783691,Venus | Venus | Solar System | Solar System | Venus,1,1,1.0,1.0,0.5,
 filt-words-volcano,filtered,hybrid_rrf,10,Venus,0.03252,Venus | Venus | Solar System | Venus | Venus,1,1,1.0,1.0,0.4,
 filt-words-volcano,filtered,vector_hnsw_no_filter,10,Venus,0.3427274803604191,Venus | Venus | Venus | Io (moon) | Io (moon),1,1,1.0,1.0,0.4,
-filt-linked-aurora,filtered,vector_hnsw,10,Sun,0.33643477355426044,Sun | Sun | Sun | Sun | Earth,5,8,1.0,1.0,0.5,1.0
-filt-linked-aurora,filtered,vector_exact,10,Sun,0.33643477355426044,Sun | Sun | Sun | Sun | Earth,5,8,1.0,1.0,0.5,
-filt-linked-aurora,filtered,fulltext,10,Mars,10.830227851867676,Mars | Sun | Earth | Comet | Sun,3,7,1.0,1.0,0.5,
-filt-linked-aurora,filtered,hybrid_rrf,10,Sun,0.03252,Sun | Earth | Sun | Mars | Comet,2,,1.0,1.0,0.0,
+filt-linked-aurora,filtered,vector_hnsw,10,Sun,0.33643477355426044,Sun | Solar System | Sun | Sun | Sun,7,10,0.0,1.0,0.5,1.0
+filt-linked-aurora,filtered,vector_exact,10,Sun,0.33643477355426044,Sun | Solar System | Sun | Sun | Sun,7,10,0.0,1.0,0.5,
+filt-linked-aurora,filtered,fulltext,10,Mars,10.830227851867676,Mars | Sun | Earth | Comet | Sun,3,8,1.0,1.0,0.5,
+filt-linked-aurora,filtered,hybrid_rrf,10,Sun,0.03252,Sun | Earth | Mars | Sun | Comet,2,,1.0,1.0,0.0,
 filt-linked-aurora,filtered,vector_hnsw_no_filter,10,Solar wind,0.32054191009573696,Solar wind | Sun | Solar System | Solar wind | Sun,,,0.0,0.0,0.0,
 una-france,unanswerable,vector_hnsw,10,Ceres (dwarf planet),0.7569592262901644,Ceres (dwarf planet) | Ceres (dwarf planet) | Europa (moon) | Ceres (dwarf planet) | Ceres (dwarf planet),,,,,,1.0
 una-france,unanswerable,vector_exact,10,Ceres (dwarf planet),0.7569592262901644,Ceres (dwarf planet) | Ceres (dwarf planet) | Europa (moon) | Ceres (dwarf planet) | Ceres (dwarf planet),,,,,,

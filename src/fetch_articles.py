@@ -100,6 +100,38 @@ def fetch_links(revision_id, title):
     return wikitext_links(result["parse"]["wikitext"], title)
 
 
+def resolve_titles(titles):
+    """Map each title to its canonical article title, following
+    normalisation and redirects ([[Ganymede]] -> "Ganymede (moon)").
+    The API accepts 50 titles per request. Titles that are not redirects
+    (or do not exist) map to themselves."""
+    canonical = {}
+    titles = sorted(set(titles))
+    for start in range(0, len(titles), 50):
+        batch = titles[start:start + 50]
+        result = api_get({"action": "query", "titles": "|".join(batch),
+                          "redirects": "1"})["query"]
+        normalized = {n["from"]: n["to"]
+                      for n in result.get("normalized", [])}
+        redirects = {r["from"]: r["to"] for r in result.get("redirects", [])}
+        for title in batch:
+            name = normalized.get(title, title)
+            canonical[title] = redirects.get(name, name)
+        time.sleep(0.2)
+    return canonical
+
+
+def resolve_links(articles):
+    """Replace every article's link targets with canonical titles."""
+    canonical = resolve_titles(t for a in articles for t in a["links"])
+    for article in articles:
+        article["links"] = sorted({canonical[t] for t in article["links"]}
+                                  - {article["title"]})
+    changed = sum(source != target for source, target in canonical.items())
+    print(f"Resolved {len(canonical)} link targets; {changed} were "
+          "redirects or non-canonical spellings.")
+
+
 def fetch_article(title):
     result = api_get({
         "action": "query",
@@ -157,6 +189,7 @@ def main():
     output = PROJECT_ROOT / "data" / "articles.json"
     if args.links_only:
         articles = refresh_links(output)
+        resolve_links(articles)
         output.write_text(json.dumps(articles, ensure_ascii=False, indent=2),
                           encoding="utf-8")
         print(f"Updated links of {len(articles)} articles in {output.name}")
@@ -176,6 +209,7 @@ def main():
               f"{len(article['links'])} links)")
         time.sleep(1)  # be polite to the Wikipedia API
 
+    resolve_links(articles)
     output.write_text(
         json.dumps(articles, ensure_ascii=False, indent=2),
         encoding="utf-8",
