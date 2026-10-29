@@ -1,0 +1,145 @@
+"""Does a selective SQL filter make vector search return too few or wrong rows?
+
+An HNSW index finds the nearest vectors first; the WHERE filter is applied
+to what it finds. With a selective filter, few of the nearest chunks pass,
+so the search could stop before LIMIT rows are found or skip matching
+chunks. This script measures that on the live database.
+
+For every category and every article title used as a filter, and for a
+sample of evaluation questions, it runs the search three ways:
+  default  the query from search.py; the optimizer picks the plan
+  forced   the same query with FORCE INDEX (idx_embedding), and with
+           semi-join flattening and join buffering switched off for the
+           session; without those two the optimizer still avoids the
+           index for selective filters. Always HNSW (checked with EXPLAIN)
+  exact    IGNORE INDEX (idx_embedding): ground truth
+and records rows returned, overlap with exact, and which plan was used.
+
+    python src/experiment_filter_selectivity.py
+
+Writes results/filter_selectivity.csv.
+"""
+
+import csv
+import json
+from statistics import mean
+
+import pymysql
+
+from db import PROJECT_ROOT, connect
+from search import FILTERS, build_query, embed
+
+LIMITS = (10, 50)
+QUESTION_SAMPLE = 20
+FORCE_SESSION = ("SET SESSION optimizer_switch = 'semijoin=off', "
+                 "join_cache_level = 0")
+RESET_SESSION = ("SET SESSION optimizer_switch = 'default', "
+                 "join_cache_level = DEFAULT")
+BUCKETS = [(0, 50), (50, 100), (100, 200), (200, 400), (400, 10**9)]
+
+
+def matching_chunks(cursor, name, value):
+    cursor.execute("SELECT COUNT(*) AS n FROM chunks AS c "
+                   "JOIN articles AS a ON a.id = c.article_id "
+                   f"WHERE {FILTERS[name]}", (value,))
+    return cursor.fetchone()["n"]
+
+
+def run(cursor, sql, params):
+    cursor.execute("EXPLAIN " + sql, params)
+    plan = cursor.fetchall()
+    first = plan[0]
+    uses_index = any(row["key"] == "idx_embedding" for row in plan)
+    cursor.execute(sql, params)
+    ids = [row["chunk_id"] for row in cursor.fetchall()]
+    return ids, uses_index, f"{first['table']}:{first['key']}"
+
+
+def main():
+    questions = json.loads((PROJECT_ROOT / "data" /
+                            "evaluation_questions.json").read_text())
+    step = max(1, len(questions) // QUESTION_SAMPLE)
+    sample = questions[::step][:QUESTION_SAMPLE]
+    vectors = [(q["id"], embed(q["question"])) for q in sample]
+
+    connection = connect(cursorclass=pymysql.cursors.DictCursor,
+                         autocommit=True)
+    rows = []
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT DISTINCT category AS v "
+                           "FROM article_categories")
+            filters = [("category", r["v"]) for r in cursor.fetchall()]
+            cursor.execute("SELECT title AS v FROM articles")
+            filters += [("article_title", r["v"]) for r in cursor.fetchall()]
+
+            for name, value in filters:
+                matches = matching_chunks(cursor, name, value)
+                for qid, vector in vectors:
+                    for limit in LIMITS:
+                        sql, params = build_query(vector, limit,
+                                                  **{name: value})
+                        default, used_index, first = run(cursor, sql,
+                                                         params)
+                        forced_sql = sql.replace(
+                            "FROM chunks AS c",
+                            "FROM chunks AS c FORCE INDEX (idx_embedding)")
+                        cursor.execute(FORCE_SESSION)
+                        forced, forced_index, _ = run(cursor, forced_sql,
+                                                      params)
+                        cursor.execute(RESET_SESSION)
+                        if not forced_index:
+                            raise RuntimeError("forced plan did not use "
+                                               f"the index: {name}={value}")
+                        exact, _, _ = run(cursor, *build_query(
+                            vector, limit, exact=True, **{name: value}))
+                        expected = min(limit, matches)
+                        rows.append({
+                            "filter": name, "value": value,
+                            "matching_chunks": matches, "question": qid,
+                            "limit": limit, "expected_rows": expected,
+                            "default_plan_uses_index": used_index,
+                            "default_first_table": first,
+                            "default_rows": len(default),
+                            "default_overlap": len(set(default) & set(exact))
+                            / len(exact) if exact else 1.0,
+                            "forced_rows": len(forced),
+                            "forced_overlap": len(set(forced) & set(exact))
+                            / len(exact) if exact else 1.0,
+                            "exact_rows": len(exact),
+                        })
+    finally:
+        connection.close()
+
+    out = PROJECT_ROOT / "results" / "filter_selectivity.csv"
+    out.parent.mkdir(exist_ok=True)
+    with open(out, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"{len(filters)} filters x {len(vectors)} questions x "
+          f"{len(LIMITS)} limits = {len(rows)} searches\n")
+    print(f"{'matching chunks':>16}{'limit':>6}{'n':>6}"
+          f"{'index used':>11}{'default short':>14}{'default recall':>15}"
+          f"{'forced short':>13}{'forced recall':>14}")
+    for low, high in BUCKETS:
+        for limit in LIMITS:
+            group = [r for r in rows if low <= r["matching_chunks"] < high
+                     and r["limit"] == limit]
+            if not group:
+                continue
+            label = f"{low}-{high - 1}" if high < 10**9 else f"{low}+"
+            print(f"{label:>16}{limit:>6}{len(group):>6}"
+                  f"{mean(r['default_plan_uses_index'] for r in group):>11.0%}"
+                  f"{mean(r['default_rows'] < r['expected_rows'] for r in group):>14.0%}"
+                  f"{mean(r['default_overlap'] for r in group):>15.3f}"
+                  f"{mean(r['forced_rows'] < r['expected_rows'] for r in group):>13.0%}"
+                  f"{mean(r['forced_overlap'] for r in group):>14.3f}")
+    print("\n'short' = fewer rows than min(limit, matching chunks); "
+          "'recall' = share of the exact top rows also returned.")
+    print(f"Wrote {out}")
+
+
+if __name__ == "__main__":
+    main()
