@@ -3,9 +3,14 @@ MediaWiki API: plain text, metadata, categories and outgoing links.
 
 Writes data/articles.json.
 
-    python src/fetch_articles.py               # everything, latest revisions
+    python src/fetch_articles.py               # only titles not yet in the file
+    python src/fetch_articles.py --latest      # everything, latest revisions
     python src/fetch_articles.py --links-only  # only refresh the links of the
                                                # revisions already in the file
+
+Articles already in data/articles.json keep their revision (pinned), so
+re-running it after adding titles does not change existing articles, and
+their chunks, embeddings and evaluation labels stay valid.
 """
 
 import argparse
@@ -185,6 +190,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--links-only", action="store_true",
                         help="only refresh links for the stored revisions")
+    parser.add_argument("--latest", action="store_true",
+                        help="download every article again (latest "
+                             "revisions) instead of keeping pinned ones")
     args = parser.parse_args()
     output = PROJECT_ROOT / "data" / "articles.json"
     if args.links_only:
@@ -199,17 +207,35 @@ def main():
     titles = [t.strip() for t in
               titles_file.read_text(encoding="utf-8").splitlines()
               if t.strip()]
-    articles = []
+    pinned = {}
+    if output.exists() and not args.latest:
+        pinned = {a["title"]: a for a in
+                  json.loads(output.read_text(encoding="utf-8"))}
 
+    articles, new = [], []
     for title in titles:
+        if title in pinned:
+            articles.append(pinned[title])
+            continue
         article = fetch_article(title)
+        if article["title"] != title:
+            print(f"Note: '{title}' redirects to '{article['title']}'. Put "
+                  "the target title in article_titles.txt, or it is "
+                  "downloaded again on every run.")
+        if any(a["page_id"] == article["page_id"] for a in articles):
+            print(f"Skipped: {title} (same page as another title)")
+            continue
         articles.append(article)
-        print(f"Downloaded: {article['title']} "
+        new.append(article)
+        print(f"Downloaded {len(new)}: {article['title']} "
               f"({len(article['categories'])} categories, "
               f"{len(article['links'])} links)")
         time.sleep(1)  # be polite to the Wikipedia API
 
-    resolve_links(articles)
+    print(f"Kept {len(articles) - len(new)} pinned articles, "
+          f"downloaded {len(new)}.")
+    if new:
+        resolve_links(new)
     output.write_text(
         json.dumps(articles, ensure_ascii=False, indent=2),
         encoding="utf-8",

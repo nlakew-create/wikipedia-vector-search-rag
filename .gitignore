@@ -2,7 +2,6 @@
 .venv/
 __pycache__/
 .DS_Store
-data/articles.json
 data/chunks.json
 data/embedded_chunks.json
 HANDOFF.md
