@@ -239,19 +239,65 @@ python src/search.py "made of ice" --linked-from "Kuiper belt"
 python src/search.py "made of ice" --linked-from "Kuiper belt" --show-sql   # print the SQL
 ```
 
-`--show-sql` prints the exact statement, for example:
+`--show-sql` prints the exact statement and `--explain` prints the query
+plan. For example:
 
 ```sql
 SELECT c.id AS chunk_id, a.title, a.url, c.content,
-       VEC_DISTANCE_COSINE(c.embedding, VEC_FromText(?)) AS distance
+       VEC_DISTANCE_COSINE(c.embedding, ?) AS distance
 FROM chunks AS c
-JOIN articles AS a ON a.id = c.article_id
+STRAIGHT_JOIN articles AS a ON a.id = c.article_id
 WHERE a.title IN (SELECT l.target_title FROM article_links AS l
                   JOIN articles AS src ON src.id = l.article_id
                   WHERE src.title = ?)
-ORDER BY VEC_DISTANCE_COSINE(c.embedding, VEC_FromText(?))
+ORDER BY VEC_DISTANCE_COSINE(c.embedding, ?)
 LIMIT 5;
 ```
+
+Two details matter for speed:
+
+- `STRAIGHT_JOIN` keeps `chunks` as the first table. The vector index can
+  only give `ORDER BY ... LIMIT` for the first table of a join. With a plain
+  `JOIN`, the optimizer started from the small `articles` table and sorted
+  every chunk (`EXPLAIN`: "Using filesort"); the index was never used.
+- The question vector is sent as 384 raw float32 bytes, not as
+  `VEC_FromText('[...]')`. When the index is not used, MariaDB parses that
+  text again for every row: an exact scan of 2,203 chunks took 73 ms with
+  text and 5 ms with the binary vector.
+
+### Filters and the vector index
+
+An HNSW index finds the nearest vectors first and the `WHERE` filter is
+applied to what it finds. With a selective filter, few of the nearest
+chunks pass, so in theory the search can stop before `LIMIT` rows pass.
+`python src/experiment_filter_selectivity.py` measures this: every category
+and every article title as a filter, 20 questions, `LIMIT` 10 and 50
+(5,840 searches, collection of 30 articles / 2,203 chunks). Each search
+runs three ways: the normal query, the same query with the index forced,
+and an exact scan (`IGNORE INDEX`) as ground truth.
+
+| Chunks matching the filter | Normal query uses the index | Normal query short of rows | Forced index short of rows (LIMIT 50) |
+|---|---|---|---|
+| 0–49 | 0% | 0% | 35% |
+| 50–99 | 5% | 0% | 1% |
+| 100–199 | 38% | 0% | 0% |
+| 200+ | 100% | 0% | 0% |
+
+- The optimizer chooses the plan by cost. For a selective filter it reads
+  the matching rows and computes every distance (exact), so the normal
+  query never returned too few rows.
+- When the index is used (1,240 searches), 135 results differ from the
+  exact top rows, almost always by one chunk swapped for its neighbour:
+  mean recall 0.9955.
+- Worst case, index forced (`FORCE INDEX` alone is ignored; it also needs
+  `optimizer_switch='semijoin=off'` and `join_cache_level=0`): with fewer
+  than 50 matching chunks and `LIMIT 50`, 35% of searches came back short,
+  but only by about one row (on average 96% of the rows; "Deimos (moon)":
+  16 of 17). The index does not stop at `mhnsw_ef_search` (20) candidates;
+  it keeps searching, just not perfectly.
+- Safety net: if a filtered search returns fewer rows than `--limit`,
+  `search.py` runs it once more as an exact scan and prints a note when
+  that finds more rows.
 
 Without arguments, the script asks for a question interactively.
 

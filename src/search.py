@@ -240,11 +240,11 @@ def search_articles(question, article_title="", limit=5, *,
         edited_after=edited_after,
         linked_from=linked_from,
     )
+    vector = embed(question)
     if hybrid:
-        sql, params = build_hybrid_query(question, embed(question), limit,
-                                         **filters)
+        sql, params = build_hybrid_query(question, vector, limit, **filters)
     else:
-        sql, params = build_query(embed(question), limit, **filters)
+        sql, params = build_query(vector, limit, **filters)
 
     if show_sql:
         shown = [p if not isinstance(p, bytes)
@@ -265,7 +265,23 @@ def search_articles(question, article_title="", limit=5, *,
                           f"extra={row['Extra'] or '-'}")
                 print()
             cursor.execute(sql, params)
-            return cursor.fetchall()
+            rows = cursor.fetchall()
+
+            # With a filter, the HNSW index can stop before LIMIT rows
+            # pass the WHERE clause (measured: with the index forced, up
+            # to 1 row short; see README). An exact scan of the matching
+            # rows cannot, so re-run once without the index.
+            active = any(v not in (None, "") for v in filters.values())
+            if not hybrid and active and len(rows) < limit:
+                cursor.execute(*build_query(vector, limit, exact=True,
+                                            **filters))
+                exact_rows = cursor.fetchall()
+                if len(exact_rows) > len(rows):
+                    print(f"Note: the vector index returned {len(rows)} of "
+                          f"{limit} rows with this filter; re-ran as exact "
+                          f"search: {len(exact_rows)} rows.")
+                rows = exact_rows
+            return rows
     finally:
         connection.close()
 
@@ -316,9 +332,7 @@ def main():
         print("No matching passages. Check the filter values.")
         return
     if len(results) < args.limit:
-        print(f"Note: only {len(results)} of {args.limit} results returned. "
-              "With a selective filter, the vector index may run out of "
-              "candidates before LIMIT is reached (see README).\n")
+        print(f"Only {len(results)} passages match these filters.\n")
 
     for rank, result in enumerate(results, start=1):
         if "rrf_score" in result:
