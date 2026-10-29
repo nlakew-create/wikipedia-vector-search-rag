@@ -20,3 +20,12 @@ ALTER TABLE chunks DROP FOREIGN KEY IF EXISTS chunks_ibfk_1;
 ALTER TABLE chunks
     ADD CONSTRAINT fk_chunks_article FOREIGN KEY IF NOT EXISTS (article_id)
         REFERENCES articles(id) ON DELETE RESTRICT;
+
+-- If an earlier cascade delete already left stale entries in the vector
+-- index, this migration does NOT repair them (neither do OPTIMIZE TABLE or
+-- ALTER TABLE ... FORCE; see sql/repro_cascade_vector_index.sql).
+-- Check with: python src/check_vector_index.py
+-- Repair by dropping and re-adding the index:
+--   ALTER TABLE chunks DROP INDEX idx_embedding;
+--   ALTER TABLE chunks ADD VECTOR INDEX idx_embedding (embedding)
+--       M=8 DISTANCE=cosine;

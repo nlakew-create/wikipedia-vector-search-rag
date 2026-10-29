@@ -7,7 +7,9 @@ in MariaDB: the chunk text, the article metadata and the embedding vectors
 live in the same database, and one SQL statement combines vector similarity
 with ordinary filters (category, length, edit date, links).
 
-Developed against **MariaDB 11.8 LTS** (Docker image `mariadb:11.8`).
+Developed and measured on **MariaDB 11.8.9** (11.8 LTS). `compose.yaml` pins the
+exact Docker image: `mariadb:11.8.9@sha256:6a4b3c20cffe…`. The two vector index
+problems we found (see `sql/repro_*.sql`) also reproduce on 12.3.3 and 13.0.2.
 
 ## Quick start
 

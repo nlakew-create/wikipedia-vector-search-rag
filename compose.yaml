@@ -1,6 +1,9 @@
 services:
   mariadb:
-    image: mariadb:11.8
+    # Pinned to the exact build all results were measured on (11.8.9;
+    # Docker Hub has since rebuilt the 11.8.9 tag with another digest).
+    # Multi-arch index: works on amd64 and arm64.
+    image: mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
     environment:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set in .env}
       MARIADB_DATABASE: ${MARIADB_DATABASE:-wikipedia}
