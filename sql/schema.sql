@@ -52,8 +52,11 @@ CREATE TABLE IF NOT EXISTS chunks (
     content TEXT NOT NULL,
     embedding VECTOR(384) NOT NULL,
     UNIQUE KEY uq_article_chunk (article_id, chunk_index),
-    FOREIGN KEY (article_id) REFERENCES articles(id)
-        ON DELETE CASCADE,
+    -- RESTRICT, not CASCADE: rows removed by an InnoDB cascade are not
+    -- removed from the vector index, which then returns too few rows
+    -- (sql/repro_cascade_vector_index.sql). Delete chunks directly first.
+    CONSTRAINT fk_chunks_article FOREIGN KEY (article_id)
+        REFERENCES articles(id) ON DELETE RESTRICT,
     VECTOR INDEX idx_embedding (embedding) M=8 DISTANCE=cosine,
     -- Keyword index, used only as a baseline in src/evaluate_search.py.
     FULLTEXT INDEX ft_content (content)
