@@ -1,8 +1,7 @@
 """Load data/articles.json into MariaDB: articles, their categories and
 their outgoing links. Safe to run again: an article already stored is
 updated in place, and its categories and links are replaced. Articles
-that are no longer in the file are deleted; ON DELETE CASCADE removes
-their chunks, vectors, categories and links in the same transaction.
+that are no longer in the file are deleted in the same transaction.
 """
 
 import json
@@ -90,9 +89,20 @@ def main():
                       f"{len(article['links'])} links)")
 
             page_ids = [a["page_id"] for a in articles]
+            not_in_file = ("SELECT id FROM articles WHERE page_id NOT IN ("
+                           + ", ".join(["%s"] * len(page_ids)) + ")")
+            # Delete the chunks explicitly first. A row removed by
+            # ON DELETE CASCADE is removed inside InnoDB, and MariaDB's
+            # vector index is not updated: it keeps entries for rows that
+            # no longer exist, and searches then return fewer than LIMIT
+            # rows (measured: 77 of 102 questions after a cascade delete
+            # of 20 articles; 0 after a direct delete of the same chunks).
             cursor.execute(
-                "DELETE FROM articles WHERE page_id NOT IN ("
-                + ", ".join(["%s"] * len(page_ids)) + ")",
+                f"DELETE FROM chunks WHERE article_id IN ({not_in_file})",
+                page_ids,
+            )
+            cursor.execute(
+                f"DELETE FROM articles WHERE id IN ({not_in_file})",
                 page_ids,
             )
             if cursor.rowcount:
