@@ -1,0 +1,23 @@
++------------------------+
+| VERSION()              |
++------------------------+
+| 11.8.9-MariaDB-ubu2404 |
++------------------------+
+--------------
+ALTER TABLE with_vector
+    DROP FOREIGN KEY fk_old,
+    ADD CONSTRAINT fk_new FOREIGN KEY (parent_id) REFERENCES parent(id)
+        ON DELETE RESTRICT
+--------------
+
+ERROR 1025 (HY000) at line 30: Error on rename of './mdev_repro_fk/with_vector' to './mdev_repro_fk/#sql-backup-1-6' (errno: 152 "Cannot delete a parent row")
++----------------------+--------------------------+
+| test                 | foreign_keys_after_alter |
++----------------------+--------------------------+
+| 1. with vector index | (no foreign key)         |
++----------------------+--------------------------+
++-----------------------------+--------------------------+
+| test                        | foreign_keys_after_alter |
++-----------------------------+--------------------------+
+| 2. control, no vector index | fk_new2 RESTRICT         |
++-----------------------------+--------------------------+
