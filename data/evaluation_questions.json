@@ -69,7 +69,13 @@
     ],
     "answer_phrases": [
       "Triton"
-    ]
+    ],
+    "also_relevant": {
+      "Moons of Neptune": [
+        "The largest is Triton"
+      ]
+    },
+    "notes": "Alternative added after the collection grew to 291 articles (chunk read and checked)."
   },
   {
     "id": "mer-temp-named",
@@ -119,7 +125,99 @@
     "answer_phrases": [
       "Titan"
     ],
-    "notes": "Right article, wrong section if only ring text comes back."
+    "notes": "Right article, wrong section if only ring text comes back. Alternative added after the collection grew to 291 articles (chunk read and checked).",
+    "also_relevant": {
+      "Moons of Saturn": [
+        "to Titan, which is larger"
+      ]
+    }
+  },
+  {
+    "id": "and-distance-named",
+    "question": "How far away is the Andromeda Galaxy?",
+    "type": "named",
+    "expected_articles": [
+      "Andromeda Galaxy"
+    ],
+    "answer_phrases": [
+      "2.5 million light-years"
+    ],
+    "notes": "Answered by Andromeda Galaxy. Was unanswerable with the first 30 articles."
+  },
+  {
+    "id": "exo-first-named",
+    "question": "What was the first exoplanet found orbiting a Sun-like star?",
+    "type": "named",
+    "expected_articles": [
+      "Exoplanet"
+    ],
+    "answer_phrases": [
+      "51 Pegasi"
+    ],
+    "notes": "Answered by Exoplanet. Was unanswerable with the first 30 articles."
+  },
+  {
+    "id": "pio-anomaly-named",
+    "question": "What explains the Pioneer anomaly?",
+    "type": "named",
+    "expected_articles": [
+      "Pioneer anomaly"
+    ],
+    "answer_phrases": [
+      "thermal recoil"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "haw-radiation-named",
+    "question": "What is Hawking radiation?",
+    "type": "named",
+    "expected_articles": [
+      "Hawking radiation"
+    ],
+    "answer_phrases": [
+      "black-body radiation",
+      "due to quantum effects"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "kep-goal-named",
+    "question": "What was the Kepler space telescope built to find?",
+    "type": "named",
+    "expected_articles": [
+      "Kepler space telescope"
+    ],
+    "answer_phrases": [
+      "discover Earth-sized planets"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "crab-origin-named",
+    "question": "What is the Crab Nebula the remains of?",
+    "type": "named",
+    "expected_articles": [
+      "Crab Nebula"
+    ],
+    "answer_phrases": [
+      "supernova remnant",
+      "SN 1054"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "vgr-record-named",
+    "question": "What is on the Voyager Golden Record?",
+    "type": "named",
+    "expected_articles": [
+      "Contents of the Voyager Golden Record"
+    ],
+    "answer_phrases": [
+      "116 images",
+      "variety of sounds"
+    ],
+    "notes": "About an article added in the 291-article collection."
   },
   {
     "id": "ura-tilt-unnamed",
@@ -216,7 +314,12 @@
     "answer_phrases": [
       "hexagon"
     ],
-    "notes": "Trap: Jupiter storm text is close in meaning."
+    "notes": "Trap: Jupiter storm text is close in meaning. Alternative added after the collection grew to 291 articles (chunk read and checked).",
+    "also_relevant": {
+      "Cassini–Huygens": [
+        "hexagonal cloud pattern at Saturn"
+      ]
+    }
   },
   {
     "id": "eur-ocean-unnamed",
@@ -284,7 +387,14 @@
     "answer_phrases": [
       "plumes",
       "tiger stripes"
-    ]
+    ],
+    "also_relevant": {
+      "Moons of Saturn": [
+        "Enceladus emits jets",
+        "tiger stripes"
+      ]
+    },
+    "notes": "Alternative added after the collection grew to 291 articles (chunk read and checked)."
   },
   {
     "id": "tri-retro-unnamed",
@@ -340,7 +450,13 @@
     "answer_phrases": [
       "ellipsoid",
       "rapid rotation"
-    ]
+    ],
+    "also_relevant": {
+      "Dwarf planet": [
+        "scalene due to rapid rotation is Haumea"
+      ]
+    },
+    "notes": "Alternative added after the collection grew to 291 articles (chunk read and checked)."
   },
   {
     "id": "mak-name-unnamed",
@@ -397,7 +513,13 @@
     "answer_phrases": [
       "coma",
       "outgassing"
-    ]
+    ],
+    "also_relevant": {
+      "Comet tail": [
+        "called the coma"
+      ]
+    },
+    "notes": "Alternative added after the collection grew to 291 articles (chunk read and checked)."
   },
   {
     "id": "moo-origin-unnamed",
@@ -443,6 +565,117 @@
     "answer_phrases": [
       "mathematically predicted"
     ]
+  },
+  {
+    "id": "bennu-sample-unnamed",
+    "question": "Which spacecraft brought back samples from the asteroid Bennu?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Asteroid"
+    ],
+    "answer_phrases": [
+      "OSIRIS-REx studied Bennu",
+      "sample return mission to asteroid 101955 Bennu"
+    ],
+    "notes": "Answered by Asteroid. Was unanswerable with the first 30 articles."
+  },
+  {
+    "id": "bet-dimming-unnamed",
+    "question": "Which red supergiant in Orion faded dramatically in 2019 and 2020?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Betelgeuse"
+    ],
+    "answer_phrases": [
+      "Great Dimming"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "sir-brightest-unnamed",
+    "question": "Which star is the brightest in the night sky?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Sirius"
+    ],
+    "answer_phrases": [
+      "brightest star in the night sky"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "prox-nearest-unnamed",
+    "question": "Which star is the nearest to Earth after the Sun?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Proxima Centauri"
+    ],
+    "answer_phrases": [
+      "nearest star to Earth after the Sun"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "jwst-l2-unnamed",
+    "question": "Which infrared telescope launched in 2021 orbits near the Sun–Earth L2 point?",
+    "type": "unnamed",
+    "expected_articles": [
+      "James Webb Space Telescope"
+    ],
+    "answer_phrases": [
+      "L2 Lagrange point"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "nh-pluto-unnamed",
+    "question": "Which spacecraft was the first to fly past Pluto and photograph it up close?",
+    "type": "unnamed",
+    "expected_articles": [
+      "New Horizons"
+    ],
+    "answer_phrases": [
+      "first spacecraft to perform a flyby study",
+      "flyby of Pluto"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "v1-distant-unnamed",
+    "question": "Which spacecraft is the most distant human-made object from Earth?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Voyager 1"
+    ],
+    "answer_phrases": [
+      "most distant human-made object"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "hyp-sponge-unnamed",
+    "question": "Which moon of Saturn has a sponge-like look and a chaotic rotation?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Hyperion (moon)"
+    ],
+    "answer_phrases": [
+      "sponge-like appearance",
+      "chaotic rotation"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "tab-alien-unnamed",
+    "question": "Which star's strange dimming led to talk of an alien megastructure?",
+    "type": "unnamed",
+    "expected_articles": [
+      "Tabby's Star"
+    ],
+    "answer_phrases": [
+      "megastructure"
+    ],
+    "notes": "About an article added in the 291-article collection."
   },
   {
     "id": "ven-warmer-reworded",
@@ -598,6 +831,81 @@
     "notes": "No 'Sun', no 'fusion'."
   },
   {
+    "id": "pol-fixed-reworded",
+    "question": "Which star sits almost exactly above Earth's northern axis and stays put all night?",
+    "type": "reworded",
+    "expected_articles": [
+      "Polaris"
+    ],
+    "answer_phrases": [
+      "North Star",
+      "pole star",
+      "nearly fixed point"
+    ],
+    "notes": "No 'Polaris', 'pole' or 'North Star'."
+  },
+  {
+    "id": "per-summer-reworded",
+    "question": "Which shower of shooting stars peaks every summer, made of debris from a comet?",
+    "type": "reworded",
+    "expected_articles": [
+      "Perseids"
+    ],
+    "answer_phrases": [
+      "Swift–Tuttle",
+      "late August"
+    ],
+    "notes": "'shooting stars' for meteors."
+  },
+  {
+    "id": "mag-southern-reworded",
+    "question": "Which two small galaxies can people below the equator see without a telescope?",
+    "type": "reworded",
+    "expected_articles": [
+      "Magellanic Clouds"
+    ],
+    "answer_phrases": [
+      "naked eye",
+      "southern hemisphere"
+    ],
+    "also_relevant": {
+      "Large Magellanic Cloud": [
+        "naked eye",
+        "Southern"
+      ],
+      "Small Magellanic Cloud": [
+        "naked eye",
+        "moonless nights"
+      ]
+    },
+    "notes": "No 'Magellanic', no 'naked eye'."
+  },
+  {
+    "id": "ori-nursery-reworded",
+    "question": "Which glowing gas cloud in the hunter constellation is the closest place where big stars are born?",
+    "type": "reworded",
+    "expected_articles": [
+      "Orion Nebula"
+    ],
+    "answer_phrases": [
+      "closest region of massive star formation"
+    ],
+    "notes": "'hunter' for Orion."
+  },
+  {
+    "id": "lrv-buggy-reworded",
+    "question": "What electric buggy did astronauts drive around on our natural satellite?",
+    "type": "reworded",
+    "expected_articles": [
+      "Lunar Roving Vehicle"
+    ],
+    "answer_phrases": [
+      "battery-powered",
+      "Moon buggy"
+    ],
+    "notes": "No 'lunar', 'rover' or 'Moon'."
+  },
+  {
     "id": "ven-mer-hotter-cross",
     "question": "Why is Venus hotter than Mercury?",
     "type": "cross_article",
@@ -622,9 +930,10 @@
       "Oort cloud"
     ],
     "answer_phrases": [
-      "Oort cloud",
-      "Kuiper belt"
-    ]
+      "distinct from the hypothesized Oort cloud",
+      "as far from the Sun as the Kuiper belt"
+    ],
+    "notes": "Phrases tightened (were too general and matched most chunks)."
   },
   {
     "id": "mars-moons-cross",
@@ -635,9 +944,15 @@
       "Deimos (moon)"
     ],
     "answer_phrases": [
-      "Phobos",
-      "Deimos"
-    ]
+      "the other being Deimos",
+      "the other being Phobos"
+    ],
+    "also_relevant": {
+      "Moons of Mars": [
+        "Phobos orbits closer to Mars"
+      ]
+    },
+    "notes": "Alternative added after the collection grew to 291 articles (chunk read and checked). Phrases tightened (were too general and matched most chunks)."
   },
   {
     "id": "oceans-cross",
@@ -703,6 +1018,76 @@
     ]
   },
   {
+    "id": "clusters-cross",
+    "question": "How do open star clusters differ from globular clusters?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Open cluster",
+      "Globular cluster"
+    ],
+    "answer_phrases": [
+      "In contrast, the more massive globular clusters",
+      "contrasts with open clusters"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "v1-helio-cross",
+    "question": "What happened when Voyager 1 crossed the edge of the Sun's bubble?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Voyager 1",
+      "Heliosphere"
+    ],
+    "answer_phrases": [
+      "heliopause"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "and-collision-cross",
+    "question": "What will happen when the Andromeda Galaxy and the Milky Way meet?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Andromeda–Milky Way collision",
+      "Andromeda Galaxy"
+    ],
+    "answer_phrases": [
+      "merge",
+      "collide",
+      "collision"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "mc-compare-cross",
+    "question": "How do the Large and Small Magellanic Clouds compare?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Large Magellanic Cloud",
+      "Small Magellanic Cloud"
+    ],
+    "answer_phrases": [
+      "Small Magellanic",
+      "Large Magellanic"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "hip-gaia-cross",
+    "question": "How is the Gaia mission related to Hipparcos?",
+    "type": "cross_article",
+    "expected_articles": [
+      "Hipparcos",
+      "Gaia (spacecraft)"
+    ],
+    "answer_phrases": [
+      "Hipparcos's follow-up mission, Gaia",
+      "successor to the Hipparcos mission"
+    ],
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
     "id": "filt-cat-jupiter-ocean",
     "question": "Which moon might have an ocean under its ice?",
     "type": "filtered",
@@ -713,12 +1098,17 @@
     ],
     "answer_phrases": [
       "subsurface ocean",
-      "ocean"
+      "water ocean"
     ],
     "filters": {
       "category": "Moons of Jupiter"
     },
-    "notes": "Without the filter, Enceladus and Titan compete."
+    "notes": "Without the filter, Enceladus and Titan compete. Alternative added after the collection grew to 291 articles (chunk read and checked). Phrases tightened (were too general and matched most chunks).",
+    "also_relevant": {
+      "Galilean moons": [
+        "water ocean exists beneath"
+      ]
+    }
   },
   {
     "id": "filt-cat-dwarf-nitrogen",
@@ -811,6 +1201,90 @@
     "notes": "Only the 10 collection articles that the Solar wind text links to (redirects resolved); Solar wind itself is excluded."
   },
   {
+    "id": "filt-cat-tel-cmb",
+    "question": "Which spacecraft mapped the leftover heat from the Big Bang?",
+    "type": "filtered",
+    "expected_articles": [
+      "Wilkinson Microwave Anisotropy Probe",
+      "Planck (spacecraft)"
+    ],
+    "answer_phrases": [
+      "cosmic microwave background"
+    ],
+    "filters": {
+      "category": "Space telescopes"
+    },
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "filt-cat-star-redsg",
+    "question": "Which star is a red supergiant?",
+    "type": "filtered",
+    "expected_articles": [
+      "Betelgeuse"
+    ],
+    "answer_phrases": [
+      "red supergiant"
+    ],
+    "filters": {
+      "category": "Stars with proper names"
+    },
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "filt-cat-moon-private",
+    "question": "Which mission was the first lunar landing by a private company?",
+    "type": "filtered",
+    "expected_articles": [
+      "IM-1"
+    ],
+    "answer_phrases": [
+      "private company",
+      "first commercial lunar lander"
+    ],
+    "filters": {
+      "category": "Missions to the Moon"
+    },
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
+    "id": "filt-cat-lg-satellite",
+    "question": "Which galaxies orbit the Milky Way as satellites?",
+    "type": "filtered",
+    "expected_articles": [
+      "Large Magellanic Cloud",
+      "Small Magellanic Cloud"
+    ],
+    "answer_phrases": [
+      "satellite galax",
+      "satellite of the Milky Way"
+    ],
+    "filters": {
+      "category": "Local Group"
+    },
+    "notes": "About an article added in the 291-article collection.",
+    "also_relevant": {
+      "Magellanic Clouds": [
+        "satellite galaxies"
+      ]
+    }
+  },
+  {
+    "id": "filt-linked-messier-snr",
+    "question": "Which object is what is left of a star that exploded?",
+    "type": "filtered",
+    "expected_articles": [
+      "Crab Nebula"
+    ],
+    "answer_phrases": [
+      "supernova remnant"
+    ],
+    "filters": {
+      "linked_from": "Messier object"
+    },
+    "notes": "About an article added in the 291-article collection."
+  },
+  {
     "id": "una-france",
     "question": "What is the capital of France?",
     "type": "unanswerable",
@@ -835,27 +1309,27 @@
     "notes": "Not covered by the 30 articles."
   },
   {
-    "id": "una-andromeda",
-    "question": "How far away is the Andromeda Galaxy?",
+    "id": "una-eros",
+    "question": "Who discovered the asteroid 433 Eros?",
     "type": "unanswerable",
     "expected_articles": [],
     "answer_phrases": [],
-    "notes": "Not covered by the 30 articles."
+    "notes": "The discoverer (Gustav Witt) is not in the 291 articles."
   },
   {
-    "id": "una-bennu",
-    "question": "Which spacecraft brought back samples from the asteroid Bennu?",
+    "id": "una-mimas",
+    "question": "Which crater makes Mimas look like the Death Star?",
     "type": "unanswerable",
     "expected_articles": [],
     "answer_phrases": [],
-    "notes": "Not covered by the 30 articles."
+    "notes": "No Mimas article; the crater name (Herschel) is not in the collection."
   },
   {
-    "id": "una-exoplanet",
-    "question": "What was the first exoplanet found orbiting a Sun-like star?",
+    "id": "una-mars-walk",
+    "question": "Who was the first person to walk on Mars?",
     "type": "unanswerable",
     "expected_articles": [],
     "answer_phrases": [],
-    "notes": "Not covered by the 30 articles."
+    "notes": "False premise: nobody has."
   }
 ]

@@ -11,7 +11,9 @@ Three ways to search the same chunks are compared:
 Each question in data/evaluation_questions.json names the articles that
 answer it and a few answer phrases. A chunk is "relevant" when it comes
 from an expected article AND contains at least one answer phrase
-(case-insensitive). Question types: named (article named in the
+(case-insensitive). "also_relevant" lists other articles that also
+answer the question, each with its own phrases: they count for hit@k
+and MRR, but article recall only counts the expected articles. Question types: named (article named in the
 question), unnamed (not named, but often the article's own words),
 reworded (not named, key words replaced), cross_article, filtered (a SQL
 filter is applied) and unanswerable. Quality is measured at two levels:
@@ -87,19 +89,27 @@ def label_relevant_chunks(cursor, questions):
     titles = {title for _, title, _ in chunks}
 
     for q in questions:
-        missing = set(q["expected_articles"]) - titles
+        # Phrases per article: the expected articles share answer_phrases;
+        # each also_relevant article has its own.
+        phrases_by_article = {t: q["answer_phrases"]
+                              for t in q["expected_articles"]}
+        phrases_by_article.update(q.get("also_relevant", {}))
+        missing = set(phrases_by_article) - titles
         if missing:
             raise ValueError(f"{q['id']}: articles not in the database: "
                              f"{', '.join(sorted(missing))}")
-        phrases = [p.lower() for p in q["answer_phrases"]]
-        q["relevant_chunks"] = {
-            chunk_id for chunk_id, title, content in chunks
-            if title in q["expected_articles"]
-            and any(p in content.lower() for p in phrases)
-        }
-        if q["expected_articles"] and not q["relevant_chunks"]:
-            raise ValueError(f"{q['id']}: no chunk contains an answer "
-                             "phrase; fix the label")
+        q["relevant_chunks"] = set()
+        for article, phrases in phrases_by_article.items():
+            found = {
+                chunk_id for chunk_id, title, content in chunks
+                if title == article
+                and any(p.lower() in content.lower() for p in phrases)
+            }
+            if not found:
+                raise ValueError(f"{q['id']}: no chunk of {article} "
+                                 "contains an answer phrase; fix the label")
+            q["relevant_chunks"] |= found
+        q["accepted_articles"] = set(phrases_by_article)
     return len(chunks)
 
 
@@ -132,6 +142,7 @@ def score(q, rows, exact_ids=None):
     ids = [row["chunk_id"] for row in rows]
     titles = [row["title"] for row in rows]
     expected = set(q["expected_articles"])
+    accepted = q["accepted_articles"]
     relevant = q["relevant_chunks"]
     top = rows[0] if rows else None
 
@@ -146,8 +157,10 @@ def score(q, rows, exact_ids=None):
         "top_titles": " | ".join(titles[:5]),
     }
     if expected:
+        # A hit may come from an also_relevant article; recall below
+        # still asks for every expected article.
         result["article_rank"] = first_rank(
-            rows, lambda r: r["title"] in expected)
+            rows, lambda r: r["title"] in accepted)
         result["chunk_rank"] = first_rank(
             rows, lambda r: r["chunk_id"] in relevant)
         for k in (5, K):
