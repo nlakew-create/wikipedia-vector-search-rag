@@ -3,8 +3,8 @@
 # the README uses, from the database built by scripts/setup.sh.
 # Each experiment creates and drops its own tables; the main tables are
 # only read (demo_transactions.py adds one temporary article and removes it).
-#   bash scripts/run_experiments.sh          # about 40 minutes
-#   bash scripts/run_experiments.sh --quick  # skip the 25-minute filter
+#   bash scripts/run_experiments.sh          # about 26 minutes
+#   bash scripts/run_experiments.sh --quick  # skip the 17-minute filter
 #                                            # experiment and other versions
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +25,7 @@ python src/check_vector_index.py
 
 step "Evaluation: 4 search methods, 102 questions"
 python src/evaluate_search.py
+python src/bootstrap_ci.py
 
 step "Fast path vs joined vs exact"
 python src/measure_fast_path.py

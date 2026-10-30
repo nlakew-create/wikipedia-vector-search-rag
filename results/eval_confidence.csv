@@ -1,0 +1,13 @@
+method,metric,questions,value,ci95_low,ci95_high
+vector_hnsw,chunk_hit@5,96,0.771,0.688,0.854
+vector_hnsw,chunk_mrr@10,96,0.615,0.533,0.693
+fulltext,chunk_hit@5,96,0.573,0.469,0.667
+fulltext,chunk_mrr@10,96,0.368,0.292,0.448
+hybrid_rrf,chunk_hit@5,96,0.781,0.698,0.865
+hybrid_rrf,chunk_mrr@10,96,0.6,0.517,0.679
+hybrid_rrf - vector_hnsw,chunk_hit@5,96,0.01,-0.073,0.094
+hybrid_rrf - vector_hnsw,chunk_mrr@10,96,-0.015,-0.089,0.058
+vector_hnsw - fulltext,chunk_hit@5,96,0.198,0.094,0.302
+vector_hnsw - fulltext,chunk_mrr@10,96,0.247,0.145,0.346
+hybrid_rrf - fulltext,chunk_hit@5,96,0.208,0.135,0.292
+hybrid_rrf - fulltext,chunk_mrr@10,96,0.231,0.16,0.301

@@ -38,7 +38,7 @@ docker compose up -d --wait
 stage "Checking the connection"
 python src/check_connection.py
 
-stage "Downloading articles from Wikipedia"
+stage "Downloading articles not yet in data/articles.json (none on a fresh clone)"
 if [ "${1:-}" = "--refetch" ]; then
     python src/fetch_articles.py --latest
 else

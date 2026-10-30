@@ -298,6 +298,22 @@ Answerable questions (96), [`results/eval_summary.csv`](results/eval_summary.csv
 | cross_article (13) | **0.92** | 0.46 | 0.85 |
 | filtered (12) | 0.75 | 0.75 | 0.75 |
 
+**How sure are these numbers?** Resampling the 96 answerable questions 10,000 times
+gives 95% intervals ([`src/bootstrap_ci.py`](src/bootstrap_ci.py),
+[`results/eval_confidence.csv`](results/eval_confidence.csv)):
+
+| Chunk hit@5 | Value | 95% interval |
+|---|---:|---|
+| Vector (HNSW) | 0.771 | 0.688 – 0.854 |
+| FULLTEXT | 0.573 | 0.469 – 0.667 |
+| Hybrid (RRF) | 0.781 | 0.698 – 0.865 |
+| Vector − FULLTEXT (paired) | +0.198 | +0.094 – +0.302 |
+| Hybrid − vector (paired) | +0.010 | −0.073 – +0.094 |
+
+Vector and hybrid search are clearly better than keyword search. Hybrid and vector
+search **cannot be told apart** with 96 questions: the interval of their difference
+contains 0.
+
 - Vector search beats keyword search in every group except *filtered* (equal).
   Hybrid adds most on *unnamed* questions, which often reuse the article's own words,
   and finds the right **article** more often (0.90 vs 0.84 in the top 5); at chunk
@@ -561,7 +577,8 @@ When **not** to use it, from what we saw:
 - **No answers are generated.** We measure retrieval only; `rag.py` builds the prompt
   but calls no model.
 - **The labels are AI-drafted and not checked by a person** ([method](#method)).
-  Groups have 12 to 37 questions, so differences of a few points are within noise.
+  Groups have 12 to 37 questions, so differences of a few points are within noise
+  (see the [95% intervals](#results)).
 - **One machine, one evaluation run**: an Apple M4 laptop with MariaDB in Docker
   ([environment](#environment)). Latency is single-client, with warm caches, the
   database call only: no concurrency, no cold start, no network.

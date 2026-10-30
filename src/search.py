@@ -42,7 +42,7 @@ FILTERS = {
 
 
 # Candidates the HNSW search keeps (MariaDB's default is 20). With the
-# M=16 index, 40 gives recall@10 0.975 vs exact search at about 0.5 ms
+# M=16 index, 40 gives recall@10 0.987 vs exact search at about 0.8 ms
 # (README, "Index settings"). Set per session, for every search connection.
 EF_SEARCH = 40
 
@@ -156,7 +156,7 @@ def build_fast_query(vector, limit=5, table="chunks"):
     own ORDER BY ... LIMIT, and only its `limit` rows are joined to
     articles afterwards. In the joined form (build_query with filters)
     EXPLAIN also names idx_embedding, but MariaDB costs and runs it like
-    an exact scan: measured 11.9 ms vs 2.1 ms for this form on 10,417
+    an exact scan: measured 6.2 ms vs 2.1 ms for this form on 10,417
     chunks (see README, "The fast path").
     """
     sql = f"""
