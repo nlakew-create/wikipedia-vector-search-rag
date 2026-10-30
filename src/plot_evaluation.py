@@ -143,8 +143,13 @@ def unanswerable_chart(per_question, env):
                    linewidths=1.5, zorder=3)
     cut = env["unanswerable"]["cutoff_keeping_all_answerable"]
     ax.axvline(cut, color=TEXT_2, linewidth=1, linestyle="--")
-    ax.text(cut, 1.45, f" loosest cut-off that keeps all answerable: "
-            f"{cut:.2f}", color=TEXT_2, fontsize=8, va="bottom")
+    # Label on the side of the line with more room, so it is not cut off.
+    left, right = ax.get_xlim()
+    on_left = cut - left > right - cut
+    label = f"loosest cut-off that keeps all answerable: {cut:.2f}"
+    ax.text(cut, 1.45, f"{label} " if on_left else f" {label}",
+            color=TEXT_2, fontsize=8, va="bottom",
+            ha="right" if on_left else "left")
     ax.set_yticks([0, 1])
     ax.set_yticklabels([f"unanswerable (n={len(points['unanswerable'])})",
                         f"answerable (n={len(points['answerable'])})"],
