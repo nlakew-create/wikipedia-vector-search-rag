@@ -303,6 +303,47 @@ Two details matter for speed:
   text again for every row: an exact scan of 2,203 chunks took 73 ms with
   text and 5 ms with the binary vector.
 
+### The fast path: searches without filters
+
+Without filters, `search.py` does not join first. It runs the vector search
+alone on `chunks`, in a derived table with its own `LIMIT`, and joins only
+those few rows to `articles`:
+
+```sql
+SELECT v.chunk_id, a.title, a.url, v.content, v.distance
+FROM (SELECT id AS chunk_id, article_id, content,
+             VEC_DISTANCE_COSINE(embedding, ?) AS distance
+      FROM chunks
+      ORDER BY VEC_DISTANCE_COSINE(embedding, ?)
+      LIMIT 5) AS v
+JOIN articles AS a ON a.id = v.article_id
+ORDER BY v.distance;
+```
+
+`EXPLAIN` shows the vector index inside the derived table and a sort of only
+5 rows outside it. With filters, `search.py` keeps the joined statement above
+(the filters need the article columns), plus the exact fallback.
+`python src/measure_fast_path.py` compares the forms on all 102 evaluation
+questions (without their filters), 1 warm-up and 5 timed runs each, 10,417
+chunks, bge-small vectors, `M=8`, `mhnsw_ef_search=20`
+(`results/fast_path.csv`, plans in `results/fast_path_explain.txt`):
+
+| Form (LIMIT 5 / 10)               | Median ms   | p95 ms      | Overlap with exact |
+|-----------------------------------|-------------|-------------|--------------------|
+| fast path (derived table)         | 1.66 / 1.84 | 2.91 / 2.64 | 0.967 / 0.963 |
+| joined (`STRAIGHT_JOIN`), no filter | 5.31 / 5.59 | 5.93 / 6.18 | 1.000 / 1.000 |
+| exact (`IGNORE INDEX`)            | 6.18 / 6.48 | 6.85 / 7.03 | 1.000 |
+
+- The joined form also lists `idx_embedding` in `EXPLAIN`, but its results
+  are always exactly the exact top rows, and it is almost as slow as the
+  exact scan. MariaDB uses the index there for the order, not to skip work.
+  The fast path is the real approximate (HNSW) search: about 3.3x faster,
+  and it gives up some recall. On average 0.96 of the exact top 10 are found;
+  the worst question got 2 of 10.
+- No search came back short (0 of 204).
+- The 12 questions with filters, on the filtered path: median 2.4–2.7 ms,
+  overlap with exact 1.000 (the optimizer starts from the filter, see below).
+
 ### Filters and the vector index
 
 An HNSW index finds the nearest vectors first and the `WHERE` filter is

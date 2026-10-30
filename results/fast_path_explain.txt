@@ -1,0 +1,36 @@
+-- joined, LIMIT 5
+1 SIMPLE   c            type=index key=idx_embedding rows=5 extra=-
+1 SIMPLE   a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- fast, LIMIT 5
+1 PRIMARY  <derived2>   type=ALL key=None rows=5 extra=Using filesort
+1 PRIMARY  a            type=eq_ref key=PRIMARY rows=1 extra=-
+2 DERIVED  chunks       type=index key=idx_embedding rows=8685 extra=-
+-- exact, LIMIT 5
+1 SIMPLE   c            type=ALL key=None rows=8685 extra=Using filesort
+1 SIMPLE   a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- filtered_joined, LIMIT 5
+1 PRIMARY  ac           type=ref key=idx_category rows=15 extra=Using where; Using index; Using temporary; Using filesort
+1 PRIMARY  c            type=ref key=uq_article_chunk rows=29 extra=-
+1 PRIMARY  a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- filtered_exact, LIMIT 5
+1 PRIMARY  ac           type=ref key=idx_category rows=15 extra=Using where; Using index; Using temporary; Using filesort
+1 PRIMARY  c            type=ref key=uq_article_chunk rows=29 extra=-
+1 PRIMARY  a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- joined, LIMIT 10
+1 SIMPLE   c            type=index key=idx_embedding rows=10 extra=-
+1 SIMPLE   a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- fast, LIMIT 10
+1 PRIMARY  <derived2>   type=ALL key=None rows=10 extra=Using filesort
+1 PRIMARY  a            type=eq_ref key=PRIMARY rows=1 extra=-
+2 DERIVED  chunks       type=index key=idx_embedding rows=8685 extra=-
+-- exact, LIMIT 10
+1 SIMPLE   c            type=ALL key=None rows=8685 extra=Using filesort
+1 SIMPLE   a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- filtered_joined, LIMIT 10
+1 PRIMARY  ac           type=ref key=idx_category rows=15 extra=Using where; Using index; Using temporary; Using filesort
+1 PRIMARY  c            type=ref key=uq_article_chunk rows=29 extra=-
+1 PRIMARY  a            type=eq_ref key=PRIMARY rows=1 extra=-
+-- filtered_exact, LIMIT 10
+1 PRIMARY  ac           type=ref key=idx_category rows=15 extra=Using where; Using index; Using temporary; Using filesort
+1 PRIMARY  c            type=ref key=uq_article_chunk rows=29 extra=-
+1 PRIMARY  a            type=eq_ref key=PRIMARY rows=1 extra=-

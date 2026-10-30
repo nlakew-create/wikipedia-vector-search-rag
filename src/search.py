@@ -80,8 +80,13 @@ def _where(filters):
     return where, params
 
 
-def build_query(vector, limit=5, exact=False, **filters):
-    """Return (sql, params) for a hybrid search.
+def build_query(vector, limit=5, exact=False, fast=True, **filters):
+    """Return (sql, params) for a vector search, with optional filters.
+
+    Without filters: the fast path (build_fast_query).
+    With filters, or with exact=True: one joined statement, below.
+    fast=False forces the joined statement also without filters (only
+    src/measure_fast_path.py uses it, to compare the two forms).
 
     Only filters with a value are added. ORDER BY uses the distance
     function itself (not the alias) so the optimizer can use the vector
@@ -99,6 +104,8 @@ def build_query(vector, limit=5, exact=False, **filters):
     approximate (HNSW) index.
     """
     where, filter_params = _where(filters)
+    if fast and not where and not exact:
+        return build_fast_query(vector, limit)
     params = [vector] + filter_params
 
     sql = """
@@ -122,6 +129,39 @@ FROM chunks AS c"""
     sql += "\nLIMIT %s"
     params += [vector, limit]
     return sql, params
+
+
+def build_fast_query(vector, limit=5):
+    """Return (sql, params) for an unfiltered vector search.
+
+    The vector search runs alone on chunks, in a derived table with its
+    own ORDER BY ... LIMIT, and only its `limit` rows are joined to
+    articles afterwards. In the joined form (build_query with filters)
+    EXPLAIN also names idx_embedding, but MariaDB costs and runs it like
+    an exact scan: measured 11.9 ms vs 2.1 ms for this form on 10,417
+    chunks (see README, "The fast path").
+    """
+    sql = """
+SELECT
+    v.chunk_id,
+    v.article_id,
+    v.chunk_index,
+    a.title,
+    a.url,
+    a.word_count,
+    a.last_edited,
+    v.content,
+    v.distance
+FROM (
+    SELECT id AS chunk_id, article_id, chunk_index, content,
+           VEC_DISTANCE_COSINE(embedding, %s) AS distance
+    FROM chunks
+    ORDER BY VEC_DISTANCE_COSINE(embedding, %s)
+    LIMIT %s
+) AS v
+JOIN articles AS a ON a.id = v.article_id
+ORDER BY v.distance, v.chunk_id"""
+    return sql, [vector, vector, limit]
 
 
 def build_keyword_query(question, limit=5, **filters):
@@ -163,13 +203,16 @@ def build_hybrid_query(question, vector, limit=5, depth=HYBRID_DEPTH,
     """
     where, filter_params = _where(filters)
     filter_sql = "".join("\n      AND " + w for w in where)
+    # Without filters the vector list needs no join (the fast path, see
+    # build_fast_query); with filters it joins articles for the WHERE.
+    vector_from = ("FROM chunks AS c\n    STRAIGHT_JOIN articles AS a "
+                   "ON a.id = c.article_id\n    WHERE TRUE" + filter_sql
+                   if where else "FROM chunks AS c")
     sql = f"""
 WITH vector_hits AS (
     SELECT c.id AS chunk_id,
            VEC_DISTANCE_COSINE(c.embedding, %s) AS distance
-    FROM chunks AS c
-    STRAIGHT_JOIN articles AS a ON a.id = c.article_id
-    WHERE TRUE{filter_sql}
+    {vector_from}
     ORDER BY VEC_DISTANCE_COSINE(c.embedding, %s)
     LIMIT %s
 ),
