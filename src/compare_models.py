@@ -1,0 +1,202 @@
+"""Compare two 384-dimension embedding models on the same chunks.
+
+  minilm  sentence-transformers/all-MiniLM-L6-v2 (the project's model,
+          vectors in chunks.embedding)
+  bge     BAAI/bge-small-en-v1.5; its vectors go into the experiment table
+          chunks_bge, so chunks.embedding is never touched. bge expects
+          this prefix on search queries (not on passages):
+          "Represent this sentence for searching relevant passages: "
+
+Both use the same VECTOR(384) column type, the same HNSW settings
+(M=8, cosine) and the same query shape as search.py (STRAIGHT_JOIN, the
+evaluation's SQL filters). Quality uses the evaluation's 102 labelled
+questions and metrics (see evaluate_search.py).
+
+Timing: embedding all chunks once per model (CPU, batch size 16 as in
+embed_chunks.py), and per question 1 untimed warm-up plus --repeats
+timed runs of query embedding and of the database search.
+
+    python src/compare_models.py
+    python src/plot_evaluation.py   # draws docs/model_comparison.png
+
+Writes results/model_comparison.csv, results/model_comparison_timing.csv
+and results/model_comparison_per_question.csv.
+"""
+
+import argparse
+import csv
+from statistics import median
+from time import perf_counter
+
+import numpy as np
+import pymysql
+from sentence_transformers import SentenceTransformer
+
+from db import PROJECT_ROOT, connect
+from evaluate_search import (K, QUESTION_TYPES, label_relevant_chunks,
+                             load_questions, score, summarise)
+from search import MODEL_NAME, _where, build_query, to_vector_bytes
+
+BGE_NAME = "BAAI/bge-small-en-v1.5"
+BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+BATCH_SIZE = 16
+RESULTS_DIR = PROJECT_ROOT / "results"
+
+
+def build_bge_query(vector, limit, **filters):
+    """The search.py query shape, ranking by chunks_bge.embedding."""
+    where, filter_params = _where(filters)
+    sql = """
+SELECT c.id AS chunk_id, a.title,
+       VEC_DISTANCE_COSINE(e.embedding, %s) AS distance
+FROM chunks_bge AS e
+STRAIGHT_JOIN chunks AS c ON c.id = e.chunk_id
+STRAIGHT_JOIN articles AS a ON a.id = c.article_id"""
+    if where:
+        sql += "\nWHERE " + "\n  AND ".join(where)
+    sql += "\nORDER BY VEC_DISTANCE_COSINE(e.embedding, %s)\nLIMIT %s"
+    return sql, [vector] + filter_params + [vector, limit]
+
+
+def timed(fn, repeats):
+    fn()  # warm-up, not timed
+    samples = []
+    for _ in range(repeats):
+        start = perf_counter()
+        result = fn()
+        samples.append((perf_counter() - start) * 1000)
+    return result, samples
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--repeats", type=int, default=5)
+    args = parser.parse_args()
+
+    questions = load_questions()
+    models = {"minilm": SentenceTransformer(MODEL_NAME, device="cpu"),
+              "bge": SentenceTransformer(BGE_NAME, device="cpu")}
+    prefixes = {"minilm": "", "bge": BGE_QUERY_PREFIX}
+    builders = {"minilm": build_query, "bge": build_bge_query}
+
+    connection = connect(autocommit=True)
+    try:
+        with connection.cursor() as cursor:
+            label_relevant_chunks(cursor, questions)
+            cursor.execute("SELECT COUNT(*) FROM information_schema.TABLES "
+                           "WHERE TABLE_SCHEMA = DATABASE() "
+                           "AND TABLE_NAME = 'chunks_bge'")
+            if not cursor.fetchone()[0]:
+                raise ValueError("Table chunks_bge is missing. Run "
+                                 "sql/migrations/002_chunks_bge.sql once.")
+            cursor.execute("SELECT id, content FROM chunks ORDER BY id")
+            chunk_ids, texts = zip(*cursor.fetchall())
+
+        # 1. Embed every chunk with both models (same batch size, CPU).
+        timing = []
+        bge_vectors = None
+        for name, model in models.items():
+            model.encode("Warm-up sentence.", normalize_embeddings=True)
+            start = perf_counter()
+            vectors = model.encode(list(texts), batch_size=BATCH_SIZE,
+                                   normalize_embeddings=True)
+            seconds = perf_counter() - start
+            timing.append({"model": name, "stage": "embed all chunks",
+                           "samples": 1, "chunks": len(texts),
+                           "seconds": round(seconds, 1),
+                           "chunks_per_second": round(len(texts) / seconds)})
+            print(f"{name}: embedded {len(texts)} chunks in {seconds:.1f} s")
+            if name == "bge":
+                bge_vectors = vectors
+
+        # 2. Store the bge vectors. TRUNCATE recreates the table, so the
+        # vector index is built fresh (no stale entries from older runs).
+        start = perf_counter()
+        with connection.cursor() as cursor:
+            cursor.execute("TRUNCATE TABLE chunks_bge")
+            rows = [(i, to_vector_bytes(np.asarray(v)))
+                    for i, v in zip(chunk_ids, bge_vectors)]
+            for begin in range(0, len(rows), 500):
+                cursor.executemany("INSERT INTO chunks_bge (chunk_id, "
+                                   "embedding) VALUES (%s, %s)",
+                                   rows[begin:begin + 500])
+            cursor.execute("ANALYZE TABLE chunks_bge")
+            cursor.fetchall()
+        print(f"bge: stored {len(rows)} vectors in "
+              f"{perf_counter() - start:.1f} s")
+
+        # 3. Per question: embed the query and search, both timed.
+        per_question, embed_ms, search_ms = [], {}, {}
+        with connection.cursor(pymysql.cursors.DictCursor) as cursor:
+            for q in questions:
+                for name, model in models.items():
+                    text = prefixes[name] + q["question"]
+                    embedding, ms = timed(lambda: model.encode(
+                        text, normalize_embeddings=True), args.repeats)
+                    embed_ms.setdefault(name, []).extend(ms)
+                    sql, params = builders[name](
+                        to_vector_bytes(embedding), K,
+                        **q.get("filters", {}))
+
+                    def search():
+                        cursor.execute(sql, params)
+                        return cursor.fetchall()
+
+                    rows, ms = timed(search, args.repeats)
+                    search_ms.setdefault(name, []).extend(ms)
+                    per_question.append({"id": q["id"], "type": q["type"],
+                                         "model": name, **score(q, rows)})
+    finally:
+        connection.close()
+
+    for name in models:
+        for stage, samples in (("embed one question", embed_ms[name]),
+                               ("database search", search_ms[name])):
+            timing.append({"model": name, "stage": stage,
+                           "samples": len(samples),
+                           "median_ms": round(median(samples), 2),
+                           "p95_ms": round(float(np.percentile(samples, 95)),
+                                           2)})
+
+    summary = []
+    groups = ["answerable"] + [t for t in QUESTION_TYPES
+                               if t != "unanswerable"]
+    for name in models:
+        for group in groups:
+            rows = [r for r in per_question if r["model"] == name
+                    and r["type"] != "unanswerable"
+                    and group in ("answerable", r["type"])]
+            summary.append({"model": name, "questions_group": group,
+                            **summarise(rows)})
+
+    RESULTS_DIR.mkdir(exist_ok=True)
+    for file_name, rows in (("model_comparison.csv", summary),
+                            ("model_comparison_timing.csv", timing),
+                            ("model_comparison_per_question.csv",
+                             per_question)):
+        fields = list(dict.fromkeys(k for row in rows for k in row))
+        with open(RESULTS_DIR / file_name, "w", newline="",
+                  encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    print(f"\n{'model':8}{'group':15}{'n':>4}{'art@5':>7}{'artMRR':>7}"
+          f"{'chk@5':>7}{'chkMRR':>7}")
+    for s in summary:
+        print(f"{s['model']:8}{s['questions_group']:15}{s['questions']:>4}"
+              f"{s['article_hit@5']:>7.2f}{s[f'article_mrr@{K}']:>7.2f}"
+              f"{s['chunk_hit@5']:>7.2f}{s[f'chunk_mrr@{K}']:>7.2f}")
+    print()
+    for t in timing:
+        if "median_ms" in t:
+            print(f"{t['model']:8}{t['stage']:22} median {t['median_ms']:7.2f}"
+                  f" ms  p95 {t['p95_ms']:7.2f} ms  (n={t['samples']})")
+        else:
+            print(f"{t['model']:8}{t['stage']:22} {t['seconds']:7.1f} s"
+                  f"  ({t['chunks_per_second']} chunks/s)")
+    print(f"\nWrote results to {RESULTS_DIR}")
+
+
+if __name__ == "__main__":
+    main()

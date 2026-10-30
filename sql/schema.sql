@@ -61,3 +61,14 @@ CREATE TABLE IF NOT EXISTS chunks (
     -- Keyword index, used only as a baseline in src/evaluate_search.py.
     FULLTEXT INDEX ft_content (content)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Experiment only: chunk vectors from a second embedding model
+-- (BAAI/bge-small-en-v1.5, also 384 numbers), so the two models can be
+-- compared on the same chunks without touching chunks.embedding.
+-- src/compare_models.py empties and reloads it on every run. No foreign
+-- key on purpose: the main pipeline must not depend on this table.
+CREATE TABLE IF NOT EXISTS chunks_bge (
+    chunk_id BIGINT UNSIGNED PRIMARY KEY,
+    embedding VECTOR(384) NOT NULL,
+    VECTOR INDEX idx_embedding_bge (embedding) M=8 DISTANCE=cosine
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,205 @@
+id,type,model,returned,top1_title,top1_value,top_titles,article_rank,chunk_rank,article_recall@5,article_recall@10,chunk_recall@10
+sat-rings-named,named,minilm,10,Pallene (moon),0.3233481208083425,Pallene (moon) | Saturn | Pallene (moon) | Jupiter | Janus (moon),2,2,1.0,1.0,0.5
+sat-rings-named,named,bge,10,Saturn,0.21664772050947778,Saturn | Jupiter | Moons of Saturn | Solar System | Cassini–Huygens,1,1,1.0,1.0,0.5
+sun-energy-named,named,minilm,10,Solar core,0.34152007178881294,Solar core | Sun | Sun | Solar core | Sun,2,2,1.0,1.0,0.375
+sun-energy-named,named,bge,10,Sun,0.20773620153515993,Sun | Sun | Solar core | Sun | Solar core,1,1,1.0,1.0,0.5
+jup-red-spot-named,named,minilm,10,Jupiter,0.23209660834211776,Jupiter | Jupiter | Jupiter | Jupiter | Jupiter,1,1,1.0,1.0,0.625
+jup-red-spot-named,named,bge,10,Jupiter,0.21603208095535642,Jupiter | Jupiter | Voyager 2 | Jupiter | Jupiter,1,1,1.0,1.0,0.5
+mar-red-named,named,minilm,10,Mars,0.34714017812772713,Mars | Phobos (moon) | Mars | Mars | Sedna (dwarf planet),1,4,1.0,1.0,0.5
+mar-red-named,named,bge,10,Mars,0.25117358080697083,Mars | Mars | Mars | Phobos (moon) | Mars,1,1,1.0,1.0,0.5
+ura-tilt-named,named,minilm,10,Uranus,0.3085090512851948,Uranus | Uranus | Uranus | Neptune | Moons of Uranus,1,1,1.0,1.0,0.3333333333333333
+ura-tilt-named,named,bge,10,Uranus,0.2148858742066757,Uranus | Uranus | Uranus | Neptune | Uranus,1,1,1.0,1.0,0.2222222222222222
+nep-moon-named,named,minilm,10,Triton (moon),0.303732902861768,Triton (moon) | Triton (moon) | Neptune | Moon | Rhea (moon),3,8,1.0,1.0,0.1
+nep-moon-named,named,bge,10,Moons of Neptune,0.23096020995525335,Moons of Neptune | Neptune | Triton (moon) | Triton (moon) | Galileo project,1,1,1.0,1.0,0.2
+mer-temp-named,named,minilm,10,Mercury (planet),0.38728063254829026,Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet),1,1,1.0,1.0,0.5
+mer-temp-named,named,bge,10,Mercury (planet),0.25297680085373697,Mercury (planet) | Mercury (planet) | Mercury (planet) | Mercury (planet) | Solar System,1,1,1.0,1.0,0.5
+ear-life-named,named,minilm,10,Earth,0.35092594012164013,Earth | Exoplanet interiors | Exoplanet | Ceres (dwarf planet) | Earth,1,1,1.0,1.0,0.5
+ear-life-named,named,bge,10,Earth,0.2703635998401068,Earth | Exoplanet interiors | Mars | Earth | Earth,1,1,1.0,1.0,0.25
+sol-objects-named,named,minilm,10,Solar System,0.3192972498907971,Solar System | Solar System | Solar System | Solar System | Mesoplanet,1,1,1.0,1.0,0.4
+sol-objects-named,named,bge,10,Solar System,0.2329632691384198,Solar System | Solar System | Solar System | Solar System | Solar System,1,1,1.0,1.0,0.4
+sat-titan-section,named,minilm,10,Saturn,0.2981789618062667,Saturn | Rhea (moon) | Saturn | Titan (moon) | Triton (moon),1,1,1.0,1.0,0.3
+sat-titan-section,named,bge,10,Moons of Saturn,0.24617261382768396,Moons of Saturn | Titan (moon) | Hyperion (moon) | Definition of planet | Siarnaq,1,1,0.0,1.0,0.2
+and-distance-named,named,minilm,10,Andromeda Galaxy,0.26962826824193376,Andromeda Galaxy | Andromeda Galaxy | Andromeda–Milky Way collision | Andromeda Galaxy | Andromeda–Milky Way collision,1,4,1.0,1.0,0.3333333333333333
+and-distance-named,named,bge,10,Andromeda Galaxy,0.2288451521265995,Andromeda Galaxy | Andromeda Galaxy | Andromeda Galaxy | Andromeda–Milky Way collision | Triangulum Galaxy,1,1,1.0,1.0,0.3333333333333333
+exo-first-named,named,minilm,10,Exoplanet,0.33363098917473255,Exoplanet | Kepler space telescope | Exoplanet | Planet-hosting star | Exoplanet,1,,1.0,1.0,0.0
+exo-first-named,named,bge,10,Exometeorology,0.2559502832579569,Exometeorology | Beehive Cluster | Exoplanet | Kepler space telescope | Exoplanet,3,3,1.0,1.0,0.5
+pio-anomaly-named,named,minilm,10,Pioneer anomaly,0.2389511311720428,Pioneer anomaly | Pioneer anomaly | Pioneer anomaly | Pioneer anomaly | Pioneer anomaly,1,7,1.0,1.0,0.25
+pio-anomaly-named,named,bge,10,Pioneer anomaly,0.1859738159744294,Pioneer anomaly | Pioneer anomaly | Pioneer anomaly | Pioneer anomaly | Pioneer anomaly,1,,1.0,1.0,0.0
+haw-radiation-named,named,minilm,10,Hawking radiation,0.2837014131388864,Hawking radiation | Hawking radiation | Hawking radiation | Black hole information paradox | Black hole information paradox,1,1,1.0,1.0,1.0
+haw-radiation-named,named,bge,10,Supermassive black hole,0.1790392360239399,Supermassive black hole | Hawking radiation | Hawking radiation | Hawking radiation | Hawking radiation,2,4,1.0,1.0,1.0
+kep-goal-named,named,minilm,10,Kepler space telescope,0.272986336399898,Kepler space telescope | Kepler space telescope | Kepler space telescope | Mars | Kepler space telescope,1,1,1.0,1.0,1.0
+kep-goal-named,named,bge,10,Kepler space telescope,0.206601789778882,Kepler space telescope | Kepler space telescope | Kepler space telescope | Kepler space telescope | Kepler space telescope,1,1,1.0,1.0,1.0
+crab-origin-named,named,minilm,10,Crab Nebula,0.3237491972152917,Crab Nebula | Crab Nebula | Crab Nebula | Crab Nebula | Crab Nebula,1,1,1.0,1.0,0.4444444444444444
+crab-origin-named,named,bge,10,Crab Nebula,0.23427430685108164,Crab Nebula | Crab Nebula | Crab Nebula | Crab Nebula | Crab Nebula,1,1,1.0,1.0,0.4444444444444444
+vgr-record-named,named,minilm,10,Contents of the Voyager Golden Record,0.30026835389084217,Contents of the Voyager Golden Record | Voyager program | Edward C. Stone | Voyager 2 | Contents of the Voyager Golden Record,1,5,1.0,1.0,0.5
+vgr-record-named,named,bge,10,Contents of the Voyager Golden Record,0.26200622341308744,Contents of the Voyager Golden Record | Voyager program | Contents of the Voyager Golden Record | Contents of the Voyager Golden Record | Pioneer plaque,1,3,1.0,1.0,1.0
+ura-tilt-unnamed,unnamed,minilm,10,Uranus,0.3364453402926648,Uranus | Uranus | Mercury (planet) | Standard asteroid physical characteristics | Earth,1,2,1.0,1.0,1.0
+ura-tilt-unnamed,unnamed,bge,10,Uranus,0.26878623044579986,Uranus | Uranus | Uranus | Uranus | Neptune,1,1,1.0,1.0,1.0
+jup-storm-unnamed,unnamed,minilm,10,Saturn,0.33382833708939064,Saturn | Jupiter | Jupiter | Cassini–Huygens | Jupiter,2,5,1.0,1.0,0.3333333333333333
+jup-storm-unnamed,unnamed,bge,10,Cassini–Huygens,0.3602243907332804,Cassini–Huygens | Saturn | Voyager 2 | Kuiper belt | Comet,7,7,0.0,1.0,0.6666666666666666
+ven-hottest-unnamed,unnamed,minilm,10,Uranus,0.36478344929491313,Uranus | Solar System | Exoplanet | Solar System | Sun,,,0.0,0.0,0.0
+ven-hottest-unnamed,unnamed,bge,10,Solar core,0.23509926804398662,Solar core | Venus | Solar System | Solar System | Solar System,2,2,1.0,1.0,0.3333333333333333
+sat-rings-unnamed,unnamed,minilm,10,Saturn,0.3046810884347545,Saturn | Solar System | Jupiter | Neptune | Mab (moon),1,1,1.0,1.0,0.5
+sat-rings-unnamed,unnamed,bge,10,Saturn,0.24011146853512555,Saturn | Jupiter | Solar System | Solar System | Neptune,1,1,1.0,1.0,1.0
+mar-color-unnamed,unnamed,minilm,10,Mars,0.4210005139866555,Mars | Mars | Exoplanet interiors | Mercury (planet) | Exoplanet interiors,1,1,1.0,1.0,0.6666666666666666
+mar-color-unnamed,unnamed,bge,10,Mars,0.30821651204335765,Mars | Mars | Earth | Exoplanet interiors | Mars,1,1,1.0,1.0,0.3333333333333333
+nep-farthest-unnamed,unnamed,minilm,10,Solar System,0.3545813068934983,Solar System | Sun | Sun | Gonggong (dwarf planet) | Neptune,5,5,1.0,1.0,1.0
+nep-farthest-unnamed,unnamed,bge,10,Gonggong (dwarf planet),0.2335291580103933,Gonggong (dwarf planet) | Neptune | Solar System | Neptune | Solar System,2,2,1.0,1.0,1.0
+ear-life-unnamed,unnamed,minilm,10,Epsilon Eridani,0.4064404320486592,Epsilon Eridani | Habitability of G-type main-sequence star systems | Tau Ceti | Whirlpool Galaxy | Mercury (planet),,,0.0,0.0,0.0
+ear-life-unnamed,unnamed,bge,10,Earth,0.32945699824040686,Earth | IAU definition of planet | Kuiper belt | Ceres (dwarf planet) | Solar System,1,1,1.0,1.0,1.0
+sat-hexagon-trap,unnamed,minilm,10,Saturn,0.276446177635303,Saturn | Saturn | Saturn | Saturn | Heliosphere,1,1,1.0,1.0,0.75
+sat-hexagon-trap,unnamed,bge,10,Saturn,0.25042869084999253,Saturn | Kuiper belt | Saturn | Saturn | Jupiter,1,1,1.0,1.0,1.0
+eur-ocean-unnamed,unnamed,minilm,10,Europa (moon),0.36201435207351984,Europa (moon) | Titan (moon) | Moon | Moon | Moon,1,1,1.0,1.0,0.1
+eur-ocean-unnamed,unnamed,bge,10,Europa (moon),0.27998520493325474,Europa (moon) | Europa (moon) | Moon | Callisto (moon) | Io (moon),1,1,1.0,1.0,0.2
+io-volcano-unnamed,unnamed,minilm,10,Voyager 2,0.3380018483980981,Voyager 2 | Io (moon) | Voyager 2 | Moon | Europa (moon),2,2,1.0,1.0,0.25
+io-volcano-unnamed,unnamed,bge,10,Voyager 2,0.2368906668875227,Voyager 2 | Voyager 1 | Io (moon) | Io (moon) | Europa (moon),3,9,1.0,1.0,0.25
+gan-largest-unnamed,unnamed,minilm,10,Moon,0.286947202334791,Moon | Triton (moon) | Moon | Solar System | Moons of Uranus,6,6,0.0,1.0,0.5
+gan-largest-unnamed,unnamed,bge,10,Jupiter,0.23985286936715078,Jupiter | Moons of Uranus | Rhea (moon) | Moon | Triton (moon),8,10,0.0,1.0,0.5
+cal-craters-unnamed,unnamed,minilm,10,Moon,0.34153916863132283,Moon | Moon | Moon | Callisto (moon) | Moon,4,4,1.0,1.0,0.5
+cal-craters-unnamed,unnamed,bge,10,Callisto (moon),0.25458299785203575,Callisto (moon) | Moon | Ganymede (moon) | Moon | Callisto (moon),1,1,1.0,1.0,1.0
+tit-atmos-unnamed,unnamed,minilm,10,Moon,0.3978428647911293,Moon | Moon | Titan (moon) | Titan (moon) | Moon,3,4,1.0,1.0,1.0
+tit-atmos-unnamed,unnamed,bge,10,Titan (moon),0.2747035890008589,Titan (moon) | Titan (moon) | Moon | Moon | Io (moon),1,2,1.0,1.0,1.0
+enc-plumes-unnamed,unnamed,minilm,10,Epimetheus (moon),0.4026438707027006,Epimetheus (moon) | Moon | Mercury (planet) | Moon | Moon,8,8,0.0,1.0,0.1
+enc-plumes-unnamed,unnamed,bge,10,Moon,0.296291434608696,Moon | Enceladus | Enceladus | Moon | Enceladus,2,5,1.0,1.0,0.2
+tri-retro-unnamed,unnamed,minilm,10,Solar System,0.3053243760781956,Solar System | Solar System | Triton (moon) | Moon | Moon,3,3,1.0,1.0,0.14285714285714285
+tri-retro-unnamed,unnamed,bge,10,Solar System,0.27563787176151033,Solar System | Moon | Psamathe (moon) | Kallichore (moon) | Francisco (moon),10,10,0.0,1.0,0.14285714285714285
+pho-crater-unnamed,unnamed,minilm,10,Phobos (moon),0.2206802196081309,Phobos (moon) | Phobos (moon) | Phobos (moon) | Mars | Moon,1,1,1.0,1.0,0.5714285714285714
+pho-crater-unnamed,unnamed,bge,10,Phobos (moon),0.19128067662674852,Phobos (moon) | Phobos (moon) | Mars | Phobos (moon) | Meteor shower,1,1,1.0,1.0,0.7142857142857143
+dei-outer-unnamed,unnamed,minilm,10,Mars,0.4175918066170923,Mars | Exoplanet interiors | Phobos (moon) | Moons of Jupiter | Solar System,,,0.0,0.0,0.0
+dei-outer-unnamed,unnamed,bge,10,Mars,0.3115510782943264,Mars | Mars | Phobos (moon) | Mars | Moons of Mars,6,6,0.0,1.0,1.0
+cer-belt-unnamed,unnamed,minilm,10,Asteroid belt,0.34524378723642946,Asteroid belt | Active asteroid | Asteroid belt | Asteroid | Asteroid belt,,,0.0,0.0,0.0
+cer-belt-unnamed,unnamed,bge,10,Ceres (dwarf planet),0.22769377981006966,Ceres (dwarf planet) | Asteroid belt | Asteroid | Active asteroid | Asteroid belt,1,1,1.0,1.0,1.0
+hau-shape-unnamed,unnamed,minilm,10,Dwarf planet,0.4487194256679373,Dwarf planet | Habitability of G-type main-sequence star systems | IAU definition of planet | Pluto | Dwarf planet,1,,0.0,0.0,0.0
+hau-shape-unnamed,unnamed,bge,10,Dwarf planet,0.2920162387992289,Dwarf planet | Makemake | Solar System | Dwarf planet | Hyperion (moon),1,,0.0,0.0,0.0
+mak-name-unnamed,unnamed,minilm,10,Makemake,0.2894101575489716,Makemake | Neptune | Haumea | Neptune | Dwarf planet,1,1,1.0,1.0,1.0
+mak-name-unnamed,unnamed,bge,10,Makemake,0.241715215362177,Makemake | Haumea | Kuiper belt | Uranus | Dwarf planet,1,1,1.0,1.0,1.0
+plu-heart-unnamed,unnamed,minilm,10,Pluto,0.39677694048014256,Pluto | Dwarf planet | Dwarf planet | Dwarf planet | Dwarf planet,1,1,1.0,1.0,0.16666666666666666
+plu-heart-unnamed,unnamed,bge,10,Dwarf planet,0.3110405442176346,Dwarf planet | Pluto | Orcus (dwarf planet) | Kuiper belt | Solar System,2,2,1.0,1.0,0.16666666666666666
+oor-comets-unnamed,unnamed,minilm,10,Comet,0.30936394583221716,Comet | Oort cloud | Comet | Solar System | Comet,2,2,1.0,1.0,0.2
+oor-comets-unnamed,unnamed,bge,10,Solar System,0.23951526180269322,Solar System | Comet | Oort cloud | Comet | Comet,3,3,1.0,1.0,0.3
+sw-plasma-unnamed,unnamed,minilm,10,Advanced Composition Explorer,0.382297893181315,Advanced Composition Explorer | Solar wind | Sun | Advanced Composition Explorer | Solar wind,2,5,1.0,1.0,0.3333333333333333
+sw-plasma-unnamed,unnamed,bge,10,Solar wind,0.2257544949948157,Solar wind | Advanced Composition Explorer | Sun | Heliosphere | Solar wind,1,1,1.0,1.0,0.3333333333333333
+com-coma-unnamed,unnamed,minilm,10,Solar System,0.489757279358917,Solar System | Comet | Solar System | Moons of Saturn | Solar System,2,2,1.0,1.0,0.2
+com-coma-unnamed,unnamed,bge,10,Comet,0.2509359012891579,Comet | Comet | Comet tail | Comet nucleus | Solar System,1,1,1.0,1.0,0.3
+moo-origin-unnamed,unnamed,minilm,10,Skathi (moon),0.45225323723627653,Skathi (moon) | Earth | Earth trojan | Moon | Nereid (moon),4,4,1.0,1.0,0.14285714285714285
+moo-origin-unnamed,unnamed,bge,10,Moon,0.29668587694662973,Moon | Earth trojan | Earth | Earth | Earth trojan,1,1,1.0,1.0,0.14285714285714285
+sun-type-unnamed,unnamed,minilm,10,Proxima Centauri,0.3602584439189854,Proxima Centauri | Alpha Centauri | Circumstellar disc | Alpha Centauri | Solar System,,,0.0,0.0,0.0
+sun-type-unnamed,unnamed,bge,10,Sun,0.2635491715121008,Sun | Galaxy | Solar System | Solar System | Alpha Centauri,1,,1.0,1.0,0.0
+mar-volcano-unnamed,unnamed,minilm,10,Earth,0.3640867362982193,Earth | Mars | Mars | Io (moon) | Io (moon),2,2,1.0,1.0,0.42857142857142855
+mar-volcano-unnamed,unnamed,bge,10,Habitability of G-type main-sequence star systems,0.3589745546817176,Habitability of G-type main-sequence star systems | Io (moon) | Io (moon) | Io (moon) | Venus,7,7,0.0,1.0,0.14285714285714285
+nep-predict-unnamed,unnamed,minilm,10,Planets beyond Neptune,0.3561790678097402,Planets beyond Neptune | Neptune | Tau Ceti | Asteroid | Mercury (planet),2,2,1.0,1.0,1.0
+nep-predict-unnamed,unnamed,bge,10,Uranus,0.234674799978828,Uranus | Planets beyond Neptune | Mercury (planet) | Sun | Pluto,,,0.0,0.0,0.0
+bennu-sample-unnamed,unnamed,minilm,10,Asteroid,0.3958848306762488,Asteroid | Asteroid | NEO-MAPP | Asteroid | Comet nucleus,1,1,1.0,1.0,1.0
+bennu-sample-unnamed,unnamed,bge,10,Asteroid,0.3126873472448465,Asteroid | Moons of Mars | Active asteroid | Galileo project | Asteroid,1,1,1.0,1.0,1.0
+bet-dimming-unnamed,unnamed,minilm,10,Betelgeuse,0.3099681521933232,Betelgeuse | Betelgeuse | Betelgeuse | Betelgeuse | Betelgeuse,1,,1.0,1.0,0.0
+bet-dimming-unnamed,unnamed,bge,10,Betelgeuse,0.3564926772820265,Betelgeuse | Proxima Centauri | Betelgeuse | Betelgeuse | Tabby's Star,1,,1.0,1.0,0.0
+sir-brightest-unnamed,unnamed,minilm,10,Star,0.2565930133334121,Star | Star | Aldebaran | Sirius | Polaris,4,4,1.0,1.0,0.25
+sir-brightest-unnamed,unnamed,bge,10,Betelgeuse,0.30224939142231966,Betelgeuse | Sirius | Capella | Aldebaran | Arcturus,2,2,1.0,1.0,0.5
+prox-nearest-unnamed,unnamed,minilm,10,Sun,0.3489940729275214,Sun | Proxima Centauri | Proxima Centauri | Arcturus | Habitability of G-type main-sequence star systems,2,,1.0,1.0,0.0
+prox-nearest-unnamed,unnamed,bge,10,Andromeda–Milky Way collision,0.2395306567289759,Andromeda–Milky Way collision | Proxima Centauri | Solar System | Proxima Centauri | Habitability of G-type main-sequence star systems,2,2,1.0,1.0,1.0
+jwst-l2-unnamed,unnamed,minilm,10,NEO Surveyor,0.3445633579792431,NEO Surveyor | Asteroid impact prediction | Asteroid impact prediction | James Webb Space Telescope | Wide-field Infrared Survey Explorer,4,4,1.0,1.0,0.6666666666666666
+jwst-l2-unnamed,unnamed,bge,10,James Webb Space Telescope,0.2431324844673557,James Webb Space Telescope | James Webb Space Telescope | James Webb Space Telescope | James Webb Space Telescope | Wide-field Infrared Survey Explorer,1,1,1.0,1.0,0.6666666666666666
+nh-pluto-unnamed,unnamed,minilm,10,Pluto,0.28491781002366456,Pluto | New Horizons | Pluto | Exploration of dwarf planets | Pluto,2,8,1.0,1.0,0.5
+nh-pluto-unnamed,unnamed,bge,10,Exploration of dwarf planets,0.2945055971222603,Exploration of dwarf planets | New Horizons | New Horizons | New Horizons | New Horizons,2,2,1.0,1.0,0.5
+v1-distant-unnamed,unnamed,minilm,10,Voyager program,0.43215445744162917,Voyager program | Voyager program | Voyager 1 | Earth | Eris (dwarf planet),3,,1.0,1.0,0.0
+v1-distant-unnamed,unnamed,bge,10,Heliosphere,0.2456260024046113,Heliosphere | Voyager 1 | Voyager program | Voyager program | New Horizons,2,2,1.0,1.0,1.0
+hyp-sponge-unnamed,unnamed,minilm,10,Phoebe (moon),0.34952943585074503,Phoebe (moon) | Moons of Saturn | Hyperion (moon) | Saturn | Hyperion (moon),3,3,1.0,1.0,0.2222222222222222
+hyp-sponge-unnamed,unnamed,bge,10,Hyperion (moon),0.25898436244269074,Hyperion (moon) | Hyperion (moon) | Moons of Saturn | Moons of Pluto | Saturn,1,1,1.0,1.0,0.3333333333333333
+tab-alien-unnamed,unnamed,minilm,10,Tabby's Star,0.37749988893226294,Tabby's Star | V1400 Centauri | Betelgeuse | Tabby's Star | Tabby's Star,1,1,1.0,1.0,0.6
+tab-alien-unnamed,unnamed,bge,10,Tabby's Star,0.28533366853259445,Tabby's Star | V1400 Centauri | Tabby's Star | Tabby's Star | Tabby's Star,1,1,1.0,1.0,0.8
+ven-warmer-reworded,reworded,minilm,10,Mercury (planet),0.3876128667764178,Mercury (planet) | Exoplanet interiors | Uranus | Solar System | Solar System,,,0.0,0.0,0.0
+ven-warmer-reworded,reworded,bge,10,Solar System,0.2685583840693516,Solar System | Mercury (planet) | Solar System | Mars | Habitability of G-type main-sequence star systems,,,0.0,0.0,0.0
+ura-tipped-reworded,reworded,minilm,10,Sun,0.3926454323530294,Sun | Vega | Polaris | Earth | Mercury (planet),8,8,0.0,1.0,0.1111111111111111
+ura-tipped-reworded,reworded,bge,10,Uranus,0.32386199269506843,Uranus | Earth | Solar System | Solar System | Earth,1,1,1.0,1.0,0.3333333333333333
+mar-rusty-reworded,reworded,minilm,10,Kuiper belt,0.4454717923277576,Kuiper belt | Solar System | Exoplanet | Mars | Sedna (dwarf planet),4,4,1.0,1.0,0.25
+mar-rusty-reworded,reworded,bge,10,Jupiter,0.30222674517726844,Jupiter | Europa (moon) | Exoplanet | Sedna (dwarf planet) | Makemake,,,0.0,0.0,0.0
+enc-jets-reworded,reworded,minilm,10,Ceres (dwarf planet),0.5307067629545574,Ceres (dwarf planet) | Ganymede (moon) | Moon | Ceres (dwarf planet) | Ganymede (moon),7,7,0.0,1.0,0.2
+enc-jets-reworded,reworded,bge,10,SPRITE (spacecraft),0.37182284510690156,SPRITE (spacecraft) | Europa Clipper | Galileo project | Makemake | Enceladus,5,5,1.0,1.0,0.1
+tit-gas-reworded,reworded,minilm,10,Moon,0.4219562092758272,Moon | Moon | LADEE | Moon | Moon,,,0.0,0.0,0.0
+tit-gas-reworded,reworded,bge,10,Titan (moon),0.3207898401098679,Titan (moon) | Mars | Titan (moon) | Moons of Saturn | Moon,1,1,1.0,1.0,0.1
+oor-longcomets-reworded,reworded,minilm,10,Comet,0.31162005221892575,Comet | Solar System | Comet | Oort cloud | Comet,4,4,1.0,1.0,0.2
+oor-longcomets-reworded,reworded,bge,10,Comet,0.2216619685014568,Comet | Solar System | Comet | Comet | Oort cloud,5,5,1.0,1.0,0.2
+sw-lights-reworded,reworded,minilm,10,Comet,0.3692342677456433,Comet | Comet tail | Comet tail | Comet tail | Solar System,,,0.0,0.0,0.0
+sw-lights-reworded,reworded,bge,10,Comet,0.27511419324259023,Comet | Comet tail | Comet | Comet | Comet tail,10,,0.0,1.0,0.0
+moo-collision-reworded,reworded,minilm,10,Galileo project,0.5304915302488284,Galileo project | Comet nucleus | Comet | Sedna (dwarf planet) | Sedna (dwarf planet),,,0.0,0.0,0.0
+moo-collision-reworded,reworded,bge,10,Aldebaran,0.3409550866724175,Aldebaran | Substellar object | Orion Nebula | Galileo project | Star lore,,,0.0,0.0,0.0
+tri-backwards-reworded,reworded,minilm,10,Triton (moon),0.42758111381155794,Triton (moon) | Definition of planet | Solar System | Solar System | Jupiter,1,,1.0,1.0,0.0
+tri-backwards-reworded,reworded,bge,10,Kallichore (moon),0.29932304962652345,Kallichore (moon) | Francisco (moon) | Hyperion (moon) | Francisco (moon) | Moons of Uranus,9,,0.0,1.0,0.0
+cal-battered-reworded,reworded,minilm,10,Moon,0.3375779311047259,Moon | Moon | Moon | Io (moon) | GRAIL,,,0.0,0.0,0.0
+cal-battered-reworded,reworded,bge,10,Moon,0.27550867555211145,Moon | Moon | Moon | Moon | Mars,,,0.0,0.0,0.0
+io-squeezed-reworded,reworded,minilm,10,GRAIL,0.46023838292526564,GRAIL | Moon | GRAIL | Moon | Moon,,,0.0,0.0,0.0
+io-squeezed-reworded,reworded,bge,10,Moon,0.3328791295308663,Moon | Io (moon) | Moon | Miranda (moon) | Kuiper belt,2,2,1.0,1.0,0.1
+sun-power-reworded,reworded,minilm,10,Star,0.40025911116789636,Star | Star | Star | Star | Variable star,,,0.0,0.0,0.0
+sun-power-reworded,reworded,bge,10,Star,0.3040238198580095,Star | Star | Star | Star | Star,,,0.0,0.0,0.0
+pol-fixed-reworded,reworded,minilm,10,Polaris,0.32051032498986953,Polaris | Alpha Centauri | Capella | Sirius | Sirius,1,1,1.0,1.0,0.1111111111111111
+pol-fixed-reworded,reworded,bge,10,Capella,0.30754473474076993,Capella | Betelgeuse | Polaris | Vega | Polaris,3,3,1.0,1.0,0.2222222222222222
+per-summer-reworded,reworded,minilm,10,Comet,0.30347823024188014,Comet | Perseids | Comet | Leonids | Meteor shower,2,,1.0,1.0,0.0
+per-summer-reworded,reworded,bge,10,Perseids,0.3074908533477133,Perseids | Geminids | Meteor shower | Meteor shower | Meteor shower,1,1,1.0,1.0,0.3333333333333333
+mag-southern-reworded,reworded,minilm,10,Magellanic Clouds,0.3905051545555688,Magellanic Clouds | Sombrero Galaxy | Triangulum Galaxy | Large Magellanic Cloud | Satellite galaxies of the Milky Way,1,1,1.0,1.0,0.3
+mag-southern-reworded,reworded,bge,10,Magellanic Clouds,0.3081650491810788,Magellanic Clouds | Triangulum Galaxy | Small Magellanic Cloud | Sombrero Galaxy | Triangulum Galaxy,1,1,1.0,1.0,0.3
+ori-nursery-reworded,reworded,minilm,10,Peripheral nebular regions of the Orion Complex,0.3677425174913871,Peripheral nebular regions of the Orion Complex | High-velocity cloud | Peripheral nebular regions of the Orion Complex | Peripheral nebular regions of the Orion Complex | Open cluster,,,0.0,0.0,0.0
+ori-nursery-reworded,reworded,bge,10,Peripheral nebular regions of the Orion Complex,0.32599241824014924,Peripheral nebular regions of the Orion Complex | Orion Nebula | OB association | Peripheral nebular regions of the Orion Complex | Makemake,2,2,1.0,1.0,1.0
+lrv-buggy-reworded,reworded,minilm,10,Galileo project,0.46295562318078454,Galileo project | Lunar Roving Vehicle | Pioneer 11 | Pioneer anomaly | Galileo project,2,,1.0,1.0,0.0
+lrv-buggy-reworded,reworded,bge,10,Lunar Roving Vehicle,0.3089366637860228,Lunar Roving Vehicle | SMART-1 | IM-1 | Galileo project | Lunar Roving Vehicle,1,1,1.0,1.0,1.0
+ven-mer-hotter-cross,cross_article,minilm,10,Venus,0.29524218183813733,Venus | Solar System | Mercury (planet) | Mercury (planet) | Venus,1,1,1.0,1.0,0.2
+ven-mer-hotter-cross,cross_article,bge,10,Venus,0.2479342825668408,Venus | Venus | Solar System | Mercury (planet) | Mercury (planet),1,1,1.0,1.0,0.2
+kui-oort-cross,cross_article,minilm,10,Kuiper belt,0.3351875728810928,Kuiper belt | Solar System | Oort cloud | Kuiper belt | Comet,1,1,1.0,1.0,1.0
+kui-oort-cross,cross_article,bge,10,Comet,0.27243004651439895,Comet | Oort cloud | Kuiper belt | Kuiper belt | Comet,2,2,1.0,1.0,0.5
+mars-moons-cross,cross_article,minilm,10,Moons of Mars,0.33946441805471617,Moons of Mars | Moons of Mars | Asteroid | Moon | Asteroid,1,1,0.0,0.5,0.75
+mars-moons-cross,cross_article,bge,10,Moons of Mars,0.22015908019188757,Moons of Mars | Mars | Moons of Mars | Moons of Mars | Solar System,1,1,0.0,0.0,0.5
+oceans-cross,cross_article,minilm,10,Moon,0.4162787046651012,Moon | Moon | Moon | Galilean moons | Europa (moon),5,5,0.3333333333333333,0.3333333333333333,0.1
+oceans-cross,cross_article,bge,10,Galilean moons,0.29322086940634795,Galilean moons | Europa (moon) | Europa (moon) | Moon | Europa (moon),2,2,0.3333333333333333,0.3333333333333333,0.3
+plu-eri-cross,cross_article,minilm,10,Pluto,0.27519230716349996,Pluto | Kuiper belt | IAU definition of planet | Pluto | Eris (dwarf planet),1,5,1.0,1.0,0.5
+plu-eri-cross,cross_article,bge,10,Pluto,0.2072126490054158,Pluto | Pluto | Eris (dwarf planet) | Eris (dwarf planet) | Kuiper belt,1,3,1.0,1.0,0.5
+sw-earth-cross,cross_article,minilm,10,Solar wind,0.387908666659583,Solar wind | Earth | Earth | Solar wind | Solar wind,1,1,1.0,1.0,0.7
+sw-earth-cross,cross_article,bge,10,Mercury (planet),0.22346827905289257,Mercury (planet) | Solar wind | Earth | Earth | Solar wind,2,2,1.0,1.0,0.6
+comet-source-cross,cross_article,minilm,10,Comet,0.2172153221325347,Comet | Solar System | Comet | Oort cloud | Oort cloud,1,1,0.5,1.0,0.3
+comet-source-cross,cross_article,bge,10,Kuiper belt,0.19439315500360443,Kuiper belt | Oort cloud | Comet | Comet | Comet,1,1,1.0,1.0,0.5
+ice-giant-cross,cross_article,minilm,10,Jupiter,0.3579342018974745,Jupiter | Uranus | Uranus | Neptune | Neptune,2,4,1.0,1.0,0.1
+ice-giant-cross,cross_article,bge,10,Neptune,0.24399920406306896,Neptune | Neptune | Uranus | Solar System | Jupiter,1,1,1.0,1.0,0.2
+clusters-cross,cross_article,minilm,10,Globular cluster,0.20040177201837772,Globular cluster | Star cluster | Star cluster | Open cluster | Globular cluster,1,1,1.0,1.0,0.5
+clusters-cross,cross_article,bge,10,Star cluster,0.2132981320228624,Star cluster | Open cluster | Star cluster | Globular cluster | Open cluster,2,,1.0,1.0,0.0
+v1-helio-cross,cross_article,minilm,10,Heliosphere,0.29654915162517126,Heliosphere | Voyager program | Heliosphere | Heliosphere | Heliosphere,1,4,0.5,1.0,0.1
+v1-helio-cross,cross_article,bge,10,Voyager program,0.21948028773438577,Voyager program | Voyager program | Heliosphere | Voyager program | Voyager 1,3,3,1.0,1.0,0.4
+and-collision-cross,cross_article,minilm,10,Galaxy formation and evolution,0.27445062350570915,Galaxy formation and evolution | Andromeda Galaxy | Andromeda–Milky Way collision | Andromeda–Milky Way collision | Andromeda–Milky Way collision,2,2,1.0,1.0,0.8
+and-collision-cross,cross_article,bge,10,Andromeda–Milky Way collision,0.24868589922302298,Andromeda–Milky Way collision | Andromeda–Milky Way collision | Andromeda–Milky Way collision | Andromeda Galaxy | Galaxy formation and evolution,1,1,1.0,1.0,0.6
+mc-compare-cross,cross_article,minilm,10,Magellanic Clouds,0.3072540307872872,Magellanic Clouds | Small Magellanic Cloud | Magellanic Clouds | Eridanus II | Magellanic Clouds,2,2,0.5,0.5,0.2
+mc-compare-cross,cross_article,bge,10,Magellanic Clouds,0.20203349857819097,Magellanic Clouds | Small Magellanic Cloud | Magellanic Clouds | Large Magellanic Cloud | Magellanic Clouds,2,2,1.0,1.0,0.4
+hip-gaia-cross,cross_article,minilm,10,Gaia (spacecraft),0.34764723113695284,Gaia (spacecraft) | Gaia (spacecraft) | Hipparcos | Gaia (spacecraft) | Hipparcos,1,1,1.0,1.0,1.0
+hip-gaia-cross,cross_article,bge,10,Hipparcos,0.30504692472938366,Hipparcos | Hipparcos | Gaia (spacecraft) | Hipparcos | Hipparcos,1,1,1.0,1.0,1.0
+filt-cat-jupiter-ocean,filtered,minilm,10,Europa (moon),0.395990675005245,Europa (moon) | Galilean moons | Europa (moon) | Europa (moon) | Europa (moon),1,1,0.3333333333333333,0.3333333333333333,0.6
+filt-cat-jupiter-ocean,filtered,bge,10,Europa (moon),0.27551265063849806,Europa (moon) | Galilean moons | Europa (moon) | Europa (moon) | Europa (moon),1,1,0.3333333333333333,0.6666666666666666,0.7
+filt-cat-dwarf-nitrogen,filtered,minilm,10,Pluto,0.4539260084763018,Pluto | Orcus (dwarf planet) | Pluto | Makemake | Makemake,1,3,1.0,1.0,1.0
+filt-cat-dwarf-nitrogen,filtered,bge,10,Pluto,0.3155487722388304,Pluto | Pluto | Makemake | Orcus (dwarf planet) | Makemake,1,2,1.0,1.0,1.0
+filt-cat-terrestrial-atmos,filtered,minilm,10,Venus,0.38813867755031894,Venus | Mars | Venus | Earth | Mars,1,3,1.0,1.0,0.14285714285714285
+filt-cat-terrestrial-atmos,filtered,bge,10,Venus,0.28683928636400036,Venus | Mars | Mars | Venus | Venus,1,1,1.0,1.0,0.2857142857142857
+filt-cat-gas-storm,filtered,minilm,10,Saturn,0.3727091813225728,Saturn | Jupiter | Jupiter | Jupiter | Neptune,2,2,1.0,1.0,0.5
+filt-cat-gas-storm,filtered,bge,10,Saturn,0.3177635576921959,Saturn | Neptune | Jupiter | Jupiter | Jupiter,3,3,1.0,1.0,0.375
+filt-title-saturn-moon,filtered,minilm,10,Saturn,0.48795928539236266,Saturn | Saturn | Saturn | Saturn | Saturn,1,1,1.0,1.0,0.4
+filt-title-saturn-moon,filtered,bge,10,Saturn,0.3212844552736377,Saturn | Saturn | Saturn | Saturn | Saturn,1,1,1.0,1.0,0.5
+filt-words-volcano,filtered,minilm,10,Venus,0.3427274803604191,Venus | Venus | Venus | Venus | Solar System,1,1,1.0,1.0,0.8
+filt-words-volcano,filtered,bge,10,Venus,0.2475614586820568,Venus | Venus | Venus | Venus | Venus,1,1,1.0,1.0,0.8
+filt-linked-aurora,filtered,minilm,10,Sun,0.33643477355426044,Sun | Solar System | Sun | Voyager 1 | Sun,9,,0.0,1.0,0.0
+filt-linked-aurora,filtered,bge,10,Voyager 1,0.28780685883580615,Voyager 1 | Solar System | Sun | Mars | Sun,9,9,0.0,1.0,0.5
+filt-cat-tel-cmb,filtered,minilm,10,Wilkinson Microwave Anisotropy Probe,0.3895177423079038,Wilkinson Microwave Anisotropy Probe | Wilkinson Microwave Anisotropy Probe | Wilkinson Microwave Anisotropy Probe | Wilkinson Microwave Anisotropy Probe | Wilkinson Microwave Anisotropy Probe,1,1,0.5,1.0,0.4444444444444444
+filt-cat-tel-cmb,filtered,bge,10,Wilkinson Microwave Anisotropy Probe,0.28093746562028643,Wilkinson Microwave Anisotropy Probe | Spitzer Space Telescope | Wilkinson Microwave Anisotropy Probe | Cosmic Background Explorer | Spitzer Space Telescope,1,1,0.5,0.5,0.2222222222222222
+filt-cat-star-redsg,filtered,minilm,10,Betelgeuse,0.31120822089047473,Betelgeuse | Betelgeuse | Betelgeuse | Capella | Betelgeuse,1,1,1.0,1.0,0.5
+filt-cat-star-redsg,filtered,bge,10,Betelgeuse,0.3759230334338203,Betelgeuse | Betelgeuse | Betelgeuse | Betelgeuse | Betelgeuse,1,1,1.0,1.0,0.6
+filt-cat-moon-private,filtered,minilm,10,Moon landing,0.3485941939160945,Moon landing | Lunar lander | Moon landing | LCROSS | Moon landing,7,7,0.0,1.0,1.0
+filt-cat-moon-private,filtered,bge,10,Moon landing,0.2670902011419304,Moon landing | Moon landing | IM-1 | Moon landing | N1 (rocket),3,3,1.0,1.0,0.5
+filt-cat-lg-satellite,filtered,minilm,10,Satellite galaxies of the Milky Way,0.30078134593391126,Satellite galaxies of the Milky Way | Local Group | Satellite galaxies of the Milky Way | Andromeda Galaxy | Local Group,6,6,0.0,0.5,0.2
+filt-cat-lg-satellite,filtered,bge,10,Local Group,0.22432748281936365,Local Group | Satellite galaxies of the Milky Way | Satellite galaxies of the Milky Way | Local Group | Sagittarius Dwarf Spheroidal Galaxy,,,0.0,0.0,0.0
+filt-linked-messier-snr,filtered,minilm,10,Nebula,0.4632051949133438,Nebula | Nebula | Orion Nebula | Nebula | Orion Nebula,,,0.0,0.0,0.0
+filt-linked-messier-snr,filtered,bge,10,Nebula,0.31412835768389313,Nebula | Nebula | Crab Nebula | Crab Nebula | Orion Nebula,3,7,1.0,1.0,0.16666666666666666
+una-france,unanswerable,minilm,10,Galilean moons,0.7124746938285185,Galilean moons | Jupiter Icy Moons Explorer | James Webb Space Telescope | XMM-Newton | Ceres (dwarf planet),,,,,
+una-france,unanswerable,bge,10,BepiColombo,0.4618416937860935,BepiColombo | Messier 87 | XMM-Newton | Hipparcos | Ceres (dwarf planet),,,,,
+una-fifa,unanswerable,minilm,10,Asteroid,0.7223876065621218,Asteroid | Galileo project | Asteroid | Asteroid impact prediction | Andromeda–Milky Way collision,,,,,
+una-fifa,unanswerable,bge,10,Emirates Mars Mission,0.38148725949962103,Emirates Mars Mission | Beresheet | Emirates Mars Mission | Earth | Exoplanet naming convention,,,,,
+una-bread,unanswerable,minilm,10,Makemake,0.7411470441130263,Makemake | Wilkinson Microwave Anisotropy Probe | Makemake | Makemake | Makemake,,,,,
+una-bread,unanswerable,bge,10,Makemake,0.4718855584416738,Makemake | Charon (moon) | Solar core | Wilkinson Microwave Anisotropy Probe | Enceladus,,,,,
+una-eros,unanswerable,minilm,10,Asteroid,0.3211673514593305,Asteroid | Eris (dwarf planet) | Eris (dwarf planet) | Asteroid | Makemake,,,,,
+una-eros,unanswerable,bge,10,Eris (dwarf planet),0.30784268584373264,Eris (dwarf planet) | Asteroid | Asteroid belt | Exoplanet | Deimos (moon),,,,,
+una-mimas,unanswerable,minilm,10,Moons of Saturn,0.3686772957103637,Moons of Saturn | Miranda (moon) | Rhea (moon) | Miranda (moon) | Thebe (moon),,,,,
+una-mimas,unanswerable,bge,10,Enceladus,0.31257936229247896,Enceladus | Moons of Saturn | Phobos (moon) | Hyperion (moon) | Moons of Neptune,,,,,
+una-mars-walk,unanswerable,minilm,10,Mars,0.44567926066290864,Mars | Mars landing | Mars | Moon | Mars landing,,,,,
+una-mars-walk,unanswerable,bge,10,Mars,0.3462869329797681,Mars | Mars | Moon | Galileo project | Mars,,,,,

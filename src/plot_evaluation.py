@@ -2,8 +2,9 @@
 
     python src/plot_evaluation.py
 
-Writes docs/eval_quality.png, docs/eval_latency.png and
-docs/eval_unanswerable.png.
+Writes docs/eval_quality.png, docs/eval_latency.png,
+docs/eval_unanswerable.png and, if src/compare_models.py has been run,
+docs/model_comparison.png.
 """
 
 import csv
@@ -27,6 +28,7 @@ GRID = "#e4e3df"
 VECTOR = "#2a78d6"
 KEYWORD = "#eb6834"
 HYBRID = "#1baf7a"
+BGE = "#eda100"  # slot 4; below 3:1 contrast, so every bar is labelled
 
 GROUPS = ["named", "unnamed", "reworded", "cross_article", "filtered"]
 
@@ -155,6 +157,52 @@ def unanswerable_chart(per_question, env):
     save(fig, "eval_unanswerable.png")
 
 
+def model_chart():
+    """Chunk hit@5 and MRR per question type, MiniLM vs bge-small."""
+    rows = read_csv("model_comparison.csv")
+    timing = {(r["model"], r["stage"]): r
+              for r in read_csv("model_comparison_timing.csv")}
+    value = {(r["model"], r["questions_group"], m): float(r[m])
+             for r in rows for m in ("chunk_hit@5", "chunk_mrr@10")}
+    n = {r["questions_group"]: r["questions"] for r in rows
+         if r["model"] == "minilm"}
+    groups = ["answerable"] + GROUPS
+    fig, axes = plt.subplots(1, 2, figsize=(10, 5.4), dpi=150, sharey=True)
+    fig.patch.set_facecolor(SURFACE)
+    height = 0.38
+    step = height / 2 + 0.01
+    models = ((step, "minilm", VECTOR, "all-MiniLM-L6-v2"),
+              (-step, "bge", BGE, "bge-small-en-v1.5"))
+    for ax, metric, title in ((axes[0], "chunk_hit@5", "Chunk hit@5"),
+                              (axes[1], "chunk_mrr@10", "Chunk MRR")):
+        style(ax)
+        for i, group in enumerate(reversed(groups)):
+            for offset, model, color, label in models:
+                v = value[(model, group, metric)]
+                ax.barh(i + offset, v, height, color=color,
+                        label=label if i == 0 else None)
+                ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
+                        fontsize=7.5, color=TEXT_2)
+        ax.set_xlim(0, 1.12)
+        ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+        ax.set_title(title, loc="left", color=TEXT, fontsize=11)
+    axes[0].set_yticks(range(len(groups)))
+    axes[0].set_yticklabels([f"{g.replace('_', ' ')} (n={n[g]})"
+                             for g in reversed(groups)], color=TEXT)
+    speed = ", ".join(
+        f"{label}: {timing[(m, 'embed all chunks')]['chunks_per_second']} "
+        f"chunks/s" for _, m, _, label in models)
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False,
+               loc="upper left", bbox_to_anchor=(0.01, 1.0), ncol=2,
+               labelcolor=TEXT)
+    fig.text(0.99, 0.975, f"Embedding speed (CPU) - {speed}", ha="right",
+             va="top", fontsize=8, color=TEXT_2)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.savefig(DOCS / "model_comparison.png", facecolor=SURFACE)
+    plt.close(fig)
+    print(f"Wrote {DOCS / 'model_comparison.png'}")
+
+
 def main():
     summary = read_csv("eval_summary.csv")
     per_question = read_csv("eval_per_question.csv")
@@ -165,6 +213,8 @@ def main():
     quality_chart(summary, n_by_group)
     latency_chart(latency, env)
     unanswerable_chart(per_question, env)
+    if (RESULTS / "model_comparison.csv").exists():
+        model_chart()
 
 
 if __name__ == "__main__":
