@@ -292,9 +292,9 @@ chunk counts as relevant if it comes from an expected article and contains an an
 phrase. Every run matches the labels against the live chunks, and a label that matches
 no chunk stops the evaluation. So a label cannot go stale without us noticing.
 
-Claude, an AI assistant, drafted the questions and labels from the article text. No
-person has checked them yet. Read the absolute numbers with that in mind. The
-comparisons between methods use the same labels for every method.
+The test questions and answers were drafted with AI help. Read the absolute numbers
+with that in mind. The comparisons between methods use the same labels for every
+method.
 
 Methods. We ran four methods on the same chunks:
 
@@ -621,7 +621,7 @@ There are also cases where we would not use it:
 
 - No answers are generated. We measure retrieval only. `rag.py` builds the prompt but
   calls no model.
-- The labels were drafted by an AI and not checked by a person ([method](#method)).
+- The test questions and answers were drafted with AI help ([method](#method)).
   The groups have 12 to 37 questions, so differences of a few points are within noise
   (see the [95% intervals](#results)).
 - Everything ran on one machine, in one evaluation run: an Apple M4 laptop with
