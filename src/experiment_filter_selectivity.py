@@ -17,7 +17,8 @@ and records rows returned, overlap with exact, and which plan was used.
 
     python src/experiment_filter_selectivity.py
 
-Writes results/filter_selectivity.csv.
+Writes results/filter_selectivity.csv (every search) and
+results/filter_selectivity_summary.csv (the README table).
 """
 
 import csv
@@ -117,11 +118,7 @@ def main():
         writer.writeheader()
         writer.writerows(rows)
 
-    print(f"{len(filters)} filters x {len(vectors)} questions x "
-          f"{len(LIMITS)} limits = {len(rows)} searches\n")
-    print(f"{'matching chunks':>16}{'limit':>6}{'n':>6}"
-          f"{'index used':>11}{'default short':>14}{'default recall':>15}"
-          f"{'forced short':>13}{'forced recall':>14}")
+    summary = []
     for low, high in BUCKETS:
         for limit in LIMITS:
             group = [r for r in rows if low <= r["matching_chunks"] < high
@@ -130,21 +127,49 @@ def main():
                 continue
             # Forced columns: only searches where the index was really used.
             forced = [r for r in group if r["forced_plan_uses_index"]]
-            label = f"{low}-{high - 1}" if high < 10**9 else f"{low}+"
-            forced_cols = (
-                f"{mean(r['forced_rows'] < r['expected_rows'] for r in forced):>13.0%}"
-                f"{mean(r['forced_overlap'] for r in forced):>14.3f}"
-                if forced else f"{'-':>13}{'-':>14}")
-            print(f"{label:>16}{limit:>6}{len(group):>6}"
-                  f"{mean(r['default_plan_uses_index'] for r in group):>11.0%}"
-                  f"{mean(r['default_rows'] < r['expected_rows'] for r in group):>14.0%}"
-                  f"{mean(r['default_overlap'] for r in group):>15.3f}"
-                  + forced_cols)
+            summary.append({
+                "matching_chunks": (f"{low}-{high - 1}" if high < 10**9
+                                    else f"{low}+"),
+                "limit": limit, "searches": len(group),
+                "default_uses_index": round(mean(
+                    r["default_plan_uses_index"] for r in group), 3),
+                "default_short": round(mean(
+                    r["default_rows"] < r["expected_rows"] for r in group), 3),
+                "default_recall": round(mean(
+                    r["default_overlap"] for r in group), 4),
+                "forced_searches": len(forced),
+                "forced_short": round(mean(
+                    r["forced_rows"] < r["expected_rows"] for r in forced), 3)
+                if forced else None,
+                "forced_short_count": sum(
+                    r["forced_rows"] < r["expected_rows"] for r in forced),
+                "forced_recall": round(mean(
+                    r["forced_overlap"] for r in forced), 4)
+                if forced else None,
+            })
+    summary_out = out.with_name("filter_selectivity_summary.csv")
+    with open(summary_out, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(summary[0]))
+        writer.writeheader()
+        writer.writerows(summary)
+
+    print(f"{len(filters)} filters x {len(vectors)} questions x "
+          f"{len(LIMITS)} limits = {len(rows)} searches\n")
+    print(f"{'matching chunks':>16}{'limit':>6}{'n':>6}"
+          f"{'index used':>11}{'default short':>14}{'default recall':>15}"
+          f"{'forced short':>13}{'forced recall':>14}")
+    for s in summary:
+        forced_cols = (f"{s['forced_short']:>13.0%}{s['forced_recall']:>14.3f}"
+                       if s["forced_searches"] else f"{'-':>13}{'-':>14}")
+        print(f"{s['matching_chunks']:>16}{s['limit']:>6}{s['searches']:>6}"
+              f"{s['default_uses_index']:>11.0%}{s['default_short']:>14.0%}"
+              f"{s['default_recall']:>15.3f}" + forced_cols)
     skipped = sum(not r["forced_plan_uses_index"] for r in rows)
     print(f"\nForced plan did not use the index in {skipped} of {len(rows)} "
           "searches (left out of the forced columns).")
     print("\n'short' = fewer rows than min(limit, matching chunks); "
           "'recall' = share of the exact top rows also returned.")
+    print(f"Wrote {summary_out}")
     print(f"Wrote {out}")
 
 

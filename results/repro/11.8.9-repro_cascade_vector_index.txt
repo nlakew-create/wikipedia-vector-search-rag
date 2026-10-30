@@ -1,8 +1,3 @@
---------------
-INSERT INTO child VALUES (1, 1, VEC_FromText('[1,1]'))
---------------
-
-ERROR 1062 (23000) at line 52: Duplicate entry '1' for key 'PRIMARY'
 +------------------------+
 | VERSION()              |
 +------------------------+
@@ -13,6 +8,11 @@ ERROR 1062 (23000) at line 52: Duplicate entry '1' for key 'PRIMARY'
 +-------------------------+-----------+--------------+--------------+
 | 1. after cascade delete |         2 |            0 |            2 |
 +-------------------------+-----------+--------------+--------------+
+--------------
+INSERT INTO child VALUES (1, 1, VEC_FromText('[1,1]'))
+--------------
+
+ERROR 1062 (23000) at line 52: Duplicate entry '1' for key 'PRIMARY'
 +-------------------+--------------+
 | step              | id_1_present |
 +-------------------+--------------+

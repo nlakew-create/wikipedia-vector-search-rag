@@ -191,12 +191,12 @@ filt-cat-lg-satellite,filtered,minilm,10,Satellite galaxies of the Milky Way,0.3
 filt-cat-lg-satellite,filtered,bge,10,Local Group,0.22432748281936365,Local Group | Satellite galaxies of the Milky Way | Satellite galaxies of the Milky Way | Local Group | Sagittarius Dwarf Spheroidal Galaxy,,,0.0,0.0,0.0
 filt-linked-messier-snr,filtered,minilm,10,Nebula,0.4632051949133438,Nebula | Nebula | Orion Nebula | Nebula | Orion Nebula,,,0.0,0.0,0.0
 filt-linked-messier-snr,filtered,bge,10,Nebula,0.31412835768389313,Nebula | Nebula | Crab Nebula | Crab Nebula | Orion Nebula,3,7,1.0,1.0,0.16666666666666666
-una-france,unanswerable,minilm,10,Galilean moons,0.7124746938285185,Galilean moons | Jupiter Icy Moons Explorer | James Webb Space Telescope | XMM-Newton | Ceres (dwarf planet),,,,,
-una-france,unanswerable,bge,10,BepiColombo,0.4618416937860935,BepiColombo | Messier 87 | XMM-Newton | Hipparcos | Ceres (dwarf planet),,,,,
-una-fifa,unanswerable,minilm,10,Asteroid,0.7223876065621218,Asteroid | Galileo project | Asteroid | Asteroid impact prediction | Andromeda–Milky Way collision,,,,,
+una-france,unanswerable,minilm,10,Ceres (dwarf planet),0.7569592262901644,Ceres (dwarf planet) | Ceres (dwarf planet) | Europa (moon) | Ceres (dwarf planet) | Ceres (dwarf planet),,,,,
+una-france,unanswerable,bge,10,BepiColombo,0.4618416937860935,BepiColombo | XMM-Newton | Hipparcos | Ceres (dwarf planet) | James Webb Space Telescope,,,,,
+una-fifa,unanswerable,minilm,10,Asteroid,0.7223876065621218,Asteroid | Galileo project | Asteroid | Asteroid impact prediction | Voyager 2,,,,,
 una-fifa,unanswerable,bge,10,Emirates Mars Mission,0.38148725949962103,Emirates Mars Mission | Beresheet | Emirates Mars Mission | Earth | Exoplanet naming convention,,,,,
-una-bread,unanswerable,minilm,10,Makemake,0.7411470441130263,Makemake | Wilkinson Microwave Anisotropy Probe | Makemake | Makemake | Makemake,,,,,
-una-bread,unanswerable,bge,10,Makemake,0.4718855584416738,Makemake | Charon (moon) | Solar core | Wilkinson Microwave Anisotropy Probe | Enceladus,,,,,
+una-bread,unanswerable,minilm,10,Makemake,0.7411470441130263,Makemake | Makemake | Makemake | Makemake | Makemake,,,,,
+una-bread,unanswerable,bge,10,Makemake,0.4718855584416738,Makemake | Charon (moon) | Solar core | Enceladus | Charon (moon),,,,,
 una-eros,unanswerable,minilm,10,Asteroid,0.3211673514593305,Asteroid | Eris (dwarf planet) | Eris (dwarf planet) | Asteroid | Makemake,,,,,
 una-eros,unanswerable,bge,10,Eris (dwarf planet),0.30784268584373264,Eris (dwarf planet) | Asteroid | Asteroid belt | Exoplanet | Deimos (moon),,,,,
 una-mimas,unanswerable,minilm,10,Moons of Saturn,0.3686772957103637,Moons of Saturn | Miranda (moon) | Rhea (moon) | Miranda (moon) | Thebe (moon),,,,,

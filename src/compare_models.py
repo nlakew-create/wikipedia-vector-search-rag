@@ -5,16 +5,19 @@
           this prefix on search queries (not on passages):
           "Represent this sentence for searching relevant passages: "
   minilm  sentence-transformers/all-MiniLM-L6-v2, the project's first
-          model; its vectors go into the experiment table chunks_minilm,
-          so chunks.embedding is never touched.
+          model; its vectors go into a table this script creates and
+          drops itself (exp_minilm), so chunks.embedding is never touched
+          and the script runs on any database made by scripts/setup.sh.
 
 This comparison is why the project switched from MiniLM to bge (until
 2026-10-30 the roles were the other way round: MiniLM in chunks, bge in
 an experiment table).
 
 Both use the same VECTOR(384) column type, the same HNSW settings
-(M=8, cosine) and the same query shape as search.py (STRAIGHT_JOIN, the
-evaluation's SQL filters). Quality uses the evaluation's 102 labelled
+(M and DISTANCE copied from chunks.idx_embedding, ef_search from search.py)
+and the same queries: search.build_query with table="exp_minilm" for
+MiniLM (fast path without filters, joined query with the evaluation's
+SQL filters). Quality uses the evaluation's 102 labelled
 questions and metrics (see evaluate_search.py).
 
 Timing: embedding all chunks once per model (CPU, batch size 16 as in
@@ -41,26 +44,11 @@ from db import PROJECT_ROOT
 from evaluate_search import (K, QUESTION_TYPES, label_relevant_chunks,
                              load_questions, score, summarise)
 from embedding_model import MODEL_NAME, QUERY_PREFIX
-from search import _where, build_query, connect_for_search, to_vector_bytes
+from search import build_query, connect_for_search, to_vector_bytes
 
 MINILM_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 BATCH_SIZE = 16
 RESULTS_DIR = PROJECT_ROOT / "results"
-
-
-def build_minilm_query(vector, limit, **filters):
-    """The search.py query shape, ranking by chunks_minilm.embedding."""
-    where, filter_params = _where(filters)
-    sql = """
-SELECT c.id AS chunk_id, a.title,
-       VEC_DISTANCE_COSINE(e.embedding, %s) AS distance
-FROM chunks_minilm AS e
-STRAIGHT_JOIN chunks AS c ON c.id = e.chunk_id
-STRAIGHT_JOIN articles AS a ON a.id = c.article_id"""
-    if where:
-        sql += "\nWHERE " + "\n  AND ".join(where)
-    sql += "\nORDER BY VEC_DISTANCE_COSINE(e.embedding, %s)\nLIMIT %s"
-    return sql, [vector] + filter_params + [vector, limit]
 
 
 def timed(fn, repeats):
@@ -82,21 +70,22 @@ def main():
     models = {"minilm": SentenceTransformer(MINILM_NAME, device="cpu"),
               "bge": SentenceTransformer(MODEL_NAME, device="cpu")}
     prefixes = {"minilm": "", "bge": QUERY_PREFIX}
-    builders = {"minilm": build_minilm_query, "bge": build_query}
+    tables = {"minilm": "exp_minilm", "bge": "chunks"}
 
     connection = connect_for_search(autocommit=True)
     try:
         with connection.cursor() as cursor:
             label_relevant_chunks(cursor, questions)
-            cursor.execute("SELECT COUNT(*) FROM information_schema.TABLES "
-                           "WHERE TABLE_SCHEMA = DATABASE() "
-                           "AND TABLE_NAME = 'chunks_minilm'")
-            if not cursor.fetchone()[0]:
-                raise ValueError("Table chunks_minilm is missing. Run "
-                                 "sql/migrations/003_chunks_minilm.sql "
-                                 "once.")
-            cursor.execute("SELECT id, content FROM chunks ORDER BY id")
-            chunk_ids, texts = zip(*cursor.fetchall())
+            # Same index options as the main index, for a fair comparison.
+            cursor.execute("SHOW CREATE TABLE chunks")
+            create = cursor.fetchone()[1]
+            index_line = next(line for line in create.splitlines()
+                              if "VECTOR KEY `idx_embedding`" in line)
+            options = index_line.split("(`embedding`)")[1].strip(" ,")
+            cursor.execute("SELECT id, article_id, chunk_index, content "
+                           "FROM chunks ORDER BY id")
+            chunk_rows = cursor.fetchall()
+            texts = [row[3] for row in chunk_rows]
 
         # 1. Embed every chunk with both models (same batch size, CPU).
         timing = []
@@ -116,20 +105,27 @@ def main():
                 minilm_vectors = vectors
 
         # 2. Store the MiniLM vectors (the bge ones are already in
-        # chunks.embedding). TRUNCATE recreates the table, so the vector
-        # index is built fresh (no stale entries from older runs).
+        # chunks.embedding) in this script's own table, built fresh.
         start = perf_counter()
         with connection.cursor() as cursor:
-            cursor.execute("TRUNCATE TABLE chunks_minilm")
-            rows = [(i, to_vector_bytes(np.asarray(v)))
-                    for i, v in zip(chunk_ids, minilm_vectors)]
+            cursor.execute("DROP TABLE IF EXISTS exp_minilm")
+            # The chunks columns (no foreign key), so search.build_query
+            # can run on it unchanged with table="exp_minilm".
+            cursor.execute("CREATE TABLE exp_minilm (id BIGINT UNSIGNED "
+                           "PRIMARY KEY, article_id BIGINT UNSIGNED NOT NULL, "
+                           "chunk_index INT UNSIGNED NOT NULL, content TEXT "
+                           "NOT NULL, embedding VECTOR(384) NOT NULL, VECTOR "
+                           f"INDEX idx_embedding (embedding) {options}) "
+                           "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
+            rows = [(*row, to_vector_bytes(np.asarray(v)))
+                    for row, v in zip(chunk_rows, minilm_vectors)]
             for begin in range(0, len(rows), 500):
-                cursor.executemany("INSERT INTO chunks_minilm (chunk_id, "
-                                   "embedding) VALUES (%s, %s)",
+                cursor.executemany("INSERT INTO exp_minilm VALUES "
+                                   "(%s, %s, %s, %s, %s)",
                                    rows[begin:begin + 500])
-            cursor.execute("ANALYZE TABLE chunks_minilm")
+            cursor.execute("ANALYZE TABLE exp_minilm")
             cursor.fetchall()
-        print(f"minilm: stored {len(rows)} vectors in "
+        print(f"minilm: stored {len(rows)} vectors ({options}) in "
               f"{perf_counter() - start:.1f} s")
 
         # 3. Per question: embed the query and search, both timed.
@@ -141,8 +137,8 @@ def main():
                     embedding, ms = timed(lambda: model.encode(
                         text, normalize_embeddings=True), args.repeats)
                     embed_ms.setdefault(name, []).extend(ms)
-                    sql, params = builders[name](
-                        to_vector_bytes(embedding), K,
+                    sql, params = build_query(
+                        to_vector_bytes(embedding), K, table=tables[name],
                         **q.get("filters", {}))
 
                     def search():
@@ -153,6 +149,8 @@ def main():
                     search_ms.setdefault(name, []).extend(ms)
                     per_question.append({"id": q["id"], "type": q["type"],
                                          "model": name, **score(q, rows)})
+        with connection.cursor() as cursor:
+            cursor.execute("DROP TABLE exp_minilm")
     finally:
         connection.close()
 

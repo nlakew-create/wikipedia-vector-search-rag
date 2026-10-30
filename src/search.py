@@ -92,13 +92,16 @@ def _where(filters):
     return where, params
 
 
-def build_query(vector, limit=5, exact=False, fast=True, **filters):
+def build_query(vector, limit=5, exact=False, fast=True, table="chunks",
+                **filters):
     """Return (sql, params) for a vector search, with optional filters.
 
     Without filters: the fast path (build_fast_query).
     With filters, or with exact=True: one joined statement, below.
     fast=False forces the joined statement also without filters (only
-    src/measure_fast_path.py uses it, to compare the two forms).
+    src/measure_fast_path.py uses it, to compare the two forms). table
+    names another table with the chunks columns and an idx_embedding
+    index (only src/compare_models.py uses it).
 
     Only filters with a value are added. ORDER BY uses the distance
     function itself (not the alias) so the optimizer can use the vector
@@ -115,12 +118,14 @@ def build_query(vector, limit=5, exact=False, fast=True, **filters):
     every chunk. The evaluation uses it as the ground truth for the
     approximate (HNSW) index.
     """
+    if not table.isidentifier():
+        raise ValueError(f"Invalid table name: {table!r}")
     where, filter_params = _where(filters)
     if fast and not where and not exact:
-        return build_fast_query(vector, limit)
+        return build_fast_query(vector, limit, table)
     params = [vector] + filter_params
 
-    sql = """
+    sql = f"""
 SELECT
     c.id AS chunk_id,
     c.article_id,
@@ -131,7 +136,7 @@ SELECT
     a.last_edited,
     c.content,
     VEC_DISTANCE_COSINE(c.embedding, %s) AS distance
-FROM chunks AS c"""
+FROM {table} AS c"""
     if exact:
         sql += " IGNORE INDEX (idx_embedding)"
     sql += "\nSTRAIGHT_JOIN articles AS a ON a.id = c.article_id"
@@ -143,7 +148,7 @@ FROM chunks AS c"""
     return sql, params
 
 
-def build_fast_query(vector, limit=5):
+def build_fast_query(vector, limit=5, table="chunks"):
     """Return (sql, params) for an unfiltered vector search.
 
     The vector search runs alone on chunks, in a derived table with its
@@ -153,7 +158,7 @@ def build_fast_query(vector, limit=5):
     an exact scan: measured 11.9 ms vs 2.1 ms for this form on 10,417
     chunks (see README, "The fast path").
     """
-    sql = """
+    sql = f"""
 SELECT
     v.chunk_id,
     v.article_id,
@@ -167,7 +172,7 @@ SELECT
 FROM (
     SELECT id AS chunk_id, article_id, chunk_index, content,
            VEC_DISTANCE_COSINE(embedding, %s) AS distance
-    FROM chunks
+    FROM {table}
     ORDER BY VEC_DISTANCE_COSINE(embedding, %s)
     LIMIT %s
 ) AS v
