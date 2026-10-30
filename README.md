@@ -438,6 +438,44 @@ answer generator will also use it.
 
 The embedding model is loaded once per Python process and reused.
 
+### Transactions and foreign keys: vectors are ordinary rows
+
+A chunk's vector is a column in the same InnoDB row as its text, so the
+usual database guarantees apply to it. `python src/demo_transactions.py`
+shows this with one temporary article that it removes at the end (full
+output: `results/demo_transactions.txt`):
+
+```
+1. INSERT a chunk with its vector, then ROLLBACK
+  same session, before COMMIT:
+    1. Demo article (temporary, demo_transactions.py)  (distance 0.289)
+    2. Comet nucleus  (distance 0.344)
+  second session, same moment:
+    1. Comet nucleus  (distance 0.344)
+  ROLLBACK
+  after ROLLBACK:
+    1. Comet nucleus  (distance 0.344)
+  a top-10 search after ROLLBACK returns 10 rows (no stale index entry)
+
+2. ON DELETE RESTRICT and the correct delete order
+  DELETE FROM articles WHERE id = 969  (chunks still exist)
+  -> blocked, error 1451: Cannot delete or update a parent row: a foreign key constraint fails ...
+  correct order, in one transaction:
+    DELETE FROM chunks WHERE article_id = 969  -> 1 row(s)
+    DELETE FROM articles WHERE id = 969  -> 1 row(s)
+    COMMIT
+End: counts equal the start
+```
+
+- Before `COMMIT`, the new vector is visible to its own session and invisible
+  to others (isolation). After `ROLLBACK`, the vector index has no stale entry.
+- `chunks` uses `ON DELETE RESTRICT`, not `CASCADE`, because of a MariaDB bug:
+  rows removed by a cascade stay in the vector index
+  (`sql/repro_cascade_vector_index.sql`). So an article delete must remove its
+  chunks first, which `import_articles.py` does.
+- `python src/check_vector_index.py` after the demo: 0 of 102 searches
+  short, overlap with exact search unchanged (0.963).
+
 ## Initial search evaluation
 
 Run:
