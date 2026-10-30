@@ -26,8 +26,8 @@ from statistics import mean
 
 import pymysql
 
-from db import PROJECT_ROOT, connect
-from search import FILTERS, build_query, embed
+from db import PROJECT_ROOT
+from search import FILTERS, build_query, connect_for_search, embed
 
 LIMITS = (10, 50)
 QUESTION_SAMPLE = 20
@@ -63,7 +63,7 @@ def main():
     sample = questions[::step][:QUESTION_SAMPLE]
     vectors = [(q["id"], embed(q["question"])) for q in sample]
 
-    connection = connect(cursorclass=pymysql.cursors.DictCursor,
+    connection = connect_for_search(cursorclass=pymysql.cursors.DictCursor,
                          autocommit=True)
     rows = []
     try:

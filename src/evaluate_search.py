@@ -45,9 +45,10 @@ from time import perf_counter
 import numpy as np
 import pymysql
 
-from db import PROJECT_ROOT, connect
+from db import PROJECT_ROOT
 from embedding_model import MODEL_NAME, query_text
 from search import (build_hybrid_query, build_keyword_query, build_query,
+                    connect_for_search,
                     get_model, to_vector_bytes)
 
 K = 10
@@ -262,7 +263,7 @@ def main():
     model = get_model()
     model.encode("Warm-up sentence.", normalize_embeddings=True)
 
-    connection = connect(autocommit=True)
+    connection = connect_for_search(autocommit=True)
     try:
         with connection.cursor() as cursor:
             chunk_count = label_relevant_chunks(cursor, questions)

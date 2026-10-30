@@ -12,14 +12,14 @@ does not see) show up as searches with fewer than k rows.
 
 Repair a damaged index by rebuilding it:
     ALTER TABLE chunks DROP INDEX idx_embedding;
-    ALTER TABLE chunks ADD VECTOR INDEX idx_embedding (embedding) M=8 DISTANCE=cosine;
+    ALTER TABLE chunks ADD VECTOR INDEX idx_embedding (embedding) M=16 DISTANCE=cosine;
 """
 
 import json
 import sys
 
-from db import PROJECT_ROOT, connect
-from search import embed
+from db import PROJECT_ROOT
+from search import connect_for_search, embed
 
 K = 10
 SQL = ("SELECT id FROM chunks {hint} "
@@ -29,7 +29,7 @@ SQL = ("SELECT id FROM chunks {hint} "
 def main():
     questions = json.loads((PROJECT_ROOT / "data" /
                             "evaluation_questions.json").read_text())
-    connection = connect()
+    connection = connect_for_search()
     short, overlap = [], []
     try:
         with connection.cursor() as cursor:

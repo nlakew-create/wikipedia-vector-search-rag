@@ -42,6 +42,18 @@ FILTERS = {
 }
 
 
+# Candidates the HNSW search keeps (MariaDB's default is 20). With the
+# M=16 index, 40 gives recall@10 0.975 vs exact search at about 0.5 ms
+# (README, "Index settings"). Set per session, for every search connection.
+EF_SEARCH = 40
+
+
+def connect_for_search(**options):
+    """A connection with this project's mhnsw_ef_search for the session."""
+    return connect(init_command=f"SET SESSION mhnsw_ef_search = {EF_SEARCH}",
+                   **options)
+
+
 @lru_cache(maxsize=1)
 def get_model():
     return SentenceTransformer(MODEL_NAME, device="cpu")
@@ -297,7 +309,7 @@ def search_articles(question, article_title="", limit=5, *,
         print(sql)
         print("Parameters:", shown, "\n")
 
-    connection = connect(cursorclass=pymysql.cursors.DictCursor)
+    connection = connect_for_search(cursorclass=pymysql.cursors.DictCursor)
     try:
         with connection.cursor() as cursor:
             if explain:

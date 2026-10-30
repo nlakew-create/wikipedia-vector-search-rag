@@ -26,8 +26,8 @@ from time import perf_counter
 import numpy as np
 import pymysql
 
-from db import PROJECT_ROOT, connect
-from search import build_query, embed
+from db import PROJECT_ROOT
+from search import build_query, connect_for_search, embed
 
 LIMITS = (5, 10)
 RESULTS_DIR = PROJECT_ROOT / "results"
@@ -56,7 +56,7 @@ def main():
     cases += [(q["id"], q["filters"]) for q in questions if q.get("filters")]
 
     ids, ms = {}, {}
-    connection = connect(cursorclass=pymysql.cursors.DictCursor)
+    connection = connect_for_search(cursorclass=pymysql.cursors.DictCursor)
     try:
         with connection.cursor() as cursor:
             explain = []

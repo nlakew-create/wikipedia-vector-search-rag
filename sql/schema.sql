@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS chunks (
     -- (sql/repro_cascade_vector_index.sql). Delete chunks directly first.
     CONSTRAINT fk_chunks_article FOREIGN KEY (article_id)
         REFERENCES articles(id) ON DELETE RESTRICT,
-    VECTOR INDEX idx_embedding (embedding) M=8 DISTANCE=cosine,
+    -- M=16: recall@10 0.975 at ef_search 40 and little spread between
+    -- builds (README, "Index settings"). search.py sets ef_search 40.
+    VECTOR INDEX idx_embedding (embedding) M=16 DISTANCE=cosine,
     -- Keyword index, used only as a baseline in src/evaluate_search.py.
     FULLTEXT INDEX ft_content (content)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

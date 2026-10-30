@@ -15,8 +15,8 @@ the end. Row counts are printed before and after and must be equal.
 
 import pymysql
 
-from db import connect
-from search import build_query, embed, get_model, to_vector_bytes
+from search import (build_query, connect_for_search, embed, get_model,
+                    to_vector_bytes)
 
 TEMP_PAGE_ID = 999_000_001
 TEMP_TITLE = "Demo article (temporary, demo_transactions.py)"
@@ -78,8 +78,8 @@ def leftover_cleanup(connection):
 
 def main():
     question_vector = embed(QUESTION)
-    main_session = connect(autocommit=False)
-    other_session = connect(autocommit=True)
+    main_session = connect_for_search(autocommit=False)
+    other_session = connect_for_search(autocommit=True)
     try:
         leftover_cleanup(main_session)
         with main_session.cursor() as cur, other_session.cursor() as other:

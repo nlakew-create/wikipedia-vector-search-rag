@@ -37,11 +37,11 @@ import numpy as np
 import pymysql
 from sentence_transformers import SentenceTransformer
 
-from db import PROJECT_ROOT, connect
+from db import PROJECT_ROOT
 from evaluate_search import (K, QUESTION_TYPES, label_relevant_chunks,
                              load_questions, score, summarise)
 from embedding_model import MODEL_NAME, QUERY_PREFIX
-from search import _where, build_query, to_vector_bytes
+from search import _where, build_query, connect_for_search, to_vector_bytes
 
 MINILM_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 BATCH_SIZE = 16
@@ -84,7 +84,7 @@ def main():
     prefixes = {"minilm": "", "bge": QUERY_PREFIX}
     builders = {"minilm": build_minilm_query, "bge": build_query}
 
-    connection = connect(autocommit=True)
+    connection = connect_for_search(autocommit=True)
     try:
         with connection.cursor() as cursor:
             label_relevant_chunks(cursor, questions)
