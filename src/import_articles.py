@@ -17,10 +17,10 @@ def parse_timestamp(value):
     )
 
 
-def main():
-    articles_file = PROJECT_ROOT / "data" / "articles.json"
-    articles = json.loads(articles_file.read_text(encoding="utf-8"))
-
+def store_articles(connection, articles, log=print):
+    """Store articles with their categories and links in ONE transaction.
+    Articles in the database but not in `articles` are deleted, chunks
+    first (see below). Rolls back everything on any error."""
     missing = [a["title"] for a in articles
                if "categories" not in a or "links" not in a]
     if missing:
@@ -29,8 +29,6 @@ def main():
             f"{', '.join(missing[:5])}... "
             "Run python src/fetch_articles.py again."
         )
-
-    connection = connect()
 
     try:
         with connection.cursor() as cursor:
@@ -84,11 +82,13 @@ def main():
                     [(article_id, t) for t in article["links"]],
                 )
 
-                print(f"Stored: {article['title']} "
-                      f"({len(article['categories'])} categories, "
-                      f"{len(article['links'])} links)")
+                log(f"Stored: {article['title']} "
+                    f"({len(article['categories'])} categories, "
+                    f"{len(article['links'])} links)")
 
             page_ids = [a["page_id"] for a in articles]
+            # Only "%s" placeholders are joined into the SQL text; the
+            # page ids themselves are passed as parameters.
             not_in_file = ("SELECT id FROM articles WHERE page_id NOT IN ("
                            + ", ".join(["%s"] * len(page_ids)) + ")")
             # Delete the chunks explicitly first. A row removed by
@@ -97,6 +97,8 @@ def main():
             # no longer exist, and searches then return fewer than LIMIT
             # rows (measured: 77 of 102 questions after a cascade delete
             # of 20 articles; 0 after a direct delete of the same chunks).
+            # The chunks foreign key is ON DELETE RESTRICT, so forgetting
+            # this step fails loudly instead.
             cursor.execute(
                 f"DELETE FROM chunks WHERE article_id IN ({not_in_file})",
                 page_ids,
@@ -106,16 +108,24 @@ def main():
                 page_ids,
             )
             if cursor.rowcount:
-                print(f"Removed {cursor.rowcount} articles that are no "
-                      "longer in articles.json.")
+                log(f"Removed {cursor.rowcount} articles that are no "
+                    "longer in articles.json.")
 
         connection.commit()
-        print(f"Imported {len(articles)} articles.")
 
     except Exception:
         connection.rollback()
         raise
 
+
+def main():
+    articles_file = PROJECT_ROOT / "data" / "articles.json"
+    articles = json.loads(articles_file.read_text(encoding="utf-8"))
+
+    connection = connect()
+    try:
+        store_articles(connection, articles)
+        print(f"Imported {len(articles)} articles.")
     finally:
         connection.close()
 

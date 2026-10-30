@@ -4,24 +4,16 @@ from db import PROJECT_ROOT, connect
 from embedding_model import DIMENSIONS, MODEL_NAME
 
 
-def main():
-    input_file = PROJECT_ROOT / "data" / "embedded_chunks.json"
-    data = json.loads(input_file.read_text(encoding="utf-8"))
-
-    if data["model"] != MODEL_NAME:
-        raise ValueError(f"data/embedded_chunks.json was made with "
-                         f"{data['model']}, not {MODEL_NAME}. Run "
-                         "embed_chunks.py again.")
-
-    chunks = data["chunks"]
+def store_chunks(connection, chunks):
+    """Insert or update chunks with their vectors in ONE transaction,
+    remove chunks left over from a longer version of an article, then
+    refresh the optimizer statistics. Rolls back on any error."""
     if not chunks:
         raise ValueError("The file contains no chunks.")
 
     for chunk in chunks:
         if len(chunk["embedding"]) != DIMENSIONS:
             raise ValueError(f"Each embedding must have {DIMENSIONS} numbers.")
-
-    connection = connect()
 
     try:
         with connection.cursor() as cursor:
@@ -72,20 +64,34 @@ def main():
                 )
 
         connection.commit()
-        print(f"Successfully saved {len(chunks)} chunks and embeddings.")
-
-        # Refresh the optimizer statistics. After bulk changes or an ALTER
-        # TABLE they can be badly wrong (we saw an estimate of 1 row for
-        # 10,417 chunks), and the optimizer then scans every chunk
-        # instead of using the vector index.
-        with connection.cursor() as cursor:
-            cursor.execute("ANALYZE TABLE chunks, articles")
-            cursor.fetchall()
 
     except Exception:
         connection.rollback()
         raise
 
+    # Refresh the optimizer statistics. After bulk changes or an ALTER
+    # TABLE they can be badly wrong (we saw an estimate of 1 row for
+    # 10,417 chunks), and the optimizer then scans every chunk instead of
+    # using the vector index.
+    with connection.cursor() as cursor:
+        cursor.execute("ANALYZE TABLE chunks, articles")
+        cursor.fetchall()
+
+
+def main():
+    input_file = PROJECT_ROOT / "data" / "embedded_chunks.json"
+    data = json.loads(input_file.read_text(encoding="utf-8"))
+
+    if data["model"] != MODEL_NAME:
+        raise ValueError(f"data/embedded_chunks.json was made with "
+                         f"{data['model']}, not {MODEL_NAME}. Run "
+                         "embed_chunks.py again.")
+
+    connection = connect()
+    try:
+        store_chunks(connection, data["chunks"])
+        print(f"Successfully saved {len(data['chunks'])} chunks and "
+              "embeddings.")
     finally:
         connection.close()
 

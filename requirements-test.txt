@@ -1,0 +1,5 @@
+# What the tests need (CI installs only this; see .github/workflows/tests.yml).
+# The full project needs requirements.txt as well.
+PyMySQL==1.1.1
+python-dotenv==1.0.1
+pytest==8.4.2

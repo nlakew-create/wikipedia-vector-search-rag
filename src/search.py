@@ -19,7 +19,6 @@ from datetime import date
 from functools import lru_cache
 
 import pymysql
-from sentence_transformers import SentenceTransformer
 
 from db import connect
 from embedding_model import MODEL_NAME, query_text
@@ -56,6 +55,8 @@ def connect_for_search(**options):
 
 @lru_cache(maxsize=1)
 def get_model():
+    # Imported here: building SQL (and the tests) must not need torch.
+    from sentence_transformers import SentenceTransformer
     return SentenceTransformer(MODEL_NAME, device="cpu")
 
 

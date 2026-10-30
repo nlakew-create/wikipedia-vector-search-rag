@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        # The exact image the project was developed and measured on
+        # (same digest as compose.yaml).
+        image: mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-only-for-this-job
+          MARIADB_DATABASE: wikitest
+          MARIADB_USER: test
+          MARIADB_PASSWORD: ci-test-only-for-this-job
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Only what the tests import: no embedding model, no torch. The
+      # integration test uses precomputed vectors (tests/fixtures/).
+      - run: python -m pip install -r requirements-test.txt
+      - name: Unit and integration tests
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: "3306"
+          TEST_DB_USER: test
+          TEST_DB_PASSWORD: ci-test-only-for-this-job
+          TEST_DB_NAME: wikitest
+        run: python -m pytest -v
