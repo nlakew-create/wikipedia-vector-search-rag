@@ -65,6 +65,11 @@ else
     done
 fi
 
+step "Copy-paste SQL examples (README)"
+docker compose exec -T mariadb sh -c \
+    'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE" -t' \
+    < sql/examples/queries.sql | tee results/example_queries.txt
+
 step "Database size"
 bash scripts/db_size.sh | tee results/db_size.txt
 

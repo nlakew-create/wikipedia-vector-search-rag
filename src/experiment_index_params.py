@@ -31,6 +31,7 @@ was interrupted).
 import argparse
 import csv
 import json
+import re
 import subprocess
 from time import perf_counter
 
@@ -166,7 +167,10 @@ def main():
             # 2. After all builds: every index at every ef_search value.
             # The main index is measured too, as a reference.
             targets = [(b["table"], b["M"], b["build"]) for b in builds]
-            targets.append(("chunks", 8, "main"))
+            cursor.execute("SHOW CREATE TABLE chunks")
+            main_m = int(re.search(r"`M`='(\d+)'",
+                                   cursor.fetchone()[1]).group(1))
+            targets.append(("chunks", main_m, "main"))
             for table, m, build in targets:
                 for ef in args.ef:
                     row = {"table": table, "M": m, "build": build,
