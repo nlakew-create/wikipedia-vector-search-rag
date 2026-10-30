@@ -344,6 +344,48 @@ chunks, bge-small vectors, `M=8`, `mhnsw_ef_search=20`
 - The 12 questions with filters, on the filtered path: median 2.4–2.7 ms,
   overlap with exact 1.000 (the optimizer starts from the filter, see below).
 
+### Index settings: M and mhnsw_ef_search
+
+`M` is the number of graph links per node, fixed when the index is built.
+`mhnsw_ef_search` is how many candidates a search keeps, and it can be changed
+per session. `python src/experiment_index_params.py` builds the index on
+copies of the 10,417 bge vectors (tables `exp_hnsw_*`, dropped at the end; the
+main table is not touched), 3 times for each M, and measures every build at
+every `ef_search` with the fast path's inner query (`SELECT id FROM t ORDER BY
+VEC_DISTANCE_COSINE(...) LIMIT 10`), 102 questions, 1 warm-up + 5 timed runs
+(`results/index_builds.csv`, `results/index_params.csv`).
+
+![Recall@10 and latency vs mhnsw_ef_search, one line per M](docs/index_params.png)
+
+| M | Build time | Index on disk | Recall@10 at ef 20, mean [min–max of 3 builds] | ef 40 | ef 80 | Median ms at ef 20 / 80 |
+|---:|---:|---:|---|---|---|---|
+| 4  | 0.5 s  | 18 MB | 0.768 [0.756–0.786] | 0.858 | 0.907 | 0.32 / 0.44 |
+| 8  | 1.0 s  | 18 MB | 0.917 [0.888–0.936] | 0.955 | 0.975 | 0.43 / 0.51 |
+| 16 | 3.3 s  | 19 MB | 0.958 [0.953–0.961] | 0.975 | 0.987 | 0.49 / 0.56 |
+| 32 | 13.8 s | 22 MB | 0.970 [0.964–0.978] | 0.984 | 0.994 | 0.53 / 0.67 |
+
+What we learned:
+
+- **Builds differ.** The same vectors and the same settings give a different
+  graph each time. At M=8 and the default `ef_search` 20, recall ranged from
+  0.888 to 0.936 over 3 builds (at `ef_search` 10: 0.789 to 0.900). Larger M
+  or larger `ef_search` makes the spread small (M=8, ef 80: 0.972–0.978).
+  One measurement of one build is not enough to compare settings.
+- **Recall changed over time without writes.** Each build was measured right
+  after it was built and again after all 12 builds. All 12 were higher the
+  second time (mean +0.03 at M=8). The main index showed the same: 0.883
+  right after a rebuild, 0.963 about an hour later. We have not found the
+  cause; `FLUSH TABLES` did not change it.
+- **The index is mostly the vectors.** 18 MB at M=4 and 22 MB at M=32: M adds
+  links, but each node also stores its 384-number vector.
+- **M=32 gets slow at high `ef_search`** (median 1.8 ms at ef 160, p95 12 ms).
+  Its index (22 MB) is larger than `mhnsw_max_cache_size` (16 MB), so
+  probably parts of the graph are read again on each search. We did not
+  prove this.
+- **Two equal choices** reach recall 0.975 at about 0.5 ms: M=8 with
+  `ef_search` 80, or M=16 with `ef_search` 40. The project keeps M=8 for now
+  (decision pending).
+
 ### Filters and the vector index
 
 An HNSW index finds the nearest vectors first and the `WHERE` filter is

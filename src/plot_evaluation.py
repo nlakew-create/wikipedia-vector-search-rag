@@ -4,7 +4,8 @@
 
 Writes docs/eval_quality.png, docs/eval_latency.png,
 docs/eval_unanswerable.png and, if src/compare_models.py has been run,
-docs/model_comparison.png.
+docs/model_comparison.png, and if src/experiment_index_params.py has been
+run, docs/index_params.png.
 """
 
 import csv
@@ -31,6 +32,9 @@ HYBRID = "#1baf7a"
 BGE = "#eda100"  # slot 4; below 3:1 contrast, so every bar is labelled
 
 GROUPS = ["named", "unnamed", "reworded", "cross_article", "filtered"]
+# Ordinal blue ramp (steps 250, 400, 550, 700), validated with --ordinal:
+# M is ordered, so a darker line means a larger M.
+M_COLORS = {4: "#86b6ef", 8: "#3987e5", 16: "#1c5cab", 32: "#0d366b"}
 
 
 def read_csv(name):
@@ -208,6 +212,59 @@ def model_chart():
     print(f"Wrote {DOCS / 'model_comparison.png'}")
 
 
+def index_chart():
+    """Recall@10 and median latency vs mhnsw_ef_search, one line per M.
+    Line = mean over builds; band = min to max over builds."""
+    rows = [r for r in read_csv("index_params.csv") if r["build"] != "main"]
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), dpi=150)
+    fig.patch.set_facecolor(SURFACE)
+    panels = ((axes[0], "recall_at_10", "Recall@10 vs exact search "
+               "(band: min-max over 3 builds)"),
+              (axes[1], "median_ms", "Median ms per search"))
+    for ax, key, title in panels:
+        style(ax)
+        ax.grid(axis="y", color=GRID, linewidth=0.8)
+        for m, color in M_COLORS.items():
+            efs = sorted({int(r["ef_search"]) for r in rows
+                          if int(r["M"]) == m})
+            if not efs:
+                continue
+            means, lows, highs = [], [], []
+            for ef in efs:
+                v = [float(r[key]) for r in rows
+                     if int(r["M"]) == m and int(r["ef_search"]) == ef]
+                means.append(sum(v) / len(v))
+                lows.append(min(v))
+                highs.append(max(v))
+            ax.fill_between(efs, lows, highs, color=color, alpha=0.18,
+                            linewidth=0)
+            ax.plot(efs, means, color=color, linewidth=2, marker="o",
+                    markersize=5, markeredgecolor=SURFACE,
+                    markeredgewidth=1.2, label=f"M={m}")
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(efs)
+        ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
+        ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+        ax.set_xlabel("mhnsw_ef_search", color=TEXT_2)
+        ax.set_title(title, loc="left", color=TEXT, fontsize=10)
+    axes[0].axhline(0.95, color=TEXT_2, linewidth=0.8, linestyle=":")
+    axes[1].set_yscale("log")
+    axes[1].yaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    axes[1].set_yticks([0.25, 0.5, 1, 2, 4])
+    axes[1].yaxis.set_major_formatter(
+        matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g} ms"))
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False,
+               loc="upper left", bbox_to_anchor=(0.01, 1.0), ncol=4,
+               labelcolor=TEXT)
+    fig.text(0.99, 0.975, "10,417 chunks, bge-small, 102 questions x 5 runs, "
+             "chunks-only query", ha="right", va="top", fontsize=8,
+             color=TEXT_2)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.savefig(DOCS / "index_params.png", facecolor=SURFACE)
+    plt.close(fig)
+    print(f"Wrote {DOCS / 'index_params.png'}")
+
+
 def main():
     summary = read_csv("eval_summary.csv")
     per_question = read_csv("eval_per_question.csv")
@@ -220,6 +277,8 @@ def main():
     unanswerable_chart(per_question, env)
     if (RESULTS / "model_comparison.csv").exists():
         model_chart()
+    if (RESULTS / "index_params.csv").exists():
+        index_chart()
 
 
 if __name__ == "__main__":
