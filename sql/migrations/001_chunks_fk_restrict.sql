@@ -13,9 +13,10 @@
 --     < sql/migrations/001_chunks_fk_restrict.sql
 
 -- Two statements on purpose. On a table with a VECTOR INDEX, MariaDB
--- 11.8 fails "DROP FOREIGN KEY ..., ADD CONSTRAINT ..." in ONE ALTER with
--- errno 152 ("Cannot delete a parent row") and leaves the table with NO
--- foreign key (the same ALTER works on a table without a vector index).
+-- 11.8 fails "DROP FOREIGN KEY ..., ADD CONSTRAINT ..." in a single ALTER
+-- with errno 152 ("Cannot delete a parent row") and leaves the table with
+-- no foreign key at all (the same ALTER works on a table without a vector
+-- index).
 ALTER TABLE chunks DROP FOREIGN KEY IF EXISTS chunks_ibfk_1;
 ALTER TABLE chunks
     ADD CONSTRAINT fk_chunks_article FOREIGN KEY IF NOT EXISTS (article_id)
@@ -27,10 +28,10 @@ ALTER TABLE chunks
 ANALYZE TABLE chunks, articles;
 
 -- If an earlier cascade delete already left stale entries in the vector
--- index, this migration does NOT repair them (neither do OPTIMIZE TABLE or
--- ALTER TABLE ... FORCE; see sql/repro_cascade_vector_index.sql).
+-- index, this migration does not repair them (neither do OPTIMIZE TABLE
+-- or ALTER TABLE ... FORCE; see sql/repro_cascade_vector_index.sql).
 -- Check with: python src/check_vector_index.py
--- Repair by dropping and re-adding the index:
+-- Repair by dropping and re-adding the index (M=16 since migration 004):
 --   ALTER TABLE chunks DROP INDEX idx_embedding;
 --   ALTER TABLE chunks ADD VECTOR INDEX idx_embedding (embedding)
---       M=8 DISTANCE=cosine;
+--       M=16 DISTANCE=cosine;

@@ -1,20 +1,21 @@
 # MariaDB Jira drafts (not submitted)
 
-Two drafts for jira.mariadb.org, written from what we found while building this
-project. Nothing has been submitted.
+We wrote these two drafts for jira.mariadb.org from what we found while building
+this project. We have not submitted anything yet.
 
-Before drafting, Jira was searched (2026-10-30) for existing reports:
+Before drafting, we searched Jira (2026-10-30) for existing reports:
 
-- The cascade problem is already reported and **Confirmed**:
+- The cascade problem is already reported and Confirmed:
   [MDEV-41227](https://jira.mariadb.org/browse/MDEV-41227) "MHNSW: rows become
   unreachable through a cosine vector index after ON DELETE CASCADE" (affects 11.8,
   12.3, 13.1; fix versions set; not fixed yet). Related:
   [MDEV-41342](https://jira.mariadb.org/browse/MDEV-41342) (fewer rows after repeated
-  DELETE/INSERT cycles, no foreign keys). So part A is a **comment for MDEV-41227**,
-  not a new ticket: our reproduction adds information the ticket does not have.
-- No report was found for the foreign key `ALTER` problem. Closest:
+  DELETE/INSERT cycles, no foreign keys). So part A is a comment for MDEV-41227, not
+  a new ticket. Our reproduction adds information the ticket does not have.
+- We found no report for the foreign key `ALTER` problem. The closest is
   [MDEV-35241](https://jira.mariadb.org/browse/MDEV-35241) "DROP TABLE on table with
-  vector key not atomic" (a different statement). Part B is a **new ticket**.
+  vector key not atomic", which is about a different statement. So part B is a new
+  ticket.
 
 ---
 
@@ -31,20 +32,20 @@ back short; deleting the same child rows directly made 0 of 102 come back short.
 
 What this adds to the ticket:
 
-1. **Not cosine-specific.** The script below uses the default index (Euclidean,
+1. It is not specific to cosine. The script below uses the default index (Euclidean,
    default M = 6) and `VEC_DISTANCE_EUCLIDEAN`. The table in the description has
    Euclidean / default index with CASCADE at 10 of 10; with this data it fails.
-2. **Deterministic and tiny.** 4 child rows, 2 per parent, delete 1 parent:
+2. It is deterministic and tiny: 4 child rows, 2 per parent, delete 1 parent:
    10 of 10 runs on 11.8.9 returned 0 of 2 rows through the index (and one run each
    on 12.3.3 and 13.0.2 gave the same result).
-3. **A deleted primary key cannot be inserted again.** After the cascade,
+3. A deleted primary key cannot be inserted again. After the cascade,
    `INSERT INTO child VALUES (1, ...)` fails with
    `ERROR 1062 (23000): Duplicate entry '1' for key 'PRIMARY'`, although row 1 is gone
    from the table (`COUNT(*) WHERE id = 1` = 0). The stale entry seems to stay in the
    index's hidden table. So this also breaks writes, not only search results.
-4. **`ALTER TABLE ... FORCE` does not repair it either** (as with `OPTIMIZE TABLE`).
+4. `ALTER TABLE ... FORCE` does not repair it either, just like `OPTIMIZE TABLE`.
    `DROP INDEX` + `ADD VECTOR INDEX` does.
-5. **Versions:** reproduced on 11.8.9, 12.3.3 and 13.0.2 (official Docker images).
+5. We reproduced it on 11.8.9, 12.3.3 and 13.0.2 (official Docker images).
 
 ### Environment
 
@@ -145,9 +146,9 @@ ERROR 1025 (HY000): Error on rename of './db/with_vector' to './db/#sql-backup-1
 (errno: 152 "Cannot delete a parent row")
 ```
 
-The statement is not atomic: after the error, the table has **no foreign key at all**.
-The old constraint is gone and the new one was not added. Nothing tells the user that the
-table's referential integrity is now off. The same `ALTER` on the same table without a
+The statement is not atomic. After the error, the table has no foreign key at all:
+the old constraint is gone and the new one was not added. Nothing tells the user that
+referential integrity on the table is now off. The same `ALTER` on the same table without a
 vector index works.
 
 We ran into it while migrating a table away from `ON DELETE CASCADE` because of

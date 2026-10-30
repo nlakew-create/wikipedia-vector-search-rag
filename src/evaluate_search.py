@@ -1,6 +1,6 @@
 """Measure retrieval quality and latency against a labelled question set.
 
-Three ways to search the same chunks are compared:
+Four ways to search the same chunks are compared:
   vector_hnsw   the production query from search.py (HNSW vector index)
   vector_exact  the same query with IGNORE INDEX: every distance computed,
                 so it is the ground truth for the approximate index
@@ -10,13 +10,15 @@ Three ways to search the same chunks are compared:
 
 Each question in data/evaluation_questions.json names the articles that
 answer it and a few answer phrases. A chunk is "relevant" when it comes
-from an expected article AND contains at least one answer phrase
+from an expected article and contains at least one answer phrase
 (case-insensitive). "also_relevant" lists other articles that also
 answer the question, each with its own phrases: they count for hit@k
-and MRR, but article recall only counts the expected articles. Question types: named (article named in the
-question), unnamed (not named, but often the article's own words),
-reworded (not named, key words replaced), cross_article, filtered (a SQL
-filter is applied) and unanswerable. Quality is measured at two levels:
+and MRR, but article recall only counts the expected articles.
+
+Question types: named (article named in the question), unnamed (not
+named, but often the article's own words), reworded (not named, key
+words replaced), cross_article, filtered (a SQL filter is applied) and
+unanswerable. Quality is measured at two levels:
   article level: is a chunk from an expected article in the top k?
   chunk level:   is a relevant chunk in the top k?
 

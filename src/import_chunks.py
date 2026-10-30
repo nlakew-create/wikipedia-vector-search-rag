@@ -1,3 +1,10 @@
+"""Store data/embedded_chunks.json in the chunks table: text and vector
+in the same row, all in one transaction. Stops if the file was made with
+another embedding model or for articles that do not match the database.
+
+    python src/import_chunks.py
+"""
+
 import json
 
 from db import PROJECT_ROOT, connect
@@ -5,7 +12,7 @@ from embedding_model import DIMENSIONS, MODEL_NAME
 
 
 def store_chunks(connection, chunks):
-    """Insert or update chunks with their vectors in ONE transaction,
+    """Insert or update chunks with their vectors in one transaction,
     remove chunks left over from a longer version of an article, then
     refresh the optimizer statistics. Rolls back on any error."""
     if not chunks:
@@ -90,7 +97,7 @@ def main():
     connection = connect()
     try:
         store_chunks(connection, data["chunks"])
-        print(f"Successfully saved {len(data['chunks'])} chunks and "
+        print(f"Saved {len(data['chunks'])} chunks with their "
               "embeddings.")
     finally:
         connection.close()

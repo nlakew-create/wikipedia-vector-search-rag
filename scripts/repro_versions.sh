@@ -27,7 +27,7 @@ for image in "${images[@]}"; do
     done
     version=$(docker exec "$name" mariadb -uroot -prepro -N -e "SELECT VERSION()" | cut -d- -f1)
     for script in repro_cascade_vector_index repro_alter_fk_vector_index; do
-        # --force: some steps are EXPECTED to fail; errors go into the file.
+        # --force: some steps are expected to fail; errors go into the file.
         docker exec -i "$name" mariadb -uroot -prepro -t --force \
             < "sql/$script.sql" > "results/repro/$version-$script.txt" 2>&1 || true
         echo "    wrote results/repro/$version-$script.txt"

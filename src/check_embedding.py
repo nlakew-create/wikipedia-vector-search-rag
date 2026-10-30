@@ -1,3 +1,8 @@
+"""Check that the embedding model loads and turns a sentence into a vector.
+
+    python src/check_embedding.py
+"""
+
 from sentence_transformers import SentenceTransformer
 
 from embedding_model import MODEL_NAME

@@ -1,3 +1,12 @@
+"""Split every article in the database into overlapping chunks.
+
+Windows of CHUNK_SIZE words overlap by OVERLAP words, and a window is
+shortened until it fits MAX_TOKENS of the embedding model's tokenizer.
+
+    python src/chunk_articles.py
+Writes data/chunks.json.
+"""
+
 import json
 from functools import lru_cache
 

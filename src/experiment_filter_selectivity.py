@@ -11,9 +11,12 @@ sample of evaluation questions, it runs the search three ways:
   forced   the same query with FORCE INDEX (idx_embedding), and with
            semi-join flattening and join buffering switched off for the
            session; without those two the optimizer still avoids the
-           index for selective filters. Always HNSW (checked with EXPLAIN)
+           index for selective filters, and even with them it sometimes
+           does. EXPLAIN checks each plan; searches that did not use the
+           index are left out of the forced columns
   exact    IGNORE INDEX (idx_embedding): ground truth
-and records rows returned, overlap with exact, and which plan was used.
+It records the rows returned, the overlap with exact and which plan was
+used.
 
     python src/experiment_filter_selectivity.py
 

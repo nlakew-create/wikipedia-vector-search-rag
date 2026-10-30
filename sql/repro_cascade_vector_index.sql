@@ -3,7 +3,7 @@
 -- few rows, and the deleted primary key cannot be inserted again.
 --
 -- Pure SQL. Needs CREATE DATABASE, so run it as root. Use --force: step 2
--- is EXPECTED to fail on affected versions and the script must go on.
+-- is expected to fail on affected versions, and the script must go on.
 --   docker compose exec -T mariadb sh -c \
 --     'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -t --force' \
 --     < sql/repro_cascade_vector_index.sql

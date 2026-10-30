@@ -1,3 +1,11 @@
+"""Embed every chunk in data/chunks.json with the project's model (CPU).
+
+Stops before embedding if any chunk is longer than the model can read.
+
+    python src/embed_chunks.py
+Writes data/embedded_chunks.json.
+"""
+
 import json
 from pathlib import Path
 

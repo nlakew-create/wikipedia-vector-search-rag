@@ -1,4 +1,4 @@
-"""Hybrid search: vector similarity and ordinary SQL filters in ONE statement.
+"""Hybrid search: vector similarity and ordinary SQL filters in one statement.
 
 The question is embedded in Python, then MariaDB does everything else in a
 single SELECT: it ranks chunks with VEC_DISTANCE_COSINE (using the HNSW
@@ -41,9 +41,10 @@ FILTERS = {
 }
 
 
-# Candidates the HNSW search keeps (MariaDB's default is 20). With the
-# M=16 index, 40 gives recall@10 0.987 vs exact search at about 0.8 ms
-# (README, "Index settings"). Set per session, for every search connection.
+# Candidates the HNSW search keeps (MariaDB's default is 20). With an
+# M=16 index, 40 gives recall@10 0.987 against exact search at 0.82 ms
+# median (mean of 3 builds; README, "Index settings"). Set per session,
+# on every search connection.
 EF_SEARCH = 40
 
 
@@ -76,7 +77,8 @@ def to_vector_bytes(embedding):
     numbers, little-endian. Sent as a binary parameter, it needs no
     parsing. VEC_FromText('[...]') would also work, but when the vector
     index is not used MariaDB parses that text again for every row
-    (measured: 73 ms instead of 5 ms for an exact scan of 2,203 chunks).
+    (73 ms instead of 5 ms for an exact scan of 2,203 chunks, in an early
+    measurement).
     """
     return embedding.astype("<f4").tobytes()
 
@@ -156,8 +158,8 @@ def build_fast_query(vector, limit=5, table="chunks"):
     own ORDER BY ... LIMIT, and only its `limit` rows are joined to
     articles afterwards. In the joined form (build_query with filters)
     EXPLAIN also names idx_embedding, but MariaDB costs and runs it like
-    an exact scan: measured 6.2 ms vs 2.1 ms for this form on 10,417
-    chunks (see README, "The fast path").
+    an exact scan: we measured 6.2 ms against 2.1 ms for this form at
+    k=10 on 10,417 chunks (see README, "The fast path").
     """
     sql = f"""
 SELECT
@@ -212,7 +214,7 @@ HYBRID_DEPTH = 50
 def build_hybrid_query(question, vector, limit=5, depth=HYBRID_DEPTH,
                        rrf_k=RRF_K, **filters):
     """Return (sql, params): vector search and FULLTEXT search fused with
-    Reciprocal Rank Fusion, in ONE statement.
+    Reciprocal Rank Fusion, in one statement.
 
     Each CTE takes its top `depth` chunks with a plain ORDER BY ... LIMIT
     (so the vector CTE can use the HNSW index), and only then numbers
@@ -330,9 +332,9 @@ def search_articles(question, article_title="", limit=5, *,
             rows = cursor.fetchall()
 
             # With a filter, the HNSW index can stop before LIMIT rows
-            # pass the WHERE clause (measured: with the index forced, up
-            # to 1 row short; see README). An exact scan of the matching
-            # rows cannot, so re-run once without the index.
+            # pass the WHERE clause (with the index forced, we measured
+            # searches up to 3 rows short; see README). An exact scan of
+            # the matching rows cannot, so re-run once without the index.
             active = any(v not in (None, "") for v in filters.values())
             if not hybrid and active and len(rows) < limit:
                 cursor.execute(*build_query(vector, limit, exact=True,

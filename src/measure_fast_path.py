@@ -1,7 +1,7 @@
 """Measure the fast path for unfiltered vector search.
 
-For every evaluation question (all 102, WITHOUT their filters) three
-forms of the same top-k search are run:
+For every evaluation question (all 102, without their filters) we run
+three forms of the same top-k search:
   joined  the old production query: chunks STRAIGHT_JOIN articles,
           ORDER BY VEC_DISTANCE_COSINE ... LIMIT k
   fast    the vector search alone on chunks in a derived table with

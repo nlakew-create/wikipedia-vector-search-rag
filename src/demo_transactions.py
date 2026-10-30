@@ -54,7 +54,7 @@ def insert_article(cursor):
 
 
 def insert_chunk(cursor, article_id):
-    # A stored passage: embedded WITHOUT the query prefix.
+    # A stored passage, so it is embedded without the query prefix.
     vector = to_vector_bytes(get_model().encode(DEMO_TEXT,
                                                 normalize_embeddings=True))
     cursor.execute("INSERT INTO chunks (article_id, chunk_index, content, "
@@ -123,7 +123,7 @@ def main():
             try:
                 cur.execute("DELETE FROM articles WHERE id = %s",
                             (article_id,))
-                raise RuntimeError("the delete was NOT blocked")
+                raise RuntimeError("the delete was not blocked")
             except pymysql.err.IntegrityError as error:
                 code, message = error.args
                 print(f"  -> blocked, error {code}: {message[:110]}...")

@@ -1,4 +1,4 @@
-Fresh-clone check, 2026-10-30, branch ud/improvements at bbf759e.
+Fresh-clone check, 2026-10-30, branch ud/improvements (before the README fixes it led to).
 A clean clone in a new folder, following only the README quick start, with its own
 .env (test passwords, DB_PORT=3317, COMPOSE_PROJECT_NAME=grader-check), next to the
 measured database. Python 3.12.10, Apple M4. Model already in the Hugging Face cache

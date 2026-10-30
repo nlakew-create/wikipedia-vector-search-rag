@@ -21,7 +21,8 @@ from db import PROJECT_ROOT  # noqa: E402
 RESULTS = PROJECT_ROOT / "results"
 DOCS = PROJECT_ROOT / "docs"
 
-# Validated categorical slots 1-3 (blue, orange, aqua) on the light surface.
+# Colours 1-3 of a categorical palette (blue, orange, aqua), checked for
+# contrast on the light background.
 SURFACE = "#fcfcfb"
 TEXT = "#0b0b0b"
 TEXT_2 = "#52514e"
@@ -29,10 +30,10 @@ GRID = "#e4e3df"
 VECTOR = "#2a78d6"
 KEYWORD = "#eb6834"
 HYBRID = "#1baf7a"
-BGE = "#eda100"  # slot 4; below 3:1 contrast, so every bar is labelled
+BGE = "#eda100"  # colour 4; below 3:1 contrast, so every bar is labelled
 
 GROUPS = ["named", "unnamed", "reworded", "cross_article", "filtered"]
-# Ordinal blue ramp (steps 250, 400, 550, 700), validated with --ordinal:
+# A blue ramp (steps 250, 400, 550, 700), checked as an ordered scale:
 # M is ordered, so a darker line means a larger M.
 M_COLORS = {4: "#86b6ef", 8: "#3987e5", 16: "#1c5cab", 32: "#0d366b"}
 

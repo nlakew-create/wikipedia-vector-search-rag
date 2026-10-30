@@ -2,6 +2,8 @@
 their outgoing links. Safe to run again: an article already stored is
 updated in place, and its categories and links are replaced. Articles
 that are no longer in the file are deleted in the same transaction.
+
+    python src/import_articles.py
 """
 
 import json
@@ -18,7 +20,7 @@ def parse_timestamp(value):
 
 
 def store_articles(connection, articles, log=print):
-    """Store articles with their categories and links in ONE transaction.
+    """Store articles with their categories and links in one transaction.
     Articles in the database but not in `articles` are deleted, chunks
     first (see below). Rolls back everything on any error."""
     missing = [a["title"] for a in articles

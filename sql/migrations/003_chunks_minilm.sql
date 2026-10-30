@@ -1,6 +1,6 @@
 -- The project switched its embedding model from all-MiniLM-L6-v2 to
 -- bge-small-en-v1.5 (src/embedding_model.py). chunks.embedding now holds
--- bge vectors, so the comparison table holds the OTHER model: MiniLM.
+-- bge vectors, so the comparison table now holds the other model, MiniLM.
 -- Run once on databases created before this change:
 --   docker compose exec -T mariadb sh -c \
 --     'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' \

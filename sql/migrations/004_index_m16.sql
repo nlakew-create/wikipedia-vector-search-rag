@@ -1,6 +1,7 @@
 -- Rebuild the vector index with M=16 (was M=8). See README, "Index
 -- settings": M=16 with mhnsw_ef_search 40 (set by search.py) reaches
--- recall@10 0.975 at about 0.5 ms, with little spread between builds.
+-- recall@10 0.987 at 0.82 ms median (mean of 3 builds), with little
+-- spread between builds.
 -- Two statements on purpose (one ALTER per change on a table with a
 -- vector index, see sql/repro_alter_fk_vector_index.sql). Searches are
 -- exact (slower, still correct) between the two statements.

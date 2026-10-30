@@ -9,9 +9,9 @@
           drops itself (exp_minilm), so chunks.embedding is never touched
           and the script runs on any database made by scripts/setup.sh.
 
-This comparison is why the project switched from MiniLM to bge (until
-2026-10-30 the roles were the other way round: MiniLM in chunks, bge in
-an experiment table).
+We switched the project from MiniLM to bge because of this comparison
+(until 2026-10-30 the roles were the other way round: MiniLM in chunks,
+bge in an experiment table).
 
 Both use the same VECTOR(384) column type, the same HNSW settings
 (M and DISTANCE copied from chunks.idx_embedding, ef_search from search.py)
@@ -109,8 +109,8 @@ def main():
         start = perf_counter()
         with connection.cursor() as cursor:
             cursor.execute("DROP TABLE IF EXISTS exp_minilm")
-            # The chunks columns (no foreign key), so search.build_query
-            # can run on it unchanged with table="exp_minilm".
+            # The same columns as chunks (but no foreign key), so
+            # search.build_query runs on it unchanged with table="exp_minilm".
             cursor.execute("CREATE TABLE exp_minilm (id BIGINT UNSIGNED "
                            "PRIMARY KEY, article_id BIGINT UNSIGNED NOT NULL, "
                            "chunk_index INT UNSIGNED NOT NULL, content TEXT "

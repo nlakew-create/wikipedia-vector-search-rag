@@ -1,6 +1,6 @@
 -- Minimal reproduction: on a table with a VECTOR INDEX, replacing a
--- foreign key in ONE ALTER TABLE (DROP FOREIGN KEY + ADD CONSTRAINT) fails
--- with errno 152, and the table is left with NO foreign key at all.
+-- foreign key in a single ALTER TABLE (DROP FOREIGN KEY + ADD CONSTRAINT)
+-- fails with errno 152, and the table is left with no foreign key at all.
 -- The same ALTER works on the same table without a vector index.
 --
 -- Pure SQL; run as root with --force (step 1 is expected to fail):

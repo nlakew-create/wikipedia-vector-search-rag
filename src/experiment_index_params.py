@@ -8,7 +8,7 @@ with ALTER TABLE (timed: the index build time). The on-disk size of the
 index is read from information_schema.INNODB_SYS_TABLESPACES (the hidden
 table <name>#i#NN), as root inside the container like scripts/db_size.sh.
 
-Each build is measured twice, to see whether recall depends on WHEN it is
+Each build is measured twice, to see whether recall depends on when it is
 measured (on 2026-10-30 the same chunks index gave overlap 0.883 right
 after a rebuild and 0.963 an hour later, with no writes in between):
   fresh  right after its own build, at mhnsw_ef_search = 20

@@ -5,7 +5,8 @@
 # only read (demo_transactions.py adds one temporary article and removes it).
 #   bash scripts/run_experiments.sh          # about 26 minutes
 #   bash scripts/run_experiments.sh --quick  # skip the 17-minute filter
-#                                            # experiment and other versions
+#                                            # experiment, and run the bug
+#                                            # repros on this version only
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
