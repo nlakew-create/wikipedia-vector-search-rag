@@ -20,8 +20,6 @@ appear: the 73 ms text-parsing case and the 6 short searches caused by bug 1.
 
 What we found:
 
-| | |
-|---|---|
 | Answer chunk in the top 5, 96 answerable questions | 0.77 vector, 0.78 hybrid (vector + FULLTEXT), 0.57 FULLTEXT alone |
 | HNSW index vs exact search, recall@10 | 0.996 over all 102 questions (each build differs: a fresh clone gave [0.975](results/fresh_clone_check.txt)) |
 | Database time per search, median / p95 | 2.2 / 3.4 ms (exact scan: 7.0 / 7.5 ms) |
@@ -170,7 +168,7 @@ CREATE TABLE chunks (
 ```
 
 | Choice | Why |
-|---|---|
+
 | Chunks get their own table, and the vector sits in the same row as its text | An article is too long for one embedding, so we split it. With text and vector in one row, one `INSERT` writes both and one transaction keeps them together. A search gets the passage back without a second lookup. |
 | Categories and links are tables, not columns | An article has many categories and many links. As indexed tables they work as filters inside the vector search (`EXISTS`, `IN (SELECT ...)`). A link stores the target title, because most linked pages are not in our collection. A join on `articles.title` finds the ones that are. |
 | `chunks` → `articles` is `ON DELETE RESTRICT`, not `CASCADE` | Rows removed by an InnoDB cascade stay in MariaDB's vector index ([bug 1](#two-mariadb-bugs-we-found)). Searches then return too few rows, and the deleted ids cannot be inserted again. With `RESTRICT`, a forgotten chunk delete fails with error 1451 and the index stays intact. `import_articles.py` deletes the chunks first. Categories and links keep `CASCADE` because they have no vector index. |
@@ -279,7 +277,7 @@ Questions. [`data/evaluation_questions.json`](data/evaluation_questions.json) ho
 102 questions in six groups:
 
 | Group | n | What it tests |
-|---|---:|---|
+
 | named | 17 | the article is named in the question |
 | unnamed | 37 | the article is not named |
 | reworded | 17 | key words replaced by other words |
@@ -322,7 +320,7 @@ machine and settings are in [`results/environment.json`](results/environment.jso
 Answerable questions (96), [`results/eval_summary.csv`](results/eval_summary.csv):
 
 | Method | Chunk hit@1 | Chunk hit@5 | Chunk hit@10 | Chunk MRR | Article hit@5 | Article MRR |
-|---|---:|---:|---:|---:|---:|---:|
+
 | Vector (HNSW) | 0.49 | 0.77 | 0.85 | 0.61 | 0.84 | 0.70 |
 | Vector (exact) | 0.49 | 0.77 | 0.85 | 0.61 | 0.84 | 0.70 |
 | FULLTEXT | 0.24 | 0.57 | 0.67 | 0.37 | 0.79 | 0.54 |
@@ -331,7 +329,7 @@ Answerable questions (96), [`results/eval_summary.csv`](results/eval_summary.csv
 ![Chunk hit@5 and MRR per question group for vector, FULLTEXT and hybrid search](docs/eval_quality.png)
 
 | Question group (n) | Vector hit@5 | FULLTEXT hit@5 | Hybrid hit@5 |
-|---|---:|---:|---:|
+
 | named (17) | **0.94** | 0.53 | 0.88 |
 | unnamed (37) | 0.73 | 0.68 | **0.84** |
 | reworded (17) | **0.59** | 0.35 | 0.53 |
@@ -343,7 +341,7 @@ intervals ([`src/bootstrap_ci.py`](src/bootstrap_ci.py),
 [`results/eval_confidence.csv`](results/eval_confidence.csv)):
 
 | Chunk hit@5 | Value | 95% interval |
-|---|---:|---|
+
 | Vector (HNSW) | 0.771 | 0.688 – 0.854 |
 | FULLTEXT | 0.573 | 0.469 – 0.667 |
 | Hybrid (RRF) | 0.781 | 0.698 – 0.865 |
@@ -367,7 +365,7 @@ index's recall@10 against exact search is 0.996 over all 102 questions.
 Latency, [`results/latency_summary.csv`](results/latency_summary.csv):
 
 | Stage (510 samples) | Median ms | p95 ms |
-|---|---:|---:|
+
 | Vector (HNSW) | 2.16 | 3.36 |
 | Vector (exact) | 6.96 | 7.51 |
 | FULLTEXT | 10.45 | 20.97 |
@@ -393,7 +391,7 @@ their filters, 1 warm-up + 5 timed runs. Results are in
 [`results/fast_path_explain.txt`](results/fast_path_explain.txt):
 
 | Form (LIMIT 5 / 10) | Median ms | p95 ms | Overlap with exact | Short results |
-|---|---|---|---|---|
+
 | fast path: derived table with `LIMIT` (production, no filter) | 1.81 / 2.06 | 2.28 / 2.51 | 0.996 / 0.996 | 0 |
 | joined: `chunks STRAIGHT_JOIN articles ... LIMIT` | 6.06 / 6.19 | 7.26 / 6.74 | 1.000 / 1.000 | 0 |
 | exact: `IGNORE INDEX` | 6.54 / 6.74 | 7.07 / 7.25 | 1.000 / 1.000 | 0 |
@@ -416,7 +414,7 @@ query, the same query with the index forced, and an exact scan as ground truth.
 Results: [`results/filter_selectivity_summary.csv`](results/filter_selectivity_summary.csv).
 
 | Chunks matching the filter | Searches | Normal query uses the index | Normal query short of rows | Index forced: short (LIMIT 10 / 50) | Index forced: recall (LIMIT 50) |
-|---|---:|---:|---:|---|---:|
+
 | 0–49 | 27,880 | 0% | 0% | 0.3% / 9.4% | 0.996 |
 | 50–99 | 11,520 | 0% | 0% | 0% / 0% | 0.998 |
 | 100–199 | 4,760 | 0% | 0% | 0% / 0% | 0.999 |
@@ -450,7 +448,7 @@ the 3 builds], from [`results/index_builds.csv`](results/index_builds.csv) and
 [`results/index_params.csv`](results/index_params.csv):
 
 | M | Build time | Index on disk | Recall@10, ef 20 | ef 40 | ef 80 | Median ms at ef 40 |
-|---:|---:|---:|---|---|---|---:|
+
 | 4 | 0.40 s | 18 MB | 0.727 [0.705–0.742] | 0.816 [0.812–0.823] | 0.873 | 0.63 |
 | 8 | 0.97 s | 18–19 MB | 0.928 [0.922–0.935] | 0.964 [0.960–0.968] | 0.978 | 0.70 |
 | 16 (ours) | 3.26 s | 19 MB | 0.973 [0.969–0.978] | 0.987 [0.986–0.987] | 0.993 | 0.82 |
@@ -479,7 +477,7 @@ We ran the same procedure with a 16 MB and a 64 MB cache, 1 build each
 [`results/index_params_cache64.csv`](results/index_params_cache64.csv)):
 
 | | 16 MB cache | 64 MB cache |
-|---|---|---|
+
 | M=32, ef 160: median / p95 | 1.66 / 11.37 ms | 1.15 / 1.43 ms |
 | M=32, ef 320: median / p95 | 3.40 / 18.07 ms | 1.30 / 1.65 ms |
 | M=16, ef 320: p95 | 5.51 ms | 1.35 ms |
@@ -502,7 +500,7 @@ vectors in its own temporary table. Chunk-level results,
 [`results/model_comparison.csv`](results/model_comparison.csv):
 
 | Question group (n) | MiniLM hit@5 | bge hit@5 | MiniLM MRR | bge MRR |
-|---|---:|---:|---:|---:|
+
 | all answerable (96) | 0.67 | **0.77** | 0.46 | **0.61** |
 | named (17) | 0.82 | **0.94** | 0.65 | **0.82** |
 | unnamed (37) | 0.68 | **0.73** | 0.40 | **0.60** |
@@ -511,7 +509,7 @@ vectors in its own temporary table. Chunk-level results,
 | filtered (12) | 0.67 | **0.75** | 0.54 | **0.62** |
 
 | Cost (CPU, Apple M4), [`results/model_comparison_timing.csv`](results/model_comparison_timing.csv) | MiniLM | bge |
-|---|---:|---:|
+
 | Embed all 10,417 chunks | 82.7 s (126 chunks/s) | 165.9 s (63 chunks/s) |
 | Embed one question, median / p95 | 6.10 / 6.84 ms | 11.53 / 12.73 ms |
 | Database search, median / p95 | 1.97 / 5.64 ms | 2.85 / 5.82 ms |
@@ -596,7 +594,7 @@ now uses two statements. We found no existing report. A related one is
 Keeping the vectors in MariaDB gave us things a separate vector database would not:
 
 | What | How it showed up here |
-|---|---|
+
 | Filters and joins in the same statement | Category, length, edit date and "linked from" are plain SQL over plain tables (`EXISTS`, `IN (SELECT ...)`, joins). We did not copy metadata into a vector store and keep it in sync. The optimizer even switched to an exact scan for selective filters, so filtered searches never came back short ([above](#filters-and-the-vector-index)). |
 | One transaction for text, metadata and vector | A chunk and its vector commit or roll back together. Search never sees a vector without its text, and there is no sync job to fail. |
 | Referential integrity | A foreign key stops an article from being deleted while it still has chunks. |
@@ -718,11 +716,9 @@ docs/                       charts, MariaDB Jira drafts
 ```
 
 ## Team
+Nathan Lakew
+Kelly Ndungu
+Nahom tesfaye
+Hillary Ssemanda
 
-<!-- TODO: team names and roles -->
-- TODO: name, role
-- TODO: name, role
-
-We built this with help from Claude (Anthropic), an AI assistant. Under our direction
-it wrote much of the code and the measurement scripts, ran the measurements and
-drafted the evaluation questions.
+We built this with help from Claude an AI assistant. Under our direction it drafted the evaluation questions questions and answers based on the extracted articles for testing purposes and running the tests as well as an external user.
