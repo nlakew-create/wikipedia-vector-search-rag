@@ -114,7 +114,11 @@ def main():
     parser.add_argument("--ef", type=int, nargs="+",
                         default=[10, 20, 40, 80, 160, 320])
     parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--tag", default="",
+                        help="suffix for the CSV names, e.g. cache64 writes "
+                             "index_builds_cache64.csv")
     args = parser.parse_args()
+    suffix = f"_{args.tag}" if args.tag else ""
 
     questions = json.loads((PROJECT_ROOT / "data" /
                             "evaluation_questions.json").read_text())
@@ -126,6 +130,8 @@ def main():
         with connection.cursor() as cursor:
             before = main_counts(cursor)
             print(f"Main tables before: {before}")
+            cursor.execute("SELECT @@mhnsw_max_cache_size")
+            print(f"mhnsw_max_cache_size: {cursor.fetchone()[0]:,} bytes")
             drop_own_tables(cursor)
 
             exact = {}
@@ -182,8 +188,8 @@ def main():
         connection.close()
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    write_csv("index_builds.csv", builds)
-    write_csv("index_params.csv", rows)
+    write_csv(f"index_builds{suffix}.csv", builds)
+    write_csv(f"index_params{suffix}.csv", rows)
 
     print(f"\n{'M':>3} {'build s':>16} {'index MB':>16} "
           f"{'fresh ef20':>18} {'later ef20':>18}")
