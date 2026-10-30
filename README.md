@@ -721,4 +721,4 @@ Kelly Ndungu
 Nahom tesfaye
 Hillary Ssemanda
 
-We built this with help from Claude an AI assistant. Under our direction it drafted the evaluation questions questions and answers based on the extracted articles for testing purposes and running the tests as well as an external user.
+We built this with help from Claude an AI assistant. Under our direction it drafted the evaluation questions questions and answers based on the extracted articles for testing purposes and running the tests as an external user. we also used claude to draft the CSV files after the runs done 
