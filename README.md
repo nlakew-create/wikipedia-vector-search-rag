@@ -15,7 +15,7 @@ article) **and** joins back to the article rows.
 | | |
 |---|---|
 | Answer chunk in the top 5, 96 answerable questions | **0.77** vector, **0.78** hybrid (vector + FULLTEXT), 0.57 FULLTEXT alone |
-| HNSW index vs exact search, recall@10 | **0.996** over all 102 questions |
+| HNSW index vs exact search, recall@10 | **0.996** over all 102 questions (each build differs: a fresh clone gave [0.975](results/fresh_clone_check.txt)) |
 | Database time per search, median / p95 | **2.2 / 3.4 ms** (exact scan: 7.0 / 7.5 ms) |
 | SQL filters, on the 12 filtered questions | answer chunk in the top 5: 0.58 without the filter, **0.75** with it |
 | bge-small vs all-MiniLM-L6-v2 (same chunks, same index) | top 5: 0.67 → **0.77**; reworded questions 0.24 → **0.59** |
@@ -49,7 +49,9 @@ Developed and measured on **MariaDB 11.8.9**, Docker image
 ## Quick start
 
 You need Git, Docker (Docker Desktop on macOS/Windows) and Python 3.12
-(tested with 3.12.10).
+(tested with 3.12.10; if `python3 --version` shows another version, use `python3.12`
+in the `venv` line). About 1.4 GB of disk for the Python packages and the model, and 4 minutes
+for the setup ([fresh-clone check](results/fresh_clone_check.txt)).
 
 ```bash
 git clone https://github.com/nlakew-create/mariadb-hackathon-2026.git
@@ -67,7 +69,13 @@ articles from the committed [`data/articles.json`](data/articles.json) (no
 download needed; `--refetch` downloads the latest revisions), splits them into
 chunks, embeds them on the CPU (166 s for 10,417 chunks on an Apple M4,
 [`results/model_comparison_timing.csv`](results/model_comparison_timing.csv); the
-first run also downloads the model) and stores them. Each stage prints its time.
+first run also downloads the model, 138 MB, no account needed; the Hugging Face
+"unauthenticated requests" warning is harmless) and stores them. Each stage prints
+its time.
+
+If port 3306 is in use, set `DB_PORT` in `.env`. To run a second copy next to an
+existing one, also set `COMPOSE_PROJECT_NAME=<another name>` in `.env`, so it gets its
+own container and volume.
 
 ```text
 $ python src/search.py "Which moons may have liquid water under the ice?" --category "Moons of Jupiter" --limit 3
@@ -81,8 +89,8 @@ $ python src/search.py "Which moons may have liquid water under the ice?" --cate
 Search options: `--category`, `--title`, `--min-words`, `--edited-after YYYY-MM-DD`,
 `--linked-from TITLE` (any combination), `--hybrid` (vector + FULLTEXT),
 `--show-sql` (print the statement), `--explain` (print the query plan), `--limit`.
-`python src/rag.py` builds a cited prompt for an answer model from the same search
-(it does not call a model).
+`python src/rag.py` asks for a question (and an optional article title) and prints a
+cited prompt for an answer model from the same search (it does not call a model).
 
 Stop MariaDB with `docker compose stop` (the data stays in the Docker volume).
 `docker compose down -v` deletes the volume; `bash scripts/setup.sh` rebuilds it.
@@ -603,7 +611,8 @@ transaction demo adds one temporary article and removes it). The index health ch
 alone: `python src/check_vector_index.py` (exit code 1 if any search comes back
 short).
 
-**Tests:** `python -m pytest` runs 23 unit tests (chunking; every SQL builder: each
+**Tests:** `python -m pip install -r requirements-test.txt` (pytest is not in
+`requirements.txt`), then `python -m pytest` runs 23 unit tests (chunking; every SQL builder: each
 filter, combined filters, unknown filters rejected, placeholders match parameters, the
 fast path, hybrid). With a MariaDB test database it also runs 8 integration tests
 ([`tests/test_integration.py`](tests/test_integration.py): schema load, import of a
@@ -614,7 +623,10 @@ integration test never reads `.env` and refuses a database that already has tabl
 ```bash
 docker run -d --rm --name wikitest -p 127.0.0.1:3399:3306 \
   -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=wikitest \
-  -e MARIADB_USER=test -e MARIADB_PASSWORD=test mariadb:11.8.9
+  -e MARIADB_USER=test -e MARIADB_PASSWORD=test \
+  mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
+# wait until MariaDB accepts connections (about 10 s)
+until docker exec wikitest healthcheck.sh --connect --innodb_initialized; do sleep 2; done
 TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
   TEST_DB_PASSWORD=test TEST_DB_NAME=wikitest python -m pytest
 docker rm -f wikitest

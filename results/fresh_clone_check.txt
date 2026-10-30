@@ -1,0 +1,33 @@
+Fresh-clone check, 2026-10-30, branch ud/improvements at bbf759e.
+A clean clone in a new folder, following only the README quick start, with its own
+.env (test passwords, DB_PORT=3317, COMPOSE_PROJECT_NAME=grader-check), next to the
+measured database. Python 3.12.10, Apple M4. Model already in the Hugging Face cache
+for setup.sh; the download was tested separately with an empty cache (138 MB, no token).
+
+bash scripts/setup.sh
+    (Starting MariaDB and waiting until it is healthy: 6 s)
+    (Checking the connection: 0 s)
+    (Downloading articles not yet in data/articles.json (none on a fresh clone): 0 s)
+    (Importing articles, categories and links: 1 s)
+    (Splitting articles into chunks: 14 s)
+    (Creating embeddings with bge-small (first run downloads the model): 182 s)
+    (Storing chunks and vectors in MariaDB: 17 s)
+Total: 220 s
+
+python src/search.py "Which moons may have liquid water under the ice?" --category "Moons of Jupiter" --limit 3
+    1. Galilean moons 0.3111, 2. Europa (moon) 0.3161, 3. Europa (moon) 0.3171
+    (same as the README)
+
+sql/examples/queries.sql through the mariadb client
+    output identical to results/example_queries.txt
+
+python src/check_vector_index.py   (fresh index, right after setup, then again)
+102 searches, k=10: 0 returned fewer than 10 rows; mean overlap with exact search 0.975
+102 searches, k=10: 0 returned fewer than 10 rows; mean overlap with exact search 0.978
+    (the measured database: 0.996. Builds differ, see README "Index settings")
+
+python -m pytest   (unit tests only)
+23 passed, 8 skipped
+
+python -m pytest   (with the throwaway MariaDB test database from the README)
+31 passed
