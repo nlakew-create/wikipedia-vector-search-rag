@@ -1,8 +1,7 @@
 import json
 
 from db import PROJECT_ROOT, connect
-
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+from embedding_model import DIMENSIONS, MODEL_NAME
 
 
 def main():
@@ -10,15 +9,17 @@ def main():
     data = json.loads(input_file.read_text(encoding="utf-8"))
 
     if data["model"] != MODEL_NAME:
-        raise ValueError("Unexpected embedding model.")
+        raise ValueError(f"data/embedded_chunks.json was made with "
+                         f"{data['model']}, not {MODEL_NAME}. Run "
+                         "embed_chunks.py again.")
 
     chunks = data["chunks"]
     if not chunks:
         raise ValueError("The file contains no chunks.")
 
     for chunk in chunks:
-        if len(chunk["embedding"]) != 384:
-            raise ValueError("Each embedding must have 384 numbers.")
+        if len(chunk["embedding"]) != DIMENSIONS:
+            raise ValueError(f"Each embedding must have {DIMENSIONS} numbers.")
 
     connection = connect()
 

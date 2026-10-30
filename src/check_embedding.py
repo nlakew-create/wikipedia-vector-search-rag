@@ -1,9 +1,8 @@
 from sentence_transformers import SentenceTransformer
 
-model = SentenceTransformer(
-    "sentence-transformers/all-MiniLM-L6-v2",
-    device="cpu",
-)
+from embedding_model import MODEL_NAME
+
+model = SentenceTransformer(MODEL_NAME, device="cpu")
 
 text = "Saturn is a planet with rings."
 

@@ -186,11 +186,47 @@ The initial 10 articles produced 908 chunks.
 
 ## Generate and import embeddings
 
-We use sentence-transformers/all-MiniLM-L6-v2.
+We use [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5).
 It produces 384-dimensional embeddings, matching our VECTOR(384) column.
+The model name and its query prefix are set in one place,
+`src/embedding_model.py`. bge expects the prefix
+`Represent this sentence for searching relevant passages: ` in front of each
+search question (not in front of the stored passages); `search.py` adds it.
 
 Chunks contain up to 120 words with a 25-word overlap.
-Chunks are shortened when necessary to fit the model's 256-token limit.
+Chunks are shortened when necessary to fit 256 tokens.
+
+### Why bge-small and not all-MiniLM-L6-v2
+
+The project started with all-MiniLM-L6-v2. Both models give 384 numbers and
+use the same tokenizer, so we compared them on the same 10,417 chunks, the same
+HNSW settings (M=8, cosine) and the same 102 labelled questions
+(`python src/compare_models.py`, which keeps the second model's vectors in a
+separate table, `chunks_minilm`). Answerable questions, chunk level (a chunk
+from the right article that contains an answer phrase):
+
+| Question group (n)   | MiniLM hit@5 | bge hit@5 | MiniLM MRR | bge MRR |
+|----------------------|-------------:|----------:|-----------:|--------:|
+| all answerable (96)  | 0.67 | **0.77** | 0.46 | **0.61** |
+| named (17)           | 0.82 | **0.94** | 0.65 | **0.82** |
+| unnamed (37)         | 0.68 | **0.73** | 0.40 | **0.60** |
+| reworded (17)        | 0.24 | **0.59** | 0.16 | **0.40** |
+| cross_article (13)   | **1.00** | 0.92 | **0.68** | 0.67 |
+| filtered (12)        | 0.67 | **0.75** | 0.54 | **0.62** |
+
+| Cost (CPU, Apple M4)            | MiniLM | bge |
+|---------------------------------|-------:|----:|
+| embed all 10,417 chunks         | 88 s (119 chunks/s) | 248 s (42 chunks/s) |
+| embed one question, median/p95  | 7.3 / 18.2 ms | 13.6 / 42.6 ms |
+| database search, median/p95     | 5.1 / 10.6 ms | 5.1 / 12.2 ms |
+
+![Chunk hit@5 and MRR per question group, MiniLM vs bge-small](docs/model_comparison.png)
+
+bge is clearly better on questions that use different words from the article
+("reworded": 0.24 to 0.59). It costs about 3x the time to embed the chunks
+once and about 6 ms more per question. MariaDB's search time does not change:
+same vector size, same index. 13 cross-article questions are too few to call
+the small drop there a real difference.
 
 With the virtual environment active, run:
 

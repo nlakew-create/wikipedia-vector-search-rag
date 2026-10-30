@@ -62,13 +62,13 @@ CREATE TABLE IF NOT EXISTS chunks (
     FULLTEXT INDEX ft_content (content)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Experiment only: chunk vectors from a second embedding model
--- (BAAI/bge-small-en-v1.5, also 384 numbers), so the two models can be
--- compared on the same chunks without touching chunks.embedding.
--- src/compare_models.py empties and reloads it on every run. No foreign
--- key on purpose: the main pipeline must not depend on this table.
-CREATE TABLE IF NOT EXISTS chunks_bge (
+-- Experiment only: chunk vectors from the project's first embedding
+-- model (sentence-transformers/all-MiniLM-L6-v2, also 384 numbers), so
+-- it can be compared with bge-small (in chunks.embedding) on the same
+-- chunks. src/compare_models.py empties and reloads it on every run. No
+-- foreign key on purpose: the main pipeline must not depend on this table.
+CREATE TABLE IF NOT EXISTS chunks_minilm (
     chunk_id BIGINT UNSIGNED PRIMARY KEY,
     embedding VECTOR(384) NOT NULL,
-    VECTOR INDEX idx_embedding_bge (embedding) M=8 DISTANCE=cosine
+    VECTOR INDEX idx_embedding_minilm (embedding) M=8 DISTANCE=cosine
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

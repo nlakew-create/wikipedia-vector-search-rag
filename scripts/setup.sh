@@ -51,7 +51,7 @@ python src/import_articles.py
 stage "Splitting articles into chunks"
 python src/chunk_articles.py
 
-stage "Creating embeddings (first run downloads the model)"
+stage "Creating embeddings with bge-small (first run downloads the model)"
 python src/embed_chunks.py
 
 stage "Storing chunks and vectors in MariaDB"

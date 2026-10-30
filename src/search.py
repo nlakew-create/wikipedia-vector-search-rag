@@ -22,8 +22,7 @@ import pymysql
 from sentence_transformers import SentenceTransformer
 
 from db import connect
-
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+from embedding_model import MODEL_NAME, query_text
 
 # Each filter is a fixed SQL fragment with a %s placeholder. Values are
 # always passed as query parameters, never pasted into the SQL text.
@@ -49,11 +48,13 @@ def get_model():
 
 
 def embed(question):
+    """The question as a query vector (with the model's query prefix)."""
     model = get_model()
-    tokens = model.tokenizer.encode(question, truncation=False)
+    text = query_text(question)
+    tokens = model.tokenizer.encode(text, truncation=False)
     if len(tokens) > model.max_seq_length:
         raise ValueError("Your question is too long. Try a shorter question.")
-    embedding = model.encode(question, normalize_embeddings=True)
+    embedding = model.encode(text, normalize_embeddings=True)
     return to_vector_bytes(embedding)
 
 

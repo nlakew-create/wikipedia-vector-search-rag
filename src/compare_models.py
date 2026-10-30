@@ -1,11 +1,16 @@
 """Compare two 384-dimension embedding models on the same chunks.
 
-  minilm  sentence-transformers/all-MiniLM-L6-v2 (the project's model,
-          vectors in chunks.embedding)
-  bge     BAAI/bge-small-en-v1.5; its vectors go into the experiment table
-          chunks_bge, so chunks.embedding is never touched. bge expects
+  bge     BAAI/bge-small-en-v1.5, the project's model (vectors in
+          chunks.embedding, written by the normal pipeline). It expects
           this prefix on search queries (not on passages):
           "Represent this sentence for searching relevant passages: "
+  minilm  sentence-transformers/all-MiniLM-L6-v2, the project's first
+          model; its vectors go into the experiment table chunks_minilm,
+          so chunks.embedding is never touched.
+
+This comparison is why the project switched from MiniLM to bge (until
+2026-10-30 the roles were the other way round: MiniLM in chunks, bge in
+an experiment table).
 
 Both use the same VECTOR(384) column type, the same HNSW settings
 (M=8, cosine) and the same query shape as search.py (STRAIGHT_JOIN, the
@@ -35,21 +40,21 @@ from sentence_transformers import SentenceTransformer
 from db import PROJECT_ROOT, connect
 from evaluate_search import (K, QUESTION_TYPES, label_relevant_chunks,
                              load_questions, score, summarise)
-from search import MODEL_NAME, _where, build_query, to_vector_bytes
+from embedding_model import MODEL_NAME, QUERY_PREFIX
+from search import _where, build_query, to_vector_bytes
 
-BGE_NAME = "BAAI/bge-small-en-v1.5"
-BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+MINILM_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 BATCH_SIZE = 16
 RESULTS_DIR = PROJECT_ROOT / "results"
 
 
-def build_bge_query(vector, limit, **filters):
-    """The search.py query shape, ranking by chunks_bge.embedding."""
+def build_minilm_query(vector, limit, **filters):
+    """The search.py query shape, ranking by chunks_minilm.embedding."""
     where, filter_params = _where(filters)
     sql = """
 SELECT c.id AS chunk_id, a.title,
        VEC_DISTANCE_COSINE(e.embedding, %s) AS distance
-FROM chunks_bge AS e
+FROM chunks_minilm AS e
 STRAIGHT_JOIN chunks AS c ON c.id = e.chunk_id
 STRAIGHT_JOIN articles AS a ON a.id = c.article_id"""
     if where:
@@ -74,10 +79,10 @@ def main():
     args = parser.parse_args()
 
     questions = load_questions()
-    models = {"minilm": SentenceTransformer(MODEL_NAME, device="cpu"),
-              "bge": SentenceTransformer(BGE_NAME, device="cpu")}
-    prefixes = {"minilm": "", "bge": BGE_QUERY_PREFIX}
-    builders = {"minilm": build_query, "bge": build_bge_query}
+    models = {"minilm": SentenceTransformer(MINILM_NAME, device="cpu"),
+              "bge": SentenceTransformer(MODEL_NAME, device="cpu")}
+    prefixes = {"minilm": "", "bge": QUERY_PREFIX}
+    builders = {"minilm": build_minilm_query, "bge": build_query}
 
     connection = connect(autocommit=True)
     try:
@@ -85,16 +90,17 @@ def main():
             label_relevant_chunks(cursor, questions)
             cursor.execute("SELECT COUNT(*) FROM information_schema.TABLES "
                            "WHERE TABLE_SCHEMA = DATABASE() "
-                           "AND TABLE_NAME = 'chunks_bge'")
+                           "AND TABLE_NAME = 'chunks_minilm'")
             if not cursor.fetchone()[0]:
-                raise ValueError("Table chunks_bge is missing. Run "
-                                 "sql/migrations/002_chunks_bge.sql once.")
+                raise ValueError("Table chunks_minilm is missing. Run "
+                                 "sql/migrations/003_chunks_minilm.sql "
+                                 "once.")
             cursor.execute("SELECT id, content FROM chunks ORDER BY id")
             chunk_ids, texts = zip(*cursor.fetchall())
 
         # 1. Embed every chunk with both models (same batch size, CPU).
         timing = []
-        bge_vectors = None
+        minilm_vectors = None
         for name, model in models.items():
             model.encode("Warm-up sentence.", normalize_embeddings=True)
             start = perf_counter()
@@ -106,23 +112,24 @@ def main():
                            "seconds": round(seconds, 1),
                            "chunks_per_second": round(len(texts) / seconds)})
             print(f"{name}: embedded {len(texts)} chunks in {seconds:.1f} s")
-            if name == "bge":
-                bge_vectors = vectors
+            if name == "minilm":
+                minilm_vectors = vectors
 
-        # 2. Store the bge vectors. TRUNCATE recreates the table, so the
-        # vector index is built fresh (no stale entries from older runs).
+        # 2. Store the MiniLM vectors (the bge ones are already in
+        # chunks.embedding). TRUNCATE recreates the table, so the vector
+        # index is built fresh (no stale entries from older runs).
         start = perf_counter()
         with connection.cursor() as cursor:
-            cursor.execute("TRUNCATE TABLE chunks_bge")
+            cursor.execute("TRUNCATE TABLE chunks_minilm")
             rows = [(i, to_vector_bytes(np.asarray(v)))
-                    for i, v in zip(chunk_ids, bge_vectors)]
+                    for i, v in zip(chunk_ids, minilm_vectors)]
             for begin in range(0, len(rows), 500):
-                cursor.executemany("INSERT INTO chunks_bge (chunk_id, "
+                cursor.executemany("INSERT INTO chunks_minilm (chunk_id, "
                                    "embedding) VALUES (%s, %s)",
                                    rows[begin:begin + 500])
-            cursor.execute("ANALYZE TABLE chunks_bge")
+            cursor.execute("ANALYZE TABLE chunks_minilm")
             cursor.fetchall()
-        print(f"bge: stored {len(rows)} vectors in "
+        print(f"minilm: stored {len(rows)} vectors in "
               f"{perf_counter() - start:.1f} s")
 
         # 3. Per question: embed the query and search, both timed.

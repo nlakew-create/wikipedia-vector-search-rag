@@ -46,8 +46,9 @@ import numpy as np
 import pymysql
 
 from db import PROJECT_ROOT, connect
-from search import (MODEL_NAME, build_hybrid_query, build_keyword_query,
-                    build_query, get_model, to_vector_bytes)
+from embedding_model import MODEL_NAME, query_text
+from search import (build_hybrid_query, build_keyword_query, build_query,
+                    get_model, to_vector_bytes)
 
 K = 10
 SYSTEMS = ["vector_hnsw", "vector_exact", "fulltext", "hybrid_rrf"]
@@ -273,7 +274,7 @@ def main():
             for q in questions:
                 for repeat in range(args.repeats + 1):
                     start = perf_counter()
-                    embedding = model.encode(q["question"],
+                    embedding = model.encode(query_text(q["question"]),
                                              normalize_embeddings=True)
                     if repeat:
                         embed_ms.append((perf_counter() - start) * 1000)

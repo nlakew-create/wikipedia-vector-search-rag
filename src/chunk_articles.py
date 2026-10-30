@@ -3,13 +3,14 @@ import json
 from transformers import AutoTokenizer
 
 from db import PROJECT_ROOT, connect
+from embedding_model import MODEL_NAME
 
 CHUNK_SIZE = 120
 OVERLAP = 25
 
-TOKENIZER = AutoTokenizer.from_pretrained(
-    "sentence-transformers/all-MiniLM-L6-v2"
-)
+TOKENIZER = AutoTokenizer.from_pretrained(MODEL_NAME)
+# bge-small reads up to 512 tokens; 256 is kept (the old model's limit)
+# so the chunks stay the same as in every earlier measurement.
 MAX_TOKENS = 256
 
 
