@@ -35,7 +35,8 @@ FORCE_SESSION = ("SET SESSION optimizer_switch = 'semijoin=off', "
                  "join_cache_level = 0")
 RESET_SESSION = ("SET SESSION optimizer_switch = 'default', "
                  "join_cache_level = DEFAULT")
-BUCKETS = [(0, 50), (50, 100), (100, 200), (200, 400), (400, 10**9)]
+BUCKETS = [(0, 50), (50, 100), (100, 200), (200, 400), (400, 1000),
+           (1000, 10**9)]
 
 
 def matching_chunks(cursor, name, value):
@@ -88,9 +89,6 @@ def main():
                         forced, forced_index, _ = run(cursor, forced_sql,
                                                       params)
                         cursor.execute(RESET_SESSION)
-                        if not forced_index:
-                            raise RuntimeError("forced plan did not use "
-                                               f"the index: {name}={value}")
                         exact, _, _ = run(cursor, *build_query(
                             vector, limit, exact=True, **{name: value}))
                         expected = min(limit, matches)
@@ -103,6 +101,7 @@ def main():
                             "default_rows": len(default),
                             "default_overlap": len(set(default) & set(exact))
                             / len(exact) if exact else 1.0,
+                            "forced_plan_uses_index": forced_index,
                             "forced_rows": len(forced),
                             "forced_overlap": len(set(forced) & set(exact))
                             / len(exact) if exact else 1.0,
@@ -129,13 +128,21 @@ def main():
                      and r["limit"] == limit]
             if not group:
                 continue
+            # Forced columns: only searches where the index was really used.
+            forced = [r for r in group if r["forced_plan_uses_index"]]
             label = f"{low}-{high - 1}" if high < 10**9 else f"{low}+"
+            forced_cols = (
+                f"{mean(r['forced_rows'] < r['expected_rows'] for r in forced):>13.0%}"
+                f"{mean(r['forced_overlap'] for r in forced):>14.3f}"
+                if forced else f"{'-':>13}{'-':>14}")
             print(f"{label:>16}{limit:>6}{len(group):>6}"
                   f"{mean(r['default_plan_uses_index'] for r in group):>11.0%}"
                   f"{mean(r['default_rows'] < r['expected_rows'] for r in group):>14.0%}"
                   f"{mean(r['default_overlap'] for r in group):>15.3f}"
-                  f"{mean(r['forced_rows'] < r['expected_rows'] for r in group):>13.0%}"
-                  f"{mean(r['forced_overlap'] for r in group):>14.3f}")
+                  + forced_cols)
+    skipped = sum(not r["forced_plan_uses_index"] for r in rows)
+    print(f"\nForced plan did not use the index in {skipped} of {len(rows)} "
+          "searches (left out of the forced columns).")
     print("\n'short' = fewer rows than min(limit, matching chunks); "
           "'recall' = share of the exact top rows also returned.")
     print(f"Wrote {out}")

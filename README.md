@@ -273,30 +273,37 @@ An HNSW index finds the nearest vectors first and the `WHERE` filter is
 applied to what it finds. With a selective filter, few of the nearest
 chunks pass, so in theory the search can stop before `LIMIT` rows pass.
 `python src/experiment_filter_selectivity.py` measures this: every category
-and every article title as a filter, 20 questions, `LIMIT` 10 and 50
-(5,840 searches, collection of 30 articles / 2,203 chunks). Each search
-runs three ways: the normal query, the same query with the index forced,
-and an exact scan (`IGNORE INDEX`) as ground truth.
+and every article title as a filter (1,193 filters), 20 questions, `LIMIT`
+10 and 50: 47,720 searches on 291 articles / 10,417 chunks (about 22
+minutes). Each search runs three ways: the normal query, the same query
+with the index forced, and an exact scan (`IGNORE INDEX`) as ground truth.
 
-| Chunks matching the filter | Normal query uses the index | Normal query short of rows | Forced index short of rows (LIMIT 50) |
-|---|---|---|---|
-| 0–49 | 0% | 0% | 35% |
-| 50–99 | 5% | 0% | 1% |
-| 100–199 | 38% | 0% | 0% |
-| 200+ | 100% | 0% | 0% |
+| Chunks matching the filter | Searches | Normal query uses the index | Normal query short of rows | Forced index short of rows (LIMIT 10 / 50) | Forced index recall (LIMIT 50) |
+|---|---|---|---|---|---|
+| 0–49 | 27,880 | 0% | 0% | 1% / 9% | 0.996 |
+| 50–99 | 11,520 | 0% | 0% | 0% / 0% | 0.997 |
+| 100–199 | 4,760 | 0% | 0% | 0% / 0% | 0.997 |
+| 200–399 | 2,320 | 0% | 0% | 0% / 0% | 0.999 |
+| 400–999 | 1,080 | 0% | 0% | 0% / 0% | 0.999 |
+| 1000+ | 160 | 0% | 0% | 0% / 0% | 0.999 |
 
-- The optimizer chooses the plan by cost. For a selective filter it reads
-  the matching rows and computes every distance (exact), so the normal
-  query never returned too few rows.
-- When the index is used (1,240 searches), 135 results differ from the
-  exact top rows, almost always by one chunk swapped for its neighbour:
-  mean recall 0.9955.
+- The optimizer chooses the plan by cost. With a category or title filter
+  it always started from the filter side (`article_categories` or the one
+  article) and computed the distance for every matching chunk: an exact
+  search. So the normal query never returned too few rows, and its results
+  equal the exact scan. A filter on an `articles` column that matches most
+  rows (for example `--min-words 1`) still uses the vector index.
+- On the first 30 articles (2,203 chunks) the optimizer did use the index
+  for wide category filters (38% of searches with 100–199 matching chunks,
+  all with 200+); there, results differed from the exact top rows in 135
+  of 1,240 indexed searches, by about one chunk (mean recall 0.9955).
 - Worst case, index forced (`FORCE INDEX` alone is ignored; it also needs
-  `optimizer_switch='semijoin=off'` and `join_cache_level=0`): with fewer
-  than 50 matching chunks and `LIMIT 50`, 35% of searches came back short,
-  but only by about one row (on average 96% of the rows; "Deimos (moon)":
-  16 of 17). The index does not stop at `mhnsw_ef_search` (20) candidates;
-  it keeps searching, just not perfectly.
+  `optimizer_switch='semijoin=off'` and `join_cache_level=0`, and even then
+  the optimizer avoided the index in 5,820 searches, which are left out):
+  989 of 41,900 searches came back short. Most are filters with fewer than
+  50 matching chunks at `LIMIT 50` (9%). A short result still had 94% of
+  the rows on average (worst: 4 of 5). The index does not stop at
+  `mhnsw_ef_search` (20) candidates; it keeps searching, but not perfectly.
 - Safety net: if a filtered search returns fewer rows than `--limit`,
   `search.py` runs it once more as an exact scan and prints a note when
   that finds more rows.
