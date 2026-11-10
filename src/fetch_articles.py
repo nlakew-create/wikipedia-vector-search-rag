@@ -50,6 +50,10 @@ def fetch_article(title):
         "last_edited": page["revisions"][0]["timestamp"],
         "content": page["extract"],
         "word_count": len(page["extract"].split()),
+        "categories": [
+            c["title"].removeprefix("Category:")
+            for c in page.get("categories", [])
+        ],
     }
 
 
