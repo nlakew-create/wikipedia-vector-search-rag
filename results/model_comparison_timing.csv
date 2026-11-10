@@ -1,0 +1,7 @@
+model,stage,samples,chunks,seconds,chunks_per_second,median_ms,p95_ms
+minilm,embed all chunks,1,10417,82.7,126,,
+bge,embed all chunks,1,10417,165.9,63,,
+minilm,embed one question,510,,,,6.1,6.84
+minilm,database search,510,,,,1.97,5.64
+bge,embed one question,510,,,,11.53,12.73
+bge,database search,510,,,,2.85,5.82

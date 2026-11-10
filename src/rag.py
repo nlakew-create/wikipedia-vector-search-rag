@@ -1,3 +1,12 @@
+"""Build the input for an answer model from the top 5 search results.
+
+Asks for a question (and, if you want, one article title), runs the
+vector search and prints a prompt with numbered sources. It does not
+call any model.
+
+    python src/rag.py
+"""
+
 from search import search_articles
 
 

@@ -1,290 +1,724 @@
-# mariadb-hackathon-2026
-MariaDB Bachelor Hackathon 2026 group project
+A project for area 4, "Vector search and RAG, natively" for the [MariaDB student database projects, 2026-09](https://mariadb.org/bachelor_hackathon_2026-09/).
 
+# Wikipedia astronomy search, natively in MariaDB
 
-## Status
+We built semantic search over 291 Wikipedia astronomy articles, split into 10,417
+text chunks. Everything lives in MariaDB 11.8. Each chunk row holds its text and its
+384-number embedding, in the same InnoDB database as the article tables, under one
+`VECTOR INDEX`. A single SQL statement ranks chunks by `VEC_DISTANCE_COSINE`, filters
+them with ordinary SQL (category, length, edit date, links from another article) and
+joins back to the articles.
 
-Selected project: Project 4 — Vector Search + RAG.
-Status: Article download, import, chunking, embedding storage, and basic semantic search completed.
-SQL filtering and search evaluation are next.
+Then we measured how well it works and where it breaks. Every table, chart and
+headline number comes from a file in [`results/`](results/).
+[`scripts/run_experiments.sh`](scripts/run_experiments.sh) regenerates all of those
+files except two records we kept on purpose:
+[`fast_path_cache16.csv`](results/fast_path_cache16.csv) (measured before we raised
+the index cache) and [`fresh_clone_check.txt`](results/fresh_clone_check.txt). Two
+small numbers in the text come from earlier in the project, and we say so where they
+appear: the 73 ms text-parsing case and the 6 short searches caused by bug 1.
 
+What we found:
 
-## Required software
+| Answer chunk in the top 5, 96 answerable questions | 0.77 vector, 0.78 hybrid (vector + FULLTEXT), 0.57 FULLTEXT alone |
+| HNSW index vs exact search, recall@10 | 0.996 over all 102 questions (each build differs: a fresh clone gave [0.975](results/fresh_clone_check.txt)) |
+| Database time per search, median / p95 | 2.2 / 3.4 ms (exact scan: 7.0 / 7.5 ms) |
+| SQL filters, on the 12 filtered questions | answer chunk in the top 5: 0.58 without the filter, 0.75 with it |
+| bge-small vs all-MiniLM-L6-v2 (same chunks, same index) | top 5: 0.67 → 0.77; reworded questions 0.24 → 0.59 |
+| Vector index cache smaller than the index | lower recall (0.876 vs 0.996) and up to 11x slower p95 |
+| Two MariaDB bugs, reproduced on 11.8.9, 12.3.3 and 13.0.2 | [`ON DELETE CASCADE` leaves stale vector index entries](#two-mariadb-bugs-we-found) (MDEV-41227); replacing a foreign key in one `ALTER` on a table with a vector index is not atomic |
 
-- Git — to download the repository and share code changes.
-- Python 3.13 — to run the Python scripts.
-- Docker Desktop — to run MariaDB locally.
-- VS Code or another code editor — to edit project files.
+We developed and measured everything on MariaDB 11.8.9, Docker image
+`mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443`
+(pinned in [`compose.yaml`](compose.yaml) and in CI).
 
-MariaDB runs inside Docker, so a separate MariaDB installation is not needed.
+## Contents
 
+- [Quick start](#quick-start)
+- [Architecture](#architecture)
+- [Data model, and why](#data-model-and-why)
+- [Querying: copy-paste SQL](#querying-copy-paste-sql)
+- [Evaluation](#evaluation)
+- [The fast path: HNSW vs exact](#the-fast-path-hnsw-vs-exact)
+- [Filters and the vector index](#filters-and-the-vector-index)
+- [Index settings: M, ef_search, cache](#index-settings-m-ef_search-cache)
+- [Embedding model: bge-small vs MiniLM](#embedding-model-bge-small-vs-minilm)
+- [Transactions and foreign keys](#transactions-and-foreign-keys)
+- [Two MariaDB bugs we found](#two-mariadb-bugs-we-found)
+- [Native vectors vs a separate vector store](#native-vectors-vs-a-separate-vector-store)
+- [What these measurements do not show](#what-these-measurements-do-not-show)
+- [Reproduce every number](#reproduce-every-number)
+- [Environment](#environment)
+- [Repository layout](#repository-layout)
+- [Team](#team)
 
-## Get the project
+## Quick start
 
-After accepting the GitHub repository invitation, run:
+You need Git, Docker (Docker Desktop on macOS/Windows) and Python 3.12. We tested
+with 3.12.10. If `python3 --version` shows another version, use `python3.12` in the
+`venv` line. Plan for about 1.4 GB of disk (Python packages and the model) and 4
+minutes of setup ([fresh-clone check](results/fresh_clone_check.txt)).
 
 ```bash
 git clone https://github.com/nlakew-create/mariadb-hackathon-2026.git
 cd mariadb-hackathon-2026
-```
-
-## Set up Python
-
-Install Python 3.13.
-
-Open a terminal in the project folder and create a virtual environment:
-
-```bash
-python3 -m venv .venv
-```
-
-Activate it on macOS or Linux:
-
-```bash
-source .venv/bin/activate
-```
-
-Or on Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Install the required Python packages:
-
-```bash
+python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+cp .env.example .env        # then open .env and set both passwords
+bash scripts/setup.sh       # one command: MariaDB -> import -> chunk -> embed -> store
+python src/search.py "Which moons may have liquid water under the ice?" --category "Moons of Jupiter"
 ```
 
-Repeat the activation step whenever you open a new terminal.
-Run the installation command again when requirements.txt changes.
+`scripts/setup.sh` does the whole load:
 
+1. It starts MariaDB with `docker compose up -d --wait`. On the first start, the tables
+   are created from [`sql/schema.sql`](sql/schema.sql).
+2. It imports the articles from the committed [`data/articles.json`](data/articles.json).
+   Nothing is downloaded. (`--refetch` downloads the latest revisions instead.)
+3. It splits the articles into chunks.
+4. It embeds the chunks on the CPU. On an Apple M4 this took 166 s for 10,417 chunks
+   ([`results/model_comparison_timing.csv`](results/model_comparison_timing.csv)). The
+   first run also downloads the model: 138 MB, no account needed. The Hugging Face
+   warning about "unauthenticated requests" is harmless.
+5. It stores the chunks and vectors.
 
-## Run MariaDB locally
+Each stage prints its time.
 
-1. Install and open Docker Desktop.
-2. Copy the password template:
+If port 3306 is in use on your machine, set `DB_PORT` in `.env`. To run a second copy
+next to an existing one, also set `COMPOSE_PROJECT_NAME=<another name>` in `.env`. The
+copy then gets its own container and volume.
 
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Open `.env` and replace both placeholders with your own passwords.
-4. Start MariaDB:
-
-   ```bash
-   docker compose up -d
-   ```
-
-5. Check its status:
-
-   ```bash
-   docker compose ps
-   ```
-
-   Wait until the status includes `(healthy)`.
-
-6. Connect to the database:
-
-   ```bash
-   docker compose exec mariadb mariadb -u wikiuser -p wikipedia
-   ```
-
-   Enter the password from `MARIADB_PASSWORD` when prompted.
-
-7. Leave the database console:
-
-   ```sql
-   exit;
-   ```
-
-To stop MariaDB while keeping its data:
-
-```bash
-docker compose stop
+```text
+$ python src/search.py "Which moons may have liquid water under the ice?" --category "Moons of Jupiter" --limit 3
+1. Galilean moons  (distance 0.3111, lower is closer)
+   https://en.wikipedia.org/wiki/Galilean_moons
+   and smoothness of the surface have led to the hypothesis that a water ocean exists beneath it, ...
+2. Europa (moon)  (distance 0.3161, lower is closer)
+   ...
 ```
 
-Keep `.env` private. Never commit it to Git.
+The search options can be combined: `--category`, `--title`, `--min-words`,
+`--edited-after YYYY-MM-DD`, `--linked-from TITLE`, `--hybrid` (vector + FULLTEXT),
+`--show-sql` (print the statement), `--explain` (print the query plan) and `--limit`.
 
-## Create the database tables
+`python src/rag.py` asks for a question and an optional article title. It runs the
+same search and prints a prompt with numbered sources for an answer model. It does not
+call a model.
 
-With MariaDB running, copy the schema into the container:
+`docker compose stop` stops MariaDB and keeps the data in the Docker volume.
+`docker compose down -v` deletes the volume; `bash scripts/setup.sh` builds it again.
 
-```bash
-docker compose cp sql/schema.sql mariadb:/tmp/schema.sql
+## Architecture
+
+```mermaid
+flowchart LR
+    W[(Wikipedia API)] -->|fetch_articles.py<br/>pinned revisions| J[data/articles.json]
+    J -->|import_articles.py| A
+    subgraph M[MariaDB 11.8.9 - one InnoDB database]
+        A[articles<br/>+ article_categories<br/>+ article_links]
+        C[chunks<br/>content TEXT + FULLTEXT<br/>embedding VECTOR 384<br/>VECTOR INDEX M=16 cosine]
+        A ---|FK ON DELETE RESTRICT| C
+    end
+    A -->|chunk_articles.py<br/>120 words, 25 overlap| K[data/chunks.json]
+    K -->|embed_chunks.py<br/>bge-small-en-v1.5, CPU| E[data/embedded_chunks.json]
+    E -->|import_chunks.py<br/>one transaction + ANALYZE| C
+    Q[question] -->|search.py: embed with<br/>the query prefix| S{one SQL statement}
+    S -->|VEC_DISTANCE_COSINE<br/>+ WHERE filters + JOIN| M
+    M --> R[ranked passages<br/>title, URL, text]
+    R --> P[rag.py: cited prompt]
 ```
 
-Connect to the database:
+Python only turns text into vectors and sends SQL. MariaDB does all the ranking,
+filtering, joining and fusing. Each script does one stage and can be run again on its
+own. The imports are upserts inside one transaction, so a failed run leaves the
+database as it was.
 
-```bash
-docker compose exec mariadb mariadb -u wikiuser -p wikipedia
-```
+Settings come from `.env` ([`src/db.py`](src/db.py)); the code holds no credentials.
+Every value goes to MariaDB as a query parameter. The only text joined into SQL is
+fixed fragments and table names chosen in the code.
 
-Enter your MARIADB_PASSWORD, then run:
+## Data model, and why
+
+[`sql/schema.sql`](sql/schema.sql), shortened:
 
 ```sql
-SOURCE /tmp/schema.sql;
-SHOW TABLES;
+CREATE TABLE articles (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    page_id BIGINT UNSIGNED NOT NULL UNIQUE,  revision_id BIGINT UNSIGNED NOT NULL,
+    title VARCHAR(512) NOT NULL,  url TEXT NOT NULL,  content LONGTEXT NOT NULL,
+    word_count INT UNSIGNED NOT NULL,  last_edited DATETIME NOT NULL,
+    UNIQUE KEY uq_title (title), INDEX idx_word_count (word_count),
+    INDEX idx_last_edited (last_edited));
+CREATE TABLE article_categories (article_id ..., category VARCHAR(255) ...,
+    PRIMARY KEY (article_id, category), INDEX idx_category (category),
+    FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE);
+CREATE TABLE article_links (article_id ..., target_title VARCHAR(512) ...,
+    PRIMARY KEY (article_id, target_title), INDEX idx_target_title (target_title),
+    FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE);
+CREATE TABLE chunks (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    article_id BIGINT UNSIGNED NOT NULL,  chunk_index INT UNSIGNED NOT NULL,
+    content TEXT NOT NULL,
+    embedding VECTOR(384) NOT NULL,
+    UNIQUE KEY uq_article_chunk (article_id, chunk_index),
+    CONSTRAINT fk_chunks_article FOREIGN KEY (article_id)
+        REFERENCES articles(id) ON DELETE RESTRICT,
+    VECTOR INDEX idx_embedding (embedding) M=16 DISTANCE=cosine,
+    FULLTEXT INDEX ft_content (content));
 ```
 
-Expected tables: articles, article_categories, and chunks.
+| Choice | Why |
 
-Leave the database console:
+| Chunks get their own table, and the vector sits in the same row as its text | An article is too long for one embedding, so we split it. With text and vector in one row, one `INSERT` writes both and one transaction keeps them together. A search gets the passage back without a second lookup. |
+| Categories and links are tables, not columns | An article has many categories and many links. As indexed tables they work as filters inside the vector search (`EXISTS`, `IN (SELECT ...)`). A link stores the target title, because most linked pages are not in our collection. A join on `articles.title` finds the ones that are. |
+| `chunks` → `articles` is `ON DELETE RESTRICT`, not `CASCADE` | Rows removed by an InnoDB cascade stay in MariaDB's vector index ([bug 1](#two-mariadb-bugs-we-found)). Searches then return too few rows, and the deleted ids cannot be inserted again. With `RESTRICT`, a forgotten chunk delete fails with error 1451 and the index stays intact. `import_articles.py` deletes the chunks first. Categories and links keep `CASCADE` because they have no vector index. |
+| `VECTOR(384)`, `DISTANCE=cosine` | bge-small-en-v1.5 gives 384 numbers. We normalize the vectors, and the model was trained for cosine similarity. |
+| `M=16` (graph links per node), `mhnsw_ef_search=40` | We measured 3 builds per setting ([index settings](#index-settings-m-ef_search-cache)): recall@10 0.987 at 0.82 ms. M=8 has lower recall and varies more between builds. M=32 takes 3.6x longer to build for +0.009 recall. `search.py` sets `ef_search` for every session. |
+| `mhnsw_max_cache_size` = 64 MB (server option in `compose.yaml`) | Our index is 19 MB, and MariaDB's default cache is 16 MB. With the smaller cache we measured lower recall and much slower worst cases. |
+| Embedding model BAAI/bge-small-en-v1.5 | It is the same size class as all-MiniLM-L6-v2 (384 numbers, runs on a CPU) but did better on our questions. The gap is largest when a question uses different words from the article ([comparison](#embedding-model-bge-small-vs-minilm)). Questions get bge's query prefix ([`src/embedding_model.py`](src/embedding_model.py)); passages do not. |
+| Chunks of 120 words, 25 words overlap, at most 256 tokens | 120 words is about one paragraph. That is small enough for a chunk to be about one thing and large enough to hold an answer with some context. The overlap means a sentence that crosses a chunk boundary is whole in at least one chunk. 256 tokens was the limit of our first model. We kept it so the chunks are identical in every measurement (both models use the same tokenizer; bge reads up to 512). We picked these sizes and did not compare others. |
+| `FULLTEXT` on `chunks.content` | This is the keyword baseline in the evaluation and the keyword half of hybrid search, in the same table and the same SQL. |
+| `data/articles.json` committed, revisions pinned | Wikipedia changes every day. With the exact revisions in the repository, every reader gets the same 291 articles and 10,417 chunks, so the evaluation labels and these numbers still apply. |
+| InnoDB, `utf8mb4` | We need transactions and foreign keys, and the article text contains many scripts and symbols. |
+
+On disk ([`results/db_size.txt`](results/db_size.txt)) the database takes 109.5 MB.
+The chunks table is 36.0 MB, the vector index 19.0 MB and the FULLTEXT index 24.2 MB.
+
+The scripts in [`sql/migrations/`](sql/migrations/) bring a database created earlier
+up to date. Each one says what it changes and why.
+
+## Querying: copy-paste SQL
+
+[`sql/examples/queries.sql`](sql/examples/queries.sql) runs in the plain `mariadb`
+client, with no Python. It takes a stored chunk's vector as the query vector, so it
+finds "passages like this one". `search.py` does the same with the vector of your
+question. The output is in [`results/example_queries.txt`](results/example_queries.txt).
+
+```bash
+docker compose exec -T mariadb sh -c \
+  'mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE" -t' \
+  < sql/examples/queries.sql
+```
 
 ```sql
-exit;
+SET SESSION mhnsw_ef_search = 40;
+SET @q = (SELECT c.embedding FROM chunks AS c JOIN articles AS a ON a.id = c.article_id
+          WHERE a.title = 'Europa (moon)' AND c.content LIKE '%subsurface ocean%'
+          ORDER BY c.chunk_index LIMIT 1);
+
+-- 1. Vector search: HNSW top 5 on chunks, then join the article.
+SELECT a.title, ROUND(v.distance, 3) AS distance, LEFT(v.content, 60) AS passage
+FROM (SELECT id, article_id, content, VEC_DISTANCE_COSINE(embedding, @q) AS distance
+      FROM chunks
+      ORDER BY VEC_DISTANCE_COSINE(embedding, @q)
+      LIMIT 5) AS v
+JOIN articles AS a ON a.id = v.article_id
+ORDER BY v.distance;
+
+-- 2. Filtered: only one category, only articles over 3,000 words.
+SELECT a.title, a.word_count, ROUND(VEC_DISTANCE_COSINE(c.embedding, @q), 3) AS distance
+FROM chunks AS c
+STRAIGHT_JOIN articles AS a ON a.id = c.article_id
+WHERE EXISTS (SELECT 1 FROM article_categories AS ac
+              WHERE ac.article_id = a.id AND ac.category = 'Moons of Saturn')
+  AND a.word_count >= 3000
+ORDER BY VEC_DISTANCE_COSINE(c.embedding, @q)
+LIMIT 5;
+
+-- 3. Linked from: only articles that "Kuiper belt" links to.
+SELECT a.title, ROUND(VEC_DISTANCE_COSINE(c.embedding, @q), 3) AS distance
+FROM chunks AS c
+STRAIGHT_JOIN articles AS a ON a.id = c.article_id
+WHERE a.title IN (SELECT l.target_title FROM article_links AS l
+                  JOIN articles AS src ON src.id = l.article_id
+                  WHERE src.title = 'Kuiper belt')
+ORDER BY VEC_DISTANCE_COSINE(c.embedding, @q)
+LIMIT 5;
 ```
 
-## Download and import Wikipedia articles
+```text
++----------------+----------+--------------------------------------------------------------+
+| title          | distance | passage                                                      |
++----------------+----------+--------------------------------------------------------------+
+| Europa (moon)  |    0.000 | surface striated by light tan cracks and streaks; the surfac |
+| Galilean moons |    0.102 | and smoothness of the surface have led to the hypothesis tha |
+| Io (moon)      |    0.112 | rock under the surface. The movement of this magma would gen |
+...
+```
 
-Our initial collection contains 10 articles about the solar system.
-The article titles are listed in `data/article_titles.txt`.
+Example 4 in the file does hybrid search in one statement. A CTE takes the vector top
+50 and the `FULLTEXT` top 50, each with its own `ORDER BY ... LIMIT`, numbers them with
+`ROW_NUMBER()` and stacks them with `UNION ALL`. Reciprocal Rank Fusion then adds up
+`1 / (60 + rank)` per chunk. We took k=60 from the RRF paper and did not tune it on our
+questions. Example 5 is an `EXPLAIN`; it shows `key=idx_embedding` when the index is
+used.
 
-With the Python virtual environment active and dependencies installed:
+Four things we measured that matter for speed:
 
-1. Download the articles:
+- Without filters, put the vector search in a derived table with its own `LIMIT`
+  (example 1). In a join, `EXPLAIN` names the index, but MariaDB does as much work as
+  an exact scan ([the fast path](#the-fast-path-hnsw-vs-exact)).
+- With filters, keep `chunks` as the first table (`STRAIGHT_JOIN`). The vector index
+  can only produce `ORDER BY ... LIMIT` for the first table of a join. With a plain
+  `JOIN`, the optimizer started from `articles` and sorted every chunk.
+- Send the query vector as binary, not as `VEC_FromText('[...]')`. When the index is
+  not used, MariaDB parses that text again for every row. In an early measurement an
+  exact scan of 2,203 chunks took 73 ms that way instead of 5 ms. `search.py` sends
+  384 little-endian float32 numbers as a binary parameter.
+- Run `ANALYZE TABLE` after bulk loads and `ALTER`s. After one index rebuild, InnoDB
+  estimated 1 row for `chunks`, and the optimizer stopped using the vector index.
+  `import_chunks.py` now runs it after every import.
 
-   ```bash
-   python src/fetch_articles.py
-   ```
+## Evaluation
 
-2. Start MariaDB:
+### Method
 
-   ```bash
-   docker compose up -d
-   ```
+Questions. [`data/evaluation_questions.json`](data/evaluation_questions.json) holds
+102 questions in six groups:
 
-3. Import the articles:
+| Group | n | What it tests |
 
-   ```bash
-   python src/import_articles.py
-   ```
+| named | 17 | the article is named in the question |
+| unnamed | 37 | the article is not named |
+| reworded | 17 | key words replaced by other words |
+| cross_article | 13 | the answer is in more than one article |
+| filtered | 12 | a SQL filter is part of the question |
+| unanswerable | 6 | the answer is not in the collection |
 
-The download saves article text and metadata in `data/articles.json`.
-The import stores articles in MariaDB and skips articles already stored.
+Labels. Each question lists the article(s) that answer it and a few answer phrases. A
+chunk counts as relevant if it comes from an expected article and contains an answer
+phrase. Every run matches the labels against the live chunks, and a label that matches
+no chunk stops the evaluation. So a label cannot go stale without us noticing.
 
-## Split articles into chunks
+The test questions and answers were drafted with AI help. Read the absolute numbers
+with that in mind. The comparisons between methods use the same labels for every
+method.
 
-After importing the articles, run:
+Methods. We ran four methods on the same chunks:
+
+- `vector_hnsw`: the production query of `search.py`
+- `vector_exact`: `IGNORE INDEX`, so every distance is computed; this is the ground
+  truth for the index
+- `fulltext`: `MATCH ... AGAINST`, a keyword baseline
+- `hybrid_rrf`: vector and keyword search fused with RRF
+
+Metrics. hit@k is 1 if a relevant chunk is in the top k. MRR is 1 / the rank of the
+first relevant chunk. We report both at chunk level and at article level, plus the
+index's recall@10 against exact search.
+
+Latency. Every query runs once untimed as a warm-up, then 5 timed runs, with the
+methods taking turns. We time only the database call (execute + fetch). Model loading
+is not included, and embedding the question is timed on its own. We report the median
+and p95 over 510 samples.
+
+The script is [`src/evaluate_search.py`](src/evaluate_search.py). Every per-question
+result is in [`results/eval_per_question.csv`](results/eval_per_question.csv), and the
+machine and settings are in [`results/environment.json`](results/environment.json).
+
+### Results
+
+Answerable questions (96), [`results/eval_summary.csv`](results/eval_summary.csv):
+
+| Method | Chunk hit@1 | Chunk hit@5 | Chunk hit@10 | Chunk MRR | Article hit@5 | Article MRR |
+
+| Vector (HNSW) | 0.49 | 0.77 | 0.85 | 0.61 | 0.84 | 0.70 |
+| Vector (exact) | 0.49 | 0.77 | 0.85 | 0.61 | 0.84 | 0.70 |
+| FULLTEXT | 0.24 | 0.57 | 0.67 | 0.37 | 0.79 | 0.54 |
+| Hybrid (RRF) | 0.48 | **0.78** | **0.88** | 0.60 | **0.90** | **0.73** |
+
+![Chunk hit@5 and MRR per question group for vector, FULLTEXT and hybrid search](docs/eval_quality.png)
+
+| Question group (n) | Vector hit@5 | FULLTEXT hit@5 | Hybrid hit@5 |
+
+| named (17) | **0.94** | 0.53 | 0.88 |
+| unnamed (37) | 0.73 | 0.68 | **0.84** |
+| reworded (17) | **0.59** | 0.35 | 0.53 |
+| cross_article (13) | **0.92** | 0.46 | 0.85 |
+| filtered (12) | 0.75 | 0.75 | 0.75 |
+
+How sure can we be? We resampled the 96 answerable questions 10,000 times to get 95%
+intervals ([`src/bootstrap_ci.py`](src/bootstrap_ci.py),
+[`results/eval_confidence.csv`](results/eval_confidence.csv)):
+
+| Chunk hit@5 | Value | 95% interval |
+
+| Vector (HNSW) | 0.771 | 0.688 – 0.854 |
+| FULLTEXT | 0.573 | 0.469 – 0.667 |
+| Hybrid (RRF) | 0.781 | 0.698 – 0.865 |
+| Vector − FULLTEXT (paired) | +0.198 | +0.094 – +0.302 |
+| Hybrid − vector (paired) | +0.010 | −0.073 – +0.094 |
+
+Vector search beats keyword search: the whole interval of that difference is above 0. Hybrid and vector search we cannot tell apart with 96 questions: the interval
+of their difference contains 0.
+
+Per group, vector search beats keyword search everywhere except the filtered group,
+where they tie. Hybrid helps most on unnamed questions, which often reuse the
+article's own words. It also finds the right article more often (0.90 vs 0.84 in the
+top 5), but at chunk level it is about equal to vector search alone.
+
+The SQL filter pays off. On the 12 filtered questions, vector search puts the answer
+chunk in the top 5 for 0.58 of them without the filter and for 0.75 with it.
+
+The index costs no quality here. HNSW and the exact scan scored the same, and the
+index's recall@10 against exact search is 0.996 over all 102 questions.
+
+Latency, [`results/latency_summary.csv`](results/latency_summary.csv):
+
+| Stage (510 samples) | Median ms | p95 ms |
+
+| Vector (HNSW) | 2.16 | 3.36 |
+| Vector (exact) | 6.96 | 7.51 |
+| FULLTEXT | 10.45 | 20.97 |
+| Hybrid (RRF) | 12.06 | 20.73 |
+| Embed the question (CPU, bge-small) | 9.61 | 10.69 |
+
+![Latency per method, median and p95](docs/eval_latency.png)
+
+Can a distance cut-off say "this is not in the collection"? Only partly. The best
+chunk's median distance is 0.255 for answerable questions and 0.364 for unanswerable
+ones. The loosest cut-off that keeps every answerable question (0.372) rejects 3 of
+the 6 unanswerable ones ([`results/environment.json`](results/environment.json)). The
+other 3 are close to the collection's topic: the Mimas "Death Star" crater, the
+discoverer of 433 Eros, and a walk on Mars. FULLTEXT returned rows for all 6.
+
+![Best-chunk distance for answerable and unanswerable questions](docs/eval_unanswerable.png)
+
+## The fast path: HNSW vs exact
+
+[`src/measure_fast_path.py`](src/measure_fast_path.py) runs all 102 questions without
+their filters, 1 warm-up + 5 timed runs. Results are in
+[`results/fast_path.csv`](results/fast_path.csv), plans in
+[`results/fast_path_explain.txt`](results/fast_path_explain.txt):
+
+| Form (LIMIT 5 / 10) | Median ms | p95 ms | Overlap with exact | Short results |
+
+| fast path: derived table with `LIMIT` (production, no filter) | 1.81 / 2.06 | 2.28 / 2.51 | 0.996 / 0.996 | 0 |
+| joined: `chunks STRAIGHT_JOIN articles ... LIMIT` | 6.06 / 6.19 | 7.26 / 6.74 | 1.000 / 1.000 | 0 |
+| exact: `IGNORE INDEX` | 6.54 / 6.74 | 7.07 / 7.25 | 1.000 / 1.000 | 0 |
+| the 12 filtered questions, production path | 2.38 / 2.45 | 6.41 / 6.70 | 1.000 / 1.000 | 0 |
+
+In the joined form, `EXPLAIN` lists `idx_embedding`. But the results are always the
+exact top rows, and the time is close to the exact scan. The index gives the order,
+not a shortcut. In a derived table, MariaDB runs the real approximate search and joins
+only the few rows it returns. That is 3.3x faster and costs 0.4% of recall.
+
+## Filters and the vector index
+
+HNSW finds the nearest vectors first, and a `WHERE` filter is applied to what it
+finds. With a selective filter, few of the nearest chunks pass, so in theory the
+search can stop before `LIMIT` rows pass. We tested this.
+[`src/experiment_filter_selectivity.py`](src/experiment_filter_selectivity.py) uses
+every category and every article title as a filter (1,193 filters), with 20 questions
+at `LIMIT` 10 and 50. That is 47,720 searches. Each one runs three ways: the normal
+query, the same query with the index forced, and an exact scan as ground truth.
+Results: [`results/filter_selectivity_summary.csv`](results/filter_selectivity_summary.csv).
+
+| Chunks matching the filter | Searches | Normal query uses the index | Normal query short of rows | Index forced: short (LIMIT 10 / 50) | Index forced: recall (LIMIT 50) |
+
+| 0–49 | 27,880 | 0% | 0% | 0.3% / 9.4% | 0.996 |
+| 50–99 | 11,520 | 0% | 0% | 0% / 0% | 0.998 |
+| 100–199 | 4,760 | 0% | 0% | 0% / 0% | 0.999 |
+| 200–399 | 2,320 | 0% | 0% | 0% / 0% | 0.998 |
+| 400–999 | 1,080 | 0% | 0% | 0% / 0% | 1.000 |
+| 1000+ | 160 | 0% | 0% | 0% / 0% | 0.999 |
+
+The optimizer protected us. With a category or title filter, it always started from
+the filter side and computed the distance for every matching chunk. That is an exact
+search, so the normal query never came back short and always matched the exact
+result.
+
+Forced onto the index, small filters do break. 938 of 41,900 forced searches came back
+short, almost all of them at `LIMIT 50` with fewer than 50 matching chunks. Forcing
+the index took `FORCE INDEX` plus `optimizer_switch='semijoin=off'` and
+`join_cache_level=0`. Even then the optimizer avoided the index in 5,820 searches; we
+left those out of the forced columns.
+
+As a safety net, when a filtered search returns fewer rows than asked for, `search.py`
+runs it once more as an exact scan and says so.
+
+## Index settings: M, ef_search, cache
+
+`M` (graph links per node) is fixed when the index is built. `mhnsw_ef_search`
+(candidates kept during a search) can be set per session.
+[`src/experiment_index_params.py`](src/experiment_index_params.py) copies the 10,417
+vectors into its own tables (dropped at the end) and builds the index 3 times per M.
+It measures every build at every `ef_search`: 102 questions, 1 warm-up + 5 timed
+runs, using the fast path's inner query. The table shows the mean and [min–max over
+the 3 builds], from [`results/index_builds.csv`](results/index_builds.csv) and
+[`results/index_params.csv`](results/index_params.csv):
+
+| M | Build time | Index on disk | Recall@10, ef 20 | ef 40 | ef 80 | Median ms at ef 40 |
+
+| 4 | 0.40 s | 18 MB | 0.727 [0.705–0.742] | 0.816 [0.812–0.823] | 0.873 | 0.63 |
+| 8 | 0.97 s | 18–19 MB | 0.928 [0.922–0.935] | 0.964 [0.960–0.968] | 0.978 | 0.70 |
+| 16 (ours) | 3.26 s | 19 MB | 0.973 [0.969–0.978] | 0.987 [0.986–0.987] | 0.993 | 0.82 |
+| 32 | 11.88 s | 22 MB | 0.991 [0.987–0.996] | 0.996 [0.994–0.999] | 1.000 | 0.90 |
+
+![Recall@10 and latency vs mhnsw_ef_search, one line per M, band = min to max over 3 builds](docs/index_params.png)
+
+We use M=16 with `ef_search` 40: recall 0.987 at 0.82 ms. At this size, a larger M or
+`ef_search` buys recall for little search time, but M=32 takes 3.6x longer to build.
+
+Builds differ. The same vectors and settings give a different graph each time; at
+M=4 and ef 20, recall ranged from 0.705 to 0.742. One build is not enough to compare
+settings.
+
+The index is mostly the vectors: 18 MB at M=4 and 22 MB at M=32.
+
+Recall also rises after the build, with no writes in between. We measured each build
+right after building it and again after all 12 builds. All 12 were higher the second
+time (M=8: 0.887 → 0.928 mean). It happens with the larger cache too. We have not
+found the cause.
+
+The cache size changes recall, not only speed. MariaDB keeps the index graph in a
+cache of `mhnsw_max_cache_size` bytes, 16 MB by default, and our M=16 index is 19 MB.
+We ran the same procedure with a 16 MB and a 64 MB cache, 1 build each
+([`results/index_params_cache16.csv`](results/index_params_cache16.csv),
+[`results/index_params_cache64.csv`](results/index_params_cache64.csv)):
+
+| | 16 MB cache | 64 MB cache |
+
+| M=32, ef 160: median / p95 | 1.66 / 11.37 ms | 1.15 / 1.43 ms |
+| M=32, ef 320: median / p95 | 3.40 / 18.07 ms | 1.30 / 1.65 ms |
+| M=16, ef 320: p95 | 5.51 ms | 1.35 ms |
+
+On the main index (M=16, ef 40), with the 16 MB cache and other queries running
+between the searches, the fast path's overlap with exact search was 0.876 at 3.0 ms
+([`results/fast_path_cache16.csv`](results/fast_path_cache16.csv), kept from before
+the change). With the cache at 64 MB it is 0.996 at 2.1 ms
+([`results/fast_path.csv`](results/fast_path.csv)). That is why `compose.yaml` starts
+MariaDB with `--mhnsw-max-cache-size=67108864`. Our advice: make this cache larger
+than the index.
+
+## Embedding model: bge-small vs MiniLM
+
+We started with sentence-transformers/all-MiniLM-L6-v2 and switched to
+BAAI/bge-small-en-v1.5 after this comparison. Both give 384 numbers and use the same
+tokenizer, so we compared them on the same 10,417 chunks, with the same index options
+and the same queries. [`src/compare_models.py`](src/compare_models.py) keeps MiniLM's
+vectors in its own temporary table. Chunk-level results,
+[`results/model_comparison.csv`](results/model_comparison.csv):
+
+| Question group (n) | MiniLM hit@5 | bge hit@5 | MiniLM MRR | bge MRR |
+
+| all answerable (96) | 0.67 | **0.77** | 0.46 | **0.61** |
+| named (17) | 0.82 | **0.94** | 0.65 | **0.82** |
+| unnamed (37) | 0.68 | **0.73** | 0.40 | **0.60** |
+| reworded (17) | 0.24 | **0.59** | 0.16 | **0.40** |
+| cross_article (13) | **1.00** | 0.92 | **0.68** | 0.67 |
+| filtered (12) | 0.67 | **0.75** | 0.54 | **0.62** |
+
+| Cost (CPU, Apple M4), [`results/model_comparison_timing.csv`](results/model_comparison_timing.csv) | MiniLM | bge |
+
+| Embed all 10,417 chunks | 82.7 s (126 chunks/s) | 165.9 s (63 chunks/s) |
+| Embed one question, median / p95 | 6.10 / 6.84 ms | 11.53 / 12.73 ms |
+| Database search, median / p95 | 1.97 / 5.64 ms | 2.85 / 5.82 ms |
+
+![Chunk hit@5 and MRR per question group, MiniLM vs bge-small](docs/model_comparison.png)
+
+bge is much better when the question uses different words from the article (reworded:
+0.24 → 0.59). It costs about 5 ms more per question. There are only 13 cross-article
+questions, too few to call the small drop there a real difference.
+
+## Transactions and foreign keys
+
+A vector is a column in an ordinary InnoDB row, so transactions and foreign keys apply
+to it. [`src/demo_transactions.py`](src/demo_transactions.py) shows this with one
+temporary article, which it removes at the end
+([`results/demo_transactions.txt`](results/demo_transactions.txt)):
+
+```text
+1. INSERT a chunk with its vector, then ROLLBACK
+  same session, before COMMIT:
+    1. Demo article (temporary, demo_transactions.py)  (distance 0.289)
+    2. Comet nucleus  (distance 0.344)
+  second session, same moment:
+    1. Comet nucleus  (distance 0.344)
+  ROLLBACK
+  after ROLLBACK:
+    1. Comet nucleus  (distance 0.344)
+  a top-10 search after ROLLBACK returns 10 rows (no stale index entry)
+
+2. ON DELETE RESTRICT and the correct delete order
+  DELETE FROM articles WHERE id = ...  (chunks still exist)
+  -> blocked, error 1451: Cannot delete or update a parent row: a foreign key constraint fails ...
+  correct order, in one transaction:
+    DELETE FROM chunks WHERE article_id = ...  -> 1 row(s)
+    DELETE FROM articles WHERE id = ...  -> 1 row(s)
+    COMMIT
+End: counts equal the start
+```
+
+Before `COMMIT`, only the session that inserted the vector can find it. After
+`ROLLBACK`, the index has no stale entry. And an article that still has chunks cannot
+be deleted.
+
+## Two MariaDB bugs we found
+
+Both bugs reproduce in pure SQL, with a few rows, on 11.8.9, 12.3.3 and 13.0.2.
+`bash scripts/repro_versions.sh` runs them in throwaway containers and writes the
+output to [`results/repro/`](results/repro/). Our drafts for the MariaDB Jira are in
+[`docs/MDEV-draft.md`](docs/MDEV-draft.md).
+
+### 1. `ON DELETE CASCADE` leaves stale entries in the vector index
+
+This one is [MDEV-41227](https://jira.mariadb.org/browse/MDEV-41227), already reported
+and confirmed; our draft adds new facts. Script:
+[`sql/repro_cascade_vector_index.sql`](sql/repro_cascade_vector_index.sql). It makes 4
+child rows and deletes one parent, which cascades to 2 of them. Afterwards:
+
+```text
+| 1. after cascade delete | rows_left 2 | index_search 0 | exact_search 2 |
+ERROR 1062 (23000): Duplicate entry '1' for key 'PRIMARY'    <- re-inserting a deleted id
+after OPTIMIZE TABLE: index_search 0;  after ALTER TABLE ... FORCE: index_search 0
+after DROP INDEX + ADD VECTOR INDEX: correct.  A direct DELETE of the same rows: correct.
+```
+
+In our project it showed up after we removed 4 articles: 6 of 102 searches returned 0
+to 5 rows instead of 10. It also breaks writes, because the deleted id cannot be
+inserted again. It is not specific to cosine distance. We work around it with the
+`RESTRICT` foreign key and by deleting chunks first.
+
+### 2. Replacing a foreign key in one `ALTER` is not atomic on a table with a vector index
+
+Script: [`sql/repro_alter_fk_vector_index.sql`](sql/repro_alter_fk_vector_index.sql).
+`ALTER TABLE t DROP FOREIGN KEY fk_old, ADD CONSTRAINT fk_new FOREIGN KEY ...` fails
+with errno 152, and it leaves the table with no foreign key at all. The same `ALTER`
+works on the same table without the vector index. We hit it while moving `chunks` from
+`CASCADE` to `RESTRICT`; [`sql/migrations/001_chunks_fk_restrict.sql`](sql/migrations/001_chunks_fk_restrict.sql)
+now uses two statements. We found no existing report. A related one is
+[MDEV-35241](https://jira.mariadb.org/browse/MDEV-35241).
+
+## Native vectors vs a separate vector store
+
+Keeping the vectors in MariaDB gave us things a separate vector database would not:
+
+| What | How it showed up here |
+
+| Filters and joins in the same statement | Category, length, edit date and "linked from" are plain SQL over plain tables (`EXISTS`, `IN (SELECT ...)`, joins). We did not copy metadata into a vector store and keep it in sync. The optimizer even switched to an exact scan for selective filters, so filtered searches never came back short ([above](#filters-and-the-vector-index)). |
+| One transaction for text, metadata and vector | A chunk and its vector commit or roll back together. Search never sees a vector without its text, and there is no sync job to fail. |
+| Referential integrity | A foreign key stops an article from being deleted while it still has chunks. |
+| Hybrid search without a second system | `FULLTEXT` and the vector index are fused in one SQL statement. |
+| One system to run and inspect | `EXPLAIN`, `ANALYZE TABLE` and `SHOW CREATE TABLE` work on the vectors too. One container, one backup. |
+
+There are also cases where we would not use it:
+
+- If you delete through `ON DELETE CASCADE`. It damaged the index on every version we
+  tried (bug 1), so you have to design around it.
+- If filters match millions of rows. Filtered searches here are exact scans of the
+  matching rows. That is fast and correct for thousands of chunks. A store with
+  filter-aware approximate search may scale better for much larger filters; we did
+  not measure that.
+- If the index cache cannot hold the index. Recall and worst-case latency then suffer,
+  and for much larger collections that is a real memory cost.
+- If search must scale separately from the transactional database, for very large
+  collections or high query rates. We measured 10,417 vectors on one machine and
+  nothing about scale.
+
+## What these measurements do not show
+
+- No answers are generated. We measure retrieval only. `rag.py` builds the prompt but
+  calls no model.
+- The test questions and answers were drafted with AI help ([method](#method)).
+  The groups have 12 to 37 questions, so differences of a few points are within noise
+  (see the [95% intervals](#results)).
+- Everything ran on one machine, in one evaluation run: an Apple M4 laptop with
+  MariaDB in Docker ([environment](#environment)). Latency is for a single client with
+  warm caches and covers the database call only. We did not test concurrency, cold
+  starts or a network in between.
+- We used one corpus at one size (291 astronomy articles, 10,417 chunks). We do not
+  know recall or latency at 100x the size.
+- We did not study chunking. 120/25 words was a choice, not a tuned value.
+- We did not measure write cost: index maintenance under a steady insert or update
+  load.
+- We cannot explain the "recall rises later" effect. It may come from how we measure.
+
+## Reproduce every number
 
 ```bash
-python src/chunk_articles.py
+bash scripts/setup.sh                     # the database, as in the quick start
+bash scripts/run_experiments.sh           # every CSV in results/ and chart in docs/ (26 min)
+bash scripts/run_experiments.sh --quick   # without the 17-minute filter experiment
+                                          # and the other MariaDB versions
 ```
 
-This reads articles from MariaDB and saves chunks in `data/chunks.json`.
-Each chunk contains up to 120 words, with 25 words repeated between
-consecutive chunks to preserve context.
+Each experiment creates and drops its own tables and only reads the main tables. The
+one exception is the transaction demo, which adds one temporary article and removes
+it. To check only the index's health, run `python src/check_vector_index.py`; it exits
+with code 1 if any search comes back short.
 
-The initial 10 articles produced 908 chunks.
+### Tests
 
+pytest is not in `requirements.txt`. Install it with
+`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 23 unit
+tests. They cover chunking and every SQL builder: each filter, combined filters,
+rejected unknown filters, placeholders matching parameters, the fast path and hybrid
+search.
 
-## Generate and import embeddings
-
-We use sentence-transformers/all-MiniLM-L6-v2.
-It produces 384-dimensional embeddings, matching our VECTOR(384) column.
-
-Chunks contain up to 120 words with a 25-word overlap.
-Chunks are shortened when necessary to fit the model's 256-token limit.
-
-With the virtual environment active, run:
+With a MariaDB test database, pytest also runs 8 integration tests
+([`tests/test_integration.py`](tests/test_integration.py)). They load the schema,
+import a 5-article fixture with precomputed vectors, and check that vector search
+returns k rows and the right article, that the category and linked-from filters work,
+and that `RESTRICT` blocks the delete. The integration test never reads `.env`, and it
+refuses a database that already has tables:
 
 ```bash
-python src/chunk_articles.py
-python src/embed_chunks.py
-python src/import_chunks.py
+docker run -d --rm --name wikitest -p 127.0.0.1:3399:3306 \
+  -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=wikitest \
+  -e MARIADB_USER=test -e MARIADB_PASSWORD=test \
+  mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
+# wait until MariaDB accepts connections (about 10 s)
+until docker exec wikitest healthcheck.sh --connect --innodb_initialized; do sleep 2; done
+TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
+  TEST_DB_PASSWORD=test TEST_DB_NAME=wikitest python -m pytest
+docker rm -f wikitest
 ```
 
-The first run downloads the model. Embeddings are generated locally
-on the CPU in batches of 16 and normalized to unit length.
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 31 tests on
+every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
 
-The generated data/embedded_chunks.json file is excluded from Git.
-The import inserts new chunks and updates matching article/chunk pairs.
+## Environment
 
-Verified: 908 chunks from 10 articles stored in MariaDB.
+From [`results/environment.json`](results/environment.json):
 
-## Search the articles
+- MariaDB `11.8.9-MariaDB-ubu2404`, image
+  `mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443`.
+  We pin the digest because Docker Hub has since rebuilt the `11.8.9` tag.
+  `mhnsw_ef_search=40` (per session), `mhnsw_max_cache_size=67108864`; index `M=16`,
+  cosine.
+- Apple M4, 16 GB RAM, macOS 26.1; Docker VM with 10 CPUs and 7.7 GB of memory.
+- Python 3.12.10; BAAI/bge-small-en-v1.5 on the CPU; packages pinned in
+  [`requirements.txt`](requirements.txt).
+- Corpus: 291 articles, 10,417 chunks; revisions pinned in `data/articles.json`.
 
-With MariaDB running and the chunks and embeddings imported, run:
+## Repository layout
 
-```bash
-python src/search.py
+```text
+compose.yaml                MariaDB 11.8.9 (pinned digest, 64 MB vector index cache)
+sql/schema.sql              the tables (loaded on first start)
+sql/migrations/             changes for databases created earlier, with the reasons
+sql/examples/queries.sql    copy-paste vector, filtered, linked-from and hybrid SQL
+sql/repro_*.sql             the two MariaDB bug reproductions
+scripts/setup.sh            one command: MariaDB -> import -> chunk -> embed -> store
+scripts/run_experiments.sh  regenerates results/ and docs/
+scripts/repro_versions.sh   the bug reproductions on several MariaDB versions
+src/search.py               the search: SQL builders, filters, fast path, hybrid, CLI
+src/embedding_model.py      the model name and query prefix
+src/fetch_articles.py, import_articles.py, chunk_articles.py, embed_chunks.py,
+    import_chunks.py        the ingest stages
+src/evaluate_search.py, measure_fast_path.py, experiment_*.py, compare_models.py,
+    check_vector_index.py, demo_transactions.py   measurements and demos
+src/plot_evaluation.py      the charts in docs/
+data/                       article titles, pinned articles, evaluation questions
+results/                    every measured number (CSV and TXT)
+tests/                      unit and integration tests, fixture
+docs/                       charts, MariaDB Jira drafts
 ```
 
-Enter a question when prompted, for example:
+## Team
+Nathan Lakew
+Kelly Ndungu
+Nahom tesfaye
+Hillary Ssemanda
 
-- What are Saturn's rings made of?
-- Why is Venus hotter than Mercury?
-
-The script returns the five closest passages using cosine vector
-distance, together with article titles and Wikipedia links.
-Lower distances indicate closer matches; they are not confidence scores.
-
-This retrieves source passages. It does not generate an answer.
-
-When prompted for an article title, enter a title such as Saturn
-to search only that article, or press Enter to search all articles.
-The article filter and vector similarity search run in the same SQL query.
-
-The reusable search_articles(question, article_title="", limit=5)
-function returns passages with chunk IDs, article IDs, titles,
-source URLs, content, and cosine distances.
-
-The terminal interface calls this function. The website and RAG
-answer generator will also use it.
-
-The embedding model is loaded once per Python process and reused.
-
-## Initial search evaluation
-
-Run:
-
-```bash
-python src/evaluate_search.py
-```
-
-Questions and preliminary expected article labels are stored in
-data/evaluation_questions.json.
-
-Initial results on 10 articles and 908 chunks:
-- Questions: 10
-- Hit rate within the top 5 passages: 100%
-- Mean expected-article recall within the top 5 passages: 100%
-- Mean database request time: 78.4 ms
-- Median search time, including query embedding: 88.6 ms
-
-Model loading is excluded. Timings come from one local run and will vary.
-
-These are development questions with preliminary article labels.
-Article matches do not prove that retrieved passages answer the questions.
-A larger collection and independently checked questions are still needed.
-
-## Expanded collection
-
-The collection now contains 30 astronomy articles and 2,202 embedded chunks.
-
-Using the same 10 development questions:
-- Hit rate within the top 5 passages: 100%
-- Mean expected-article recall: 100%
-- Mean database request time: 18.9 ms
-- Median search time, including query embedding: 15.8 ms
-
-These measurements come from one local run and exclude model loading.
-Timing differences may reflect caching and system conditions.
-Article matches do not establish answer accuracy.
-The questions still primarily cover the original 10 articles.
-
-## Prepare RAG context
-
-Run:
-
-```bash
-python src/rag.py
-```
-
-Enter a question and an optional article title filter.
-
-The script uses the shared search function to retrieve five passages
-and prepares a prompt with numbered sources and citation instructions.
-
-This step displays the prepared prompt. It does not call an answer
-model or generate an answer yet.
+We built this with help from Claude an AI assistant. Under our direction it drafted the evaluation questions questions and answers based on the extracted articles for testing purposes and running the tests as an external user. we also used claude to draft the CSV files after the runs done 

@@ -1,0 +1,11 @@
++--------------------------------------------+---------+
+| part                                       | size_mb |
++--------------------------------------------+---------+
+| articles: table + B-tree indexes           |    17.0 |
+| article_categories: table + B-tree indexes |     0.3 |
+| article_links: table + B-tree indexes      |    13.0 |
+| chunks: FULLTEXT index                     |    24.2 |
+| chunks: table + B-tree indexes             |    36.0 |
+| chunks: vector index (HNSW)                |    19.0 |
+| NULL                                       |   109.5 |
++--------------------------------------------+---------+

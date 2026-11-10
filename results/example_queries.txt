@@ -1,0 +1,41 @@
++----------------+----------+--------------------------------------------------------------+
+| title          | distance | passage                                                      |
++----------------+----------+--------------------------------------------------------------+
+| Europa (moon)  |    0.000 | surface striated by light tan cracks and streaks; the surfac |
+| Galilean moons |    0.102 | and smoothness of the surface have led to the hypothesis tha |
+| Io (moon)      |    0.112 | rock under the surface. The movement of this magma would gen |
+| Europa (moon)  |    0.120 | decay ==== In addition to tidal heating, the interior of Eur |
+| Europa (moon)  |    0.135 | lacks volcanic hydrothermal activity, a 2016 NASA study foun |
++----------------+----------+--------------------------------------------------------------+
++-----------------+------------+----------+
+| title           | word_count | distance |
++-----------------+------------+----------+
+| Moons of Saturn |       7100 |    0.172 |
+| Enceladus       |       7784 |    0.183 |
+| Moons of Saturn |       7100 |    0.192 |
+| Enceladus       |       7784 |    0.192 |
+| Enceladus       |       7784 |    0.197 |
++-----------------+------------+----------+
++----------------------+----------+
+| title                | distance |
++----------------------+----------+
+| Ceres (dwarf planet) |    0.152 |
+| Solar System         |    0.156 |
+| Triton (moon)        |    0.160 |
+| Ceres (dwarf planet) |    0.169 |
+| Moons of Saturn      |    0.172 |
++----------------------+----------+
++----------------+-----------+-------------+--------------+
+| title          | rrf_score | vector_rank | keyword_rank |
++----------------+-----------+-------------+--------------+
+| Europa (moon)  |    0.0315 |           1 |            6 |
+| Galilean moons |    0.0286 |           2 |           20 |
+| Europa (moon)  |    0.0280 |           6 |           18 |
+| Europa (moon)  |    0.0272 |           9 |           19 |
+| Europa (moon)  |    0.0271 |          11 |           17 |
++----------------+-----------+-------------+--------------+
++------+-------------+--------+-------+---------------+---------------+---------+------+------+-------+
+| id   | select_type | table  | type  | possible_keys | key           | key_len | ref  | rows | Extra |
++------+-------------+--------+-------+---------------+---------------+---------+------+------+-------+
+|    1 | SIMPLE      | chunks | index | NULL          | idx_embedding | 1538    | NULL | 5    |       |
++------+-------------+--------+-------+---------------+---------------+---------+------+------+-------+

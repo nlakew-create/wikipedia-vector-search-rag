@@ -1,10 +1,19 @@
+"""Embed every chunk in data/chunks.json with the project's model (CPU).
+
+Stops before embedding if any chunk is longer than the model can read.
+
+    python src/embed_chunks.py
+Writes data/embedded_chunks.json.
+"""
+
 import json
 from pathlib import Path
 
 from sentence_transformers import SentenceTransformer
 
+from embedding_model import DIMENSIONS, MODEL_NAME
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def main():
@@ -15,6 +24,8 @@ def main():
         raise ValueError("No chunks found. Run chunk_articles.py first.")
 
     model = SentenceTransformer(MODEL_NAME, device="cpu")
+    # Passages are embedded as they are: the query prefix is for
+    # questions only (see embedding_model.py).
     texts = [chunk["content"] for chunk in chunks]
 
     # Check that the model can read each whole chunk.
@@ -43,7 +54,7 @@ def main():
         normalize_embeddings=True,
     )
 
-    if embeddings.shape != (len(chunks), 384):
+    if embeddings.shape != (len(chunks), DIMENSIONS):
         raise ValueError("Unexpected embedding dimensions.")
 
     for chunk, embedding in zip(chunks, embeddings):
@@ -58,8 +69,8 @@ def main():
         encoding="utf-8",
     )
 
-    print(f"Created embeddings for {len(chunks)} chunks.")
-    print("Each embedding contains 384 numbers.")
+    print(f"Created embeddings for {len(chunks)} chunks with {MODEL_NAME}.")
+    print(f"Each embedding contains {DIMENSIONS} numbers.")
     print(f"Saved to {output_file.name}")
 
 

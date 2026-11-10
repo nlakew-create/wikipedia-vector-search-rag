@@ -1,24 +1,39 @@
+"""Split every article in the database into overlapping chunks.
+
+Windows of CHUNK_SIZE words overlap by OVERLAP words, and a window is
+shortened until it fits MAX_TOKENS of the embedding model's tokenizer.
+
+    python src/chunk_articles.py
+Writes data/chunks.json.
+"""
+
 import json
-import os
-from transformers import AutoTokenizer
-from pathlib import Path
+from functools import lru_cache
 
-import pymysql
-from dotenv import load_dotenv
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(PROJECT_ROOT / ".env")
+from db import PROJECT_ROOT, connect
+from embedding_model import MODEL_NAME
 
 CHUNK_SIZE = 120
 OVERLAP = 25
-
-TOKENIZER = AutoTokenizer.from_pretrained(
-    "sentence-transformers/all-MiniLM-L6-v2"
-)
+# bge-small reads up to 512 tokens; 256 is kept (the old model's limit)
+# so the chunks stay the same as in every earlier measurement.
 MAX_TOKENS = 256
 
 
-def split_text(text):
+@lru_cache(maxsize=1)
+def tokenizer():
+    from transformers import AutoTokenizer
+    return AutoTokenizer.from_pretrained(MODEL_NAME)
+
+
+def model_token_count(text):
+    return len(tokenizer().encode(text, truncation=False))
+
+
+def split_text(text, count_tokens=model_token_count):
+    """Split text into windows of CHUNK_SIZE words that overlap by OVERLAP
+    words. A window is shortened, word by word, until count_tokens says
+    it fits MAX_TOKENS (the tests pass a simple word counter)."""
     words = text.split()
     chunks = []
     start = 0
@@ -29,11 +44,7 @@ def split_text(text):
         # Shorten this chunk until it fits the model.
         while end > start:
             piece = " ".join(words[start:end])
-            token_count = len(
-                TOKENIZER.encode(piece, truncation=False)
-            )
-
-            if token_count <= MAX_TOKENS:
+            if count_tokens(piece) <= MAX_TOKENS:
                 break
 
             end -= 1
@@ -52,15 +63,7 @@ def split_text(text):
 
 
 def main():
-    connection = pymysql.connect(
-        host="127.0.0.1",
-        port=3306,
-        user="wikiuser",
-        password=os.environ["MARIADB_PASSWORD"],
-        database="wikipedia",
-        charset="utf8mb4",
-        connect_timeout=10,
-    )
+    connection = connect()
 
     try:
         with connection.cursor() as cursor:

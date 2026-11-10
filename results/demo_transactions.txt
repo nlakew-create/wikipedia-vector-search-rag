@@ -1,0 +1,46 @@
+Start: {'articles': 291, 'chunks': 10417, 'categories': 2066}
+Question: 'Which comet sings in radio waves?'
+
+1. INSERT a chunk with its vector, then ROLLBACK
+  before the transaction:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+  inserted temporary article id 972 and one chunk (not committed)
+  same session, before COMMIT:
+    1. Demo article (temporary, demo_transactions.py)  (distance 0.289)
+    2. Comet nucleus  (distance 0.344)
+    3. Comet  (distance 0.348)
+  second session, same moment:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+  counts in the transaction: {'articles': 292, 'chunks': 10418, 'categories': 2066}
+  ROLLBACK
+  after ROLLBACK:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+  counts after ROLLBACK: {'articles': 291, 'chunks': 10417, 'categories': 2066}
+  a top-10 search after ROLLBACK returns 10 rows (no stale index entry)
+
+2. ON DELETE RESTRICT and the correct delete order
+  committed temporary article id 973 with 1 chunk and 1 category: {'articles': 292, 'chunks': 10418, 'categories': 2067}
+  vector search now:
+    1. Demo article (temporary, demo_transactions.py)  (distance 0.289)
+    2. Comet nucleus  (distance 0.344)
+    3. Comet  (distance 0.348)
+  DELETE FROM articles WHERE id = 973  (chunks still exist)
+  -> blocked, error 1451: Cannot delete or update a parent row: a foreign key constraint fails (`wikipedia`.`chunks`, CONSTRAINT `fk_chu...
+  counts after the blocked delete: {'articles': 292, 'chunks': 10418, 'categories': 2067}
+  correct order, in one transaction:
+    DELETE FROM chunks WHERE article_id = 973  -> 1 row(s)
+    DELETE FROM articles WHERE id = 973  -> 1 row(s) (its category goes by CASCADE; that table has no vector index)
+    COMMIT
+  vector search now:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+
+End: {'articles': 291, 'chunks': 10417, 'categories': 2066}
+Counts equal the start; a top-10 search returns 10 rows.
