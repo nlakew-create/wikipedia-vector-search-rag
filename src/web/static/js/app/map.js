@@ -116,7 +116,7 @@ export class StarMap {
 
   insets() {
     const [w, h] = this.size();
-    const narrow = w < 760;
+    const narrow = w < 900;
     return { l: 30, r: narrow ? 20 : Math.min(336, w * 0.42) + 20, t: narrow ? 120 : 90, b: narrow ? 250 : 40 };
   }
 
