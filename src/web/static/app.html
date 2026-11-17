@@ -1,1 +1,44 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Vector Search Lab</title></head><body><div id="app"></div></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vector Search Lab</title>
+  <meta name="description" content="An interactive lab for vector search in MariaDB: a star map of 291 Wikipedia astronomy articles, a race between search methods, and the vector index up close.">
+  <script src="/static/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/sim.css">
+  <link rel="stylesheet" href="/static/css/screens.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%23fff'/%3E%3C/svg%3E">
+  <script type="module" src="/static/js/app/app.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <main class="stage" id="stage" tabindex="-1"></main>
+    <aside class="panel" id="panel" aria-label="Controls">
+      <button class="sheet-handle" id="sheet-handle" type="button" aria-expanded="false" aria-controls="panel-scroll"><span id="sheet-title">Controls</span><span>Drag up</span></button>
+      <div class="panel-scroll" id="panel-scroll"></div>
+      <div class="panel-foot" id="panel-foot"></div>
+    </aside>
+    <nav class="bar" id="bar" aria-label="Screens and playback">
+      <button class="brand-btn" type="button" id="home-btn">Home</button>
+      <div class="screens" id="screens">
+        <a href="/explore" data-screen="explore">Explore</a>
+        <a href="/compare" data-screen="compare">Compare</a>
+        <a href="/lab" data-screen="lab">Index Lab</a>
+        <a href="/expeditions" data-screen="expeditions">Expeditions</a>
+      </div>
+      <span class="spacer"></span>
+      <div class="player" id="player" hidden>
+        <button type="button" id="play-btn" aria-pressed="false">Play</button>
+        <button type="button" id="step-btn">Step</button>
+      </div>
+      <button type="button" id="reset-btn">Reset</button>
+      <a href="/findings" id="findings-link">Findings</a>
+      <button type="button" id="theme-toggle">Dark</button>
+    </nav>
+  </div>
+  <p class="visually-hidden" id="announcer" aria-live="polite"></p>
+  <noscript><p style="padding:2rem">This app needs JavaScript. The measured results are on <a href="/findings">the findings page</a>.</p></noscript>
+</body>
+</html>

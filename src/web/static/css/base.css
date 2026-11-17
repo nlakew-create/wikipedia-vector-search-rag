@@ -11,6 +11,19 @@
   --grey-4: #f0f0f0;   /* hover and highlight fills */
   --dim: #e6e6e6;      /* stars a filter excludes */
 
+  /* Colour carries meaning only: the three search methods, and the topic
+     groups of the articles on the star map. All reach 3:1 or more. */
+  --c-vector: #2563eb;
+  --c-keyword: #d9480f;
+  --c-hybrid: #0f9d58;
+  --g-planets: #e03131;
+  --g-moons: #e67700;
+  --g-small: #9c36b5;
+  --g-missions: #1971c2;
+  --g-deep: #0c8599;
+  --g-stars: #ad7f00;
+  --g-concepts: #868e96;
+
   --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -40,6 +53,16 @@
     --grey-3: #333333;
     --grey-4: #1a1a1a;
     --dim: #262626;
+    --c-vector: #6ea8ff;
+    --c-keyword: #ff8a4c;
+    --c-hybrid: #3ddc97;
+    --g-planets: #ff6b6b;
+    --g-moons: #ffa94d;
+    --g-small: #da77f2;
+    --g-missions: #4dabf7;
+    --g-deep: #3bc9db;
+    --g-stars: #ffd43b;
+    --g-concepts: #adb5bd;
     color-scheme: dark;
   }
 }
@@ -51,6 +74,16 @@
   --grey-3: #333333;
   --grey-4: #1a1a1a;
   --dim: #262626;
+  --c-vector: #6ea8ff;
+  --c-keyword: #ff8a4c;
+  --c-hybrid: #3ddc97;
+  --g-planets: #ff6b6b;
+  --g-moons: #ffa94d;
+  --g-small: #da77f2;
+  --g-missions: #4dabf7;
+  --g-deep: #3bc9db;
+  --g-stars: #ffd43b;
+  --g-concepts: #adb5bd;
   color-scheme: dark;
 }
 
