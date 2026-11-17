@@ -172,6 +172,10 @@ def load(results):
     params = _csv(results, "index_params.csv")
     if params:
         out["index_params"] = _index_params(params)
+        out["index_main"] = [{"M": int(r["M"]), "ef_search": int(r["ef_search"]),
+                              "recall": _f(r["recall_at_10"]),
+                              "median_ms": _f(r["median_ms"], 3)}
+                             for r in params if r["build"] == "main"]
     models = _csv(results, "model_comparison.csv")
     if models:
         out["models"] = [{"model": r["model"], "group": r["questions_group"],

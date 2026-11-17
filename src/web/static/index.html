@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Astronomy Atlas Search</title>
+  <meta name="description" content="Search 291 Wikipedia astronomy articles with MariaDB vector search, and see how the database answered.">
+  <script src="/static/js/theme-init.js"></script>
+  <link rel="preload" href="/static/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/atlas.css">
+  <link rel="stylesheet" href="/static/css/search.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='%2323398c'/%3E%3Ccircle cx='8' cy='8' r='1.6' fill='%2323398c'/%3E%3C/svg%3E">
+  <script type="module" src="/static/js/search.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#results">Skip to results</a>
+
+  <header class="masthead">
+    <div>
+      <p class="masthead-title"><a href="/">Wikipedia astronomy <span>observed through MariaDB</span></a></p>
+      <p class="masthead-meta" id="corpus-meta">&nbsp;</p>
+    </div>
+    <nav class="masthead-nav" aria-label="Pages">
+      <a href="/" aria-current="page">Search</a>
+      <a href="/findings">Findings</a>
+      <button class="theme-toggle" id="theme-toggle" type="button">Night</button>
+    </nav>
+  </header>
+
+  <main class="observatory" id="observatory">
+    <section class="form-column" aria-labelledby="form-title">
+      <h1 class="column-title" id="form-title">Observation form</h1>
+      <form id="search-form" novalidate>
+        <div class="field">
+          <label class="label" for="q">Question</label>
+          <textarea class="question" id="q" name="q" rows="3" maxlength="300" required
+            placeholder="Which moons may have liquid water under the ice?"></textarea>
+          <p class="hint"><kbd>/</kbd> to focus, <kbd>Enter</kbd> to search, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line</p>
+        </div>
+
+        <fieldset class="method">
+          <legend class="label">Method</legend>
+          <div class="method-options">
+            <label><input type="radio" name="mode" value="vector" checked>Vector</label>
+            <label><input type="radio" name="mode" value="keyword">Keyword</label>
+            <label><input type="radio" name="mode" value="hybrid">Hybrid</label>
+            <label><input type="radio" name="mode" value="compare">Compare</label>
+          </div>
+          <p class="method-note" id="method-note" aria-live="polite"></p>
+        </fieldset>
+
+        <fieldset class="filters">
+          <legend class="label">Filters, all optional</legend>
+          <div class="filters-grid">
+            <div class="field wide">
+              <label class="label" for="category">Category</label>
+              <select class="input" id="category" name="category">
+                <option value="">Any category</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label" for="min_words">Min. words</label>
+              <input class="input" id="min_words" name="min_words" type="number" min="0" step="500" inputmode="numeric" placeholder="0">
+            </div>
+            <div class="field">
+              <label class="label" for="limit">Results</label>
+              <input class="input" id="limit" name="limit" type="number" min="1" max="50" value="10" inputmode="numeric">
+            </div>
+            <div class="field wide">
+              <label class="label" for="edited_after">Edited after</label>
+              <input class="input" id="edited_after" name="edited_after" type="date">
+            </div>
+            <div class="field wide">
+              <label class="label" for="linked_from">Linked from article</label>
+              <input class="input" id="linked_from" name="linked_from" list="titles" autocomplete="off" placeholder="e.g. Solar wind">
+              <datalist id="titles"></datalist>
+            </div>
+          </div>
+        </fieldset>
+
+        <div class="actions">
+          <button class="button" type="submit" id="submit">Search</button>
+          <button class="text-button" type="button" id="clear-filters">Clear filters</button>
+        </div>
+      </form>
+
+      <section class="log" aria-labelledby="log-title">
+        <h2 class="column-title" id="log-title">Observation log</h2>
+        <p class="log-empty" id="log-empty">Your last 10 searches appear here. They are kept only in this tab.</p>
+        <ol id="log-list"></ol>
+      </section>
+    </section>
+
+    <section class="results-column" id="results" aria-live="polite" aria-busy="false" tabindex="-1">
+    </section>
+
+    <aside class="panel-column" id="panel" aria-labelledby="panel-title">
+      <h2 class="column-title" id="panel-title">How MariaDB found this</h2>
+      <div id="panel-body">
+        <p class="panel-empty">After a search, this panel shows the path the query took, the time of each stage, the exact SQL, and MariaDB's query plan.</p>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>
