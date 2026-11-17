@@ -181,9 +181,9 @@ describe("Flow: a newcomer can tell where to start and what is next", () => {
     assert.equal(searches.at(-1).searchParams.get("group_by_article"), "true");
     assert.match(await page.locator(".fold-count").textContent(), /1 active/);
     assert.ok(await page.getByText("Distance: lower = closer match").isVisible());
-    const href = await page.getByRole("link", { name: /Compare methods for this question/ }).getAttribute("href");
+    const href = await page.getByRole("link", { name: /Would keyword or hybrid rank these differently/ }).getAttribute("href");
     assert.equal(href, `/compare?q=${encodeURIComponent("Which moon might have an ocean under its ice?")}`);
-    await page.getByRole("link", { name: /Compare methods for this question/ }).click();
+    await page.getByRole("link", { name: /Would keyword or hybrid rank these differently/ }).click();
     await page.waitForURL(/\/compare\?q=/);
     assert.equal(await page.locator("[data-question]").inputValue(), "Which moon might have an ocean under its ice?");
     await context.close();
@@ -204,11 +204,13 @@ describe("Flow: a newcomer can tell where to start and what is next", () => {
     await context.close();
   });
 
-  test("Compare: the finished race ends with a next step that keeps the question", async () => {
+  test("Compare: a next step that keeps the question, pinned in view", async () => {
     const { page, context } = await open(`/compare?q=${encodeURIComponent(Q)}&k=3`, { reducedMotion: "reduce" });
     const link = page.getByRole("link", { name: /See how MariaDB found these/ });
     await link.waitFor();
     assert.equal(await link.getAttribute("href"), `/lab?q=${encodeURIComponent(Q)}`);
+    const box = await link.boundingBox();
+    assert.ok(box.y + box.height <= 900);
     await context.close();
   });
 
@@ -218,6 +220,105 @@ describe("Flow: a newcomer can tell where to start and what is next", () => {
     await page.goto(`${BASE}/expeditions`);
     await page.getByRole("button", { name: /^Start: / }).waitFor();
     await context.close();
+  });
+});
+
+describe("Explore: map and list are one picture", () => {
+  const ready = async (page) => {
+    await page.locator(".card").first().waitFor();
+    await page.waitForFunction(() => !document.querySelector(".map")?.hasAttribute("data-animating"));
+  };
+
+  test("every matched star carries its result number; labels never overlap", async () => {
+    const { page, context } = await open(`/explore?q=${encodeURIComponent(Q)}`, { reducedMotion: "reduce" });
+    await ready(page);
+    const ranks = await page.locator(".card .card-rank").allTextContents();
+    const nums = await page.locator(".ray-label .n").allTextContents();
+    assert.deepEqual([...nums].sort(), [...new Set(ranks)].sort());
+    const boxes = await page.evaluate(() => [...document.querySelectorAll(".ray-label")].map((t) => {
+      const r = t.getBoundingClientRect();
+      return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, shown: getComputedStyle(t).display !== "none" && r.width > 0 };
+    }));
+    assert.ok(boxes.every((b) => b.shown), "a matched star has no label");
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]; const b = boxes[j];
+      const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+      assert.ok(!overlap, `labels ${i} and ${j} overlap`);
+    }
+    await context.close();
+  });
+
+  test("the map zooms to the answer area; Fit shows the whole map", async () => {
+    const { page, context } = await open(`/explore?q=${encodeURIComponent(Q)}`, { reducedMotion: "reduce" });
+    await ready(page);
+    const spread = () => page.evaluate(() => {
+      const m = document.querySelector(".map").getBoundingClientRect();
+      const pts = [...document.querySelectorAll(".star.is-result")].map((s) => s.getBoundingClientRect());
+      const w = Math.max(...pts.map((r) => r.right)) - Math.min(...pts.map((r) => r.left));
+      const h = Math.max(...pts.map((r) => r.bottom)) - Math.min(...pts.map((r) => r.top));
+      const all = [...document.querySelectorAll(".star")].map((s) => s.getBoundingClientRect());
+      const inside = all.filter((r) => r.left >= m.left - 1 && r.right <= m.right + 1 && r.top >= m.top - 1 && r.bottom <= m.bottom + 1).length;
+      return { fill: Math.max(w / m.width, h / m.height), inside, total: all.length };
+    });
+    const zoomed = await spread();
+    assert.ok(zoomed.fill > 0.45, `answer area fills only ${zoomed.fill.toFixed(2)} of the map`);
+    assert.ok(zoomed.inside < zoomed.total, "the map should be zoomed in");
+    await page.getByRole("button", { name: "Fit the whole map" }).click();
+    const all = await spread();
+    assert.equal(all.inside, all.total);
+    await context.close();
+  });
+
+  test("hover and keyboard link a result and its star both ways", async () => {
+    const { page, context } = await open(`/explore?q=${encodeURIComponent(Q)}`, { reducedMotion: "reduce" });
+    await ready(page);
+    // list -> map
+    const second = page.locator(".card").nth(1);
+    const id = await second.getAttribute("data-article");
+    await second.hover();
+    assert.equal(await page.locator(`.ray-label[data-id="${id}"]`).getAttribute("class").then((c) => c.includes("is-hot")), true);
+    // keyboard focus on a result does the same
+    await page.locator(".card .card-main").nth(2).focus();
+    const id3 = await page.locator(".card").nth(2).getAttribute("data-article");
+    assert.ok((await page.locator(`.ray-label[data-id="${id3}"]`).getAttribute("class")).includes("is-hot"));
+    // map -> list: hover a matched star
+    const label = page.locator(".ray-label").last();
+    const target = await label.getAttribute("data-id");
+    const star = await page.evaluate((tid) => {
+      const lab = document.querySelector(`.ray-label[data-id="${tid}"]`);
+      const x = Number(lab.getAttribute("x")); const y = Number(lab.getAttribute("y"));
+      // the star nearest to its label
+      const map = document.querySelector(".map").getBoundingClientRect();
+      let best = null; let bd = Infinity;
+      for (const s of document.querySelectorAll(".star.is-result")) {
+        const d = (Number(s.getAttribute("cx")) - x) ** 2 + (Number(s.getAttribute("cy")) - y) ** 2;
+        if (d < bd) { bd = d; best = s; }
+      }
+      return { x: map.left + Number(best.getAttribute("cx")), y: map.top + Number(best.getAttribute("cy")) };
+    }, target);
+    await page.mouse.move(star.x, star.y);
+    await page.locator(`.card.is-hot[data-article="${target}"]`).first().waitFor();
+    // keyboard on the map: N steps to the next result and lights it in the list
+    await page.locator(".map").focus();
+    await page.keyboard.press("n");
+    await page.locator(".card.is-hot").first().waitFor();
+    await context.close();
+  });
+
+  test("passages start at a sentence; Go further is visible without scrolling", async () => {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 640 }]) {
+      const { page, context } = await open(`/explore?q=${encodeURIComponent(Q)}`, { viewport, reducedMotion: "reduce" });
+      await ready(page);
+      for (const t of await page.locator(".card-passage").allTextContents()) {
+        assert.match(t, /^…?[A-Z0-9"“(]/, `starts mid-sentence: ${t.slice(0, 40)}`);
+        assert.ok(!/^…?\s/.test(t));
+      }
+      const link = page.locator(".further-box a").first();
+      const box = await link.boundingBox();
+      assert.ok(box && box.y >= 0 && box.y + box.height <= viewport.height, `Go further hidden at ${viewport.width}px`);
+      assert.equal(await link.getAttribute("href"), `/compare?q=${encodeURIComponent(Q)}`);
+      await context.close();
+    }
   });
 });
 

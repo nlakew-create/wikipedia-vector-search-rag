@@ -126,10 +126,14 @@ export function fold({ title, children = [], open = false }) {
 }
 
 // The last step of every screen: where to go next, with the question.
-export function goFurther(links) {
-  return el("nav", { class: "further", "aria-label": "Go further" },
+// Pinned at the bottom of its panel, so it is visible without scrolling.
+export function goFurther(links, { row = false } = {}) {
+  return el("nav", { class: `further${row ? " is-row" : ""}`, "aria-label": "Go further" },
     el("h2", {}, "Go further"),
-    el("ul", {}, ...links.filter(Boolean).map(([label, href]) => el("li", {}, el("a", { href }, `${label} →`)))));
+    el("ul", {}, ...links.filter(Boolean).map(([label, href, short]) =>
+      el("li", {}, el("a", { href, "aria-label": label.replace(" →", "") },
+        el("span", { class: "long" }, label.includes("→") ? label : `${label} →`),
+        el("span", { class: "short", "aria-hidden": "true" }, `${short || label} →`))))));
 }
 
 export const withQ = (path, q) => (q ? `${path}?q=${encodeURIComponent(q)}` : path);
@@ -148,14 +152,46 @@ export function examplesList(onPick, items = EXAMPLES) {
       el("span", { class: "example-q" }, x.q), el("span", { class: "example-tag" }, x.tag)))));
 }
 
+// A passage that starts at a sentence boundary near the first word of the
+// question it contains; never mid-word or mid-sentence. `cut` says whether
+// text before it was left out (shown as a leading "…").
+export function snippet(raw, question) {
+  // Wiki section headings ("=== Presence of water ===") are not sentences.
+  const text = raw.replace(/={2,}[^=]*={2,}/g, " ").replace(/\s+/g, " ").trim();
+  const re = wordPattern(question);
+  const hit = re ? re.exec(text) : null;
+  const target = hit ? hit.index : 0;
+  const starts = [];
+  // The chunk's first characters count as a sentence start only if they
+  // look like one: a capital and at least four words before the full stop.
+  const first = text.match(/^[A-Z0-9"“(][^.!?]*[.!?]/);
+  if (/^[A-Z0-9"“(]/.test(text) && (!first || first[0].split(" ").length >= 4)) starts.push(0);
+  for (const m of text.matchAll(/[.!?]["”')\]]?\s+(?=[A-Z0-9"“(])/g)) starts.push(m.index + m[0].length);
+  let start = starts.filter((i) => i <= target).pop();
+  if (start === undefined) start = starts.length ? starts[0] : 0;
+  const cut = start > 0 || starts[0] !== 0;
+  return { text: text.slice(start), cut };
+}
+
+// Short text for the map tooltip: whole words only.
+export function shortText(text, max = 140) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, text.lastIndexOf(" ", max))}…`;
+}
+
+function wordPattern(question) {
+  const words = [...new Set((question.toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !STOP.has(w)))]
+    .map((w) => w.replace(/(es|s)$/, "")).filter((w) => w.length >= 3);
+  return words.length ? new RegExp(`\\b(${words.join("|")})[a-z]*`, "i") : null;
+}
+
 // Mark the question's content words in a passage (prefix match, so "moon"
 // also marks "moons"). Returns DOM nodes.
 const STOP = new Set("which what where when does have from into that this there their about under with near might many much some than then them they were will would could should also only very most more over such each other just like your any".split(" "));
 export function markWords(text, question) {
-  const words = [...new Set((question.toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !STOP.has(w)))]
-    .map((w) => w.replace(/(es|s)$/, "")).filter((w) => w.length >= 3);
-  if (!words.length) return [text];
-  const re = new RegExp(`\\b(${words.map((w) => w.replace(/[^a-z0-9]/g, "")).join("|")})[a-z]*`, "gi");
+  const one = wordPattern(question);
+  if (!one) return [text];
+  const re = new RegExp(one.source, "gi");
   const out = [];
   let last = 0;
   for (const m of text.matchAll(re)) {

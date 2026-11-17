@@ -3,7 +3,7 @@
 // question, the method and the map on the left; the results on the right.
 import { api, el, fmt } from "../../common.js";
 import { StarMap } from "../map.js";
-import { debounce, examplesList, fold, goFurther, markWords, segmented, selectBox, slider, textField, toggle, withQ } from "../ui.js";
+import { debounce, examplesList, fold, goFurther, markWords, segmented, selectBox, shortText, slider, snippet, textField, toggle, withQ } from "../ui.js";
 
 const FAR = 0.55;
 const NEAR = 0.15;
@@ -52,7 +52,7 @@ export default {
     const tools = el("div", { class: "tools" },
       el("button", { type: "button", "aria-label": "Zoom in", onclick: () => zoom(1.4) }, "+"),
       el("button", { type: "button", "aria-label": "Zoom out", onclick: () => zoom(1 / 1.4) }, "−"),
-      el("button", { type: "button", "aria-label": "Fit the whole map", onclick: () => map && map.fitAll(true) }, "Fit"));
+      el("button", { type: "button", "aria-label": "Fit the whole map", onclick: () => map && map.showAll() }, "Fit"));
     const legend = el("div", { class: "legend", role: "group", "aria-label": "Show one topic on the map" });
     const progress = el("p", { class: "progress", "aria-live": "polite" });
     const caption = el("p", { class: "caption" });
@@ -89,9 +89,10 @@ export default {
         el("div", {}, k.el, grouped.el, cutoff.el)),
     ] });
 
+    const resultsBody = el("div", { class: "results-body" }, refine.el, keyLine, list);
     const results = el("section", { class: "results", "aria-labelledby": "results-title" },
       el("header", { class: "results-head" }, el("h2", { id: "results-title" }, "Results"), resultsStatus),
-      refine.el, keyLine, list, further);
+      resultsBody, further);
 
     ctx.stage.append(el("div", { class: "explore" },
       el("h1", { class: "visually-hidden" }, "Explore"),
@@ -100,7 +101,7 @@ export default {
 
     let map = null;
     try {
-      map = new StarMap(mapBox, { onPick: (id) => openCard(id, false) });
+      map = new StarMap(mapBox, { onPick: (id) => openCard(id, false), onHover: (id) => hotCard(id, true) });
     } catch (error) {
       mapFailed(error);
     }
@@ -274,8 +275,8 @@ export default {
         for (const r of run.results) {
           if (seen.has(r.article_id)) continue;
           seen.add(r.article_id);
-          previews.set(r.article_id, `${r.content.slice(0, 140)}…`);
-          rays.push({ id: r.article_id, kind: data.mode, text: valueText(r, data.mode) });
+          previews.set(r.article_id, shortText(snippet(r.content, s.q).text));
+          rays.push({ id: r.article_id, kind: data.mode, text: valueText(r, data.mode), num: r.rank });
         }
         map.setPreviews(previews);
         map.setDim(data.filter_matches);
@@ -311,9 +312,9 @@ export default {
         note.replaceChildren(el("span", {}, "Not English? Matches may be weak."));
       }
       further.replaceChildren(goFurther([
-        ["Compare methods for this question", withQ("/compare", s.q)],
-        ["See how MariaDB found these", withQ("/lab", s.q)],
-        ["Try an expedition", "/expeditions"],
+        ["Would keyword or hybrid rank these differently? → Compare", withQ("/compare", s.q), "Compare"],
+        ["See how MariaDB found these", withQ("/lab", s.q), "Index Lab"],
+        ["Try an expedition", "/expeditions", "Expedition"],
       ]));
       if (!run.results.length) {
         // F15/F16: say why there is nothing.
@@ -330,9 +331,10 @@ export default {
 
     function card(r, data, i) {
       const groupId = map?.byId.get(r.article_id)?.group || "concepts";
-      const text = r.content.replace(/\s*={2,}\s*/g, " ").trim();   // wiki heading marks
-      const long = text.length > 240;
-      const passage = el("p", { class: `card-passage${long ? " is-clamped" : ""}`, id: `passage-${r.chunk_id}` }, ...markWords(text, s.q));
+      const snip = snippet(r.content, s.q);
+      const long = snip.text.length > 240;
+      const passage = el("p", { class: `card-passage${long ? " is-clamped" : ""}`, id: `passage-${r.chunk_id}` },
+        snip.cut ? "…" : "", ...markWords(snip.text, s.q));
       const more = long ? el("button", { type: "button", class: "text-link card-more", "aria-expanded": "false", "aria-controls": passage.id }, "More") : null;
       more?.addEventListener("click", () => {
         const open = passage.classList.toggle("is-clamped") === false;
@@ -358,9 +360,25 @@ export default {
           el("a", { class: "card-link", href: r.url, target: "_blank", rel: "noopener" }, "Wikipedia")));
       node.style.setProperty("--i", i);
       title.addEventListener("click", () => openCard(r.article_id, true, node));
-      node.addEventListener("mouseenter", () => map && map.highlight(r.article_id));
-      node.addEventListener("mouseleave", () => map && map.highlight(null));
+      // Two-way link with the map: the result lights its star and line.
+      const on = () => { hotCard(r.article_id, false); map && map.highlight(r.article_id, false); };
+      const off = () => { hotCard(null, false); map && map.highlight(null); };
+      node.addEventListener("mouseenter", on);
+      node.addEventListener("mouseleave", off);
+      node.addEventListener("focusin", on);
+      node.addEventListener("focusout", (e) => { if (!node.contains(e.relatedTarget)) off(); });
       return node;
+    }
+
+    // The result(s) of one article light up; from the map, scroll into view.
+    function hotCard(articleId, scroll) {
+      let first = null;
+      for (const c of list.querySelectorAll(".card")) {
+        const on = articleId !== null && Number(c.dataset.article) === articleId;
+        c.classList.toggle("is-hot", on);
+        if (on && !first) first = c;
+      }
+      if (scroll && first) first.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
 
     function openCard(articleId, fly, node) {
@@ -508,7 +526,7 @@ export default {
         if (s.documented) { s.cutoff = s.documented; cutoff.set(s.documented); }
         ctx.setParams({ q: undefined, mode: "vector", k: 10, group: true, cutoff: undefined, category: undefined, min_words: undefined, edited_after: undefined, linked_from: undefined });
         ctx.shared.question = "";
-        map?.clearSearch(); map?.setDim(null); map?.fitAll(true);
+        map?.clearSearch(); map?.setDim(null); map?.showAll();
         setPending(false);
         results.classList.remove("is-stale");
         note.replaceChildren();

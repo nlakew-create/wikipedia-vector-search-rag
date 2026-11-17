@@ -57,11 +57,12 @@ export default {
     const replayBody = el("div", { class: "replay" });
     const replayTabs = segmented({ name: "replay", legend: "Replay", value: s.replay,
       options: [["pipeline", "Search pipeline"], ["transaction", "Transaction"]], onChange: (v) => { s.replay = v; ctx.setParams({ replay: v }); showReplay(); } });
-    ctx.stage.append(el("div", { class: "lab-grid" },
+    const further = el("div", { class: "further-box" });
+    ctx.stage.append(el("div", { class: "lab" }, el("div", { class: "lab-grid" },
       box("ef_search: recall and time", "ef", efStatus, efBig, efChart, efMissed),
       box("Vector index or exact scan?", "plan", planStatus, planBig, planText, planChart, planTable),
       box("M and ef_search, recorded", "mcurves", mChart, mReadout),
-      box("Replay", "replay", replayTabs.el, replayBody)));
+      box("Replay", "replay", replayTabs.el, replayBody)), further));
     replayTabs.el.querySelector(".control-head").classList.add("visually-hidden");
 
     // ---------- panel ----------
@@ -78,18 +79,16 @@ export default {
       onInput: () => planSoon() });
     const mPick = segmented({ name: "m", legend: "Index setting M (links per node)", value: p.m,
       options: [["4", "4"], ["8", "8"], ["16", "16"], ["32", "32"]], onChange: (v) => { ctx.setParams({ m: v }); drawCurves(); } });
-    const further = el("div", { class: "further-box" });
     const drawFurther = () => further.replaceChildren(goFurther([
-      ["Race the three methods on this question", withQ("/compare", qInput.value.trim())],
-      ["Show it on the star map", withQ("/explore", qInput.value.trim())],
-      ["Try an expedition", "/expeditions"],
-    ]));
+      ["Race the three methods on this question", withQ("/compare", qInput.value.trim()), "Compare"],
+      ["Show it on the star map", withQ("/explore", qInput.value.trim()), "Star map"],
+      ["Try an expedition", "/expeditions", "Expedition"],
+    ], { row: true }));
     ctx.panel.append(
       el("h1", { class: "visually-hidden" }, "Index Lab"),
       group("Question", qForm),
       group("Live: measured now", ef.el, k.el, minWords.el),
-      group("Recorded runs", mPick.el),
-      further);
+      group("Recorded runs", mPick.el));
     drawFurther();
 
     // ---------- ef_search: live ----------
@@ -141,6 +140,11 @@ export default {
         const current = q.ef_search === d.ef_search;
         efChart.append(svg("circle", { class: current ? "dot is-current" : "dot", cx: x(q.ef_search), cy: y(Math.max(0.5, q.recall)), r: current ? 6 : 4 }));
       }
+      // Direct label on the current measurement.
+      const cx = x(d.ef_search);
+      const right = cx < W - 150;
+      efChart.append(svg("text", { class: "tick is-chosen", x: cx + (right ? 10 : -10), y: y(Math.max(0.5, d.recall)) + (d.recall > 0.9 ? 16 : -10),
+        "text-anchor": right ? "start" : "end", text: `ef ${d.ef_search}: recall ${d.recall.toFixed(2)}` }));
     }
 
     // ---------- plan switch: live ----------
@@ -188,6 +192,7 @@ export default {
         planChart.append(q.uses_index
           ? svg("rect", { class: current ? "dot plan is-current" : "dot plan", x: cx - 5, y: 45, width: 10, height: 10 })
           : svg("rect", { class: current ? "dot-open is-current" : "dot-open", x: cx - 5, y: 45, width: 10, height: 10 }));
+        if (current) planChart.append(svg("text", { class: "tick is-chosen", x: cx, y: 40, "text-anchor": "middle", text: "now" }));
       }
       planChart.append(svg("rect", { class: "dot plan", x: 52, y: 22, width: 9, height: 9 }), svg("text", { class: "tick", x: 66, y: 30, text: "index" }),
         svg("rect", { class: "dot-open", x: 110, y: 22, width: 9, height: 9 }), svg("text", { class: "tick", x: 124, y: 30, text: "exact" }));
@@ -235,13 +240,17 @@ export default {
       s.mIndex = Math.min(s.mIndex, pts.length - 1);
       const handle = svg("circle", { class: "handle", r: 9, tabindex: "0", role: "slider", "aria-label": `ef_search on the M=${m} curve`,
         "aria-valuemin": pts[0].ef_search, "aria-valuemax": pts[pts.length - 1].ef_search });
-      mChart.append(handle);
+      const handleLabel = svg("text", { class: "tick is-chosen", "text-anchor": "middle" });
+      mChart.append(handle, handleLabel);
       const place = () => {
         const c = pts[s.mIndex];
         handle.setAttribute("cx", X(c));
         handle.setAttribute("cy", y(c.recall));
         handle.setAttribute("aria-valuenow", c.ef_search);
         handle.setAttribute("aria-valuetext", `ef_search ${c.ef_search}, recall ${c.recall.toFixed(3)}, ${c.median_ms} ms`);
+        handleLabel.setAttribute("x", X(c));
+        handleLabel.setAttribute("y", y(c.recall) + 22);
+        handleLabel.textContent = `ef ${c.ef_search}`;
         mReadout.textContent = `M=${m}, ef ${c.ef_search}: recall ${c.recall.toFixed(3)}, ${c.median_ms} ms`;
       };
       place();

@@ -89,6 +89,16 @@ The two shown dimensions hold only about 22% of the variation. The map says so i
 caption, and adds that ranking uses all 384 dimensions. That is why a line can reach a
 star that does not look closest.
 
+Map and list are one picture:
+- Every matched star carries its result number (01–10). The full label is "01 Moon 0.298";
+  where it would overlap another label, only the number shows.
+- Hovering or focusing a result lights its star, line and label; hovering a star (or
+  pressing N/P on the map) lights its result and scrolls it into view.
+- After a search the map zooms to the question and its results; Fit shows the whole map.
+- A passage starts at the sentence with the first word of the question in it, never
+  mid-word or mid-sentence; a leading "…" says that text before it was left out.
+- "Go further" is pinned at the bottom of the results (and of Compare and Index Lab).
+
 What happens on the map:
 - A filter dims the articles it excludes, live, while you move it.
 - The lines draw nearest first.

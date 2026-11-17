@@ -37,10 +37,10 @@ export default {
     const raceKey = el("p", { class: "race-key" }, el("span", { class: "found-in", "aria-hidden": "true" },
       el("span", { class: "f-vector on" }, "V"), el("span", { class: "f-hybrid on" }, "H"), el("span", { class: "f-keyword on" }, "K")),
       " = found by vector, hybrid, keyword. Lines join the same passage.");
-    const raceFoot = el("div", { class: "race-foot" });
+    const raceFoot = el("div", { class: "further-box race-foot" });
     ctx.stage.append(el("div", { class: "compare" }, el("h1", { class: "visually-hidden" }, "Compare"),
       el("div", { class: "ask ask-inline" }, form, note, examples),
-      el("div", { class: "race-wrap" }, el("div", { class: "race-top" }, rankLabel, raceKey), race, raceFoot)));
+      el("div", { class: "race-wrap" }, el("div", { class: "race-top" }, rankLabel, raceKey), race), raceFoot));
 
     // ---------- panel ----------
     const k = slider({ name: "k", label: "Ranks", min: 3, max: 10, value: p.k, onInput: () => rerun() });
@@ -130,6 +130,12 @@ export default {
         race.classList.remove("is-pending");
         ctx.player.setEnabled(true);
         build(data);
+        // The next step is pinned at the bottom as soon as there are results.
+        raceFoot.replaceChildren(goFurther([
+          ["See how MariaDB found these", withQ("/lab", q), "Index Lab"],
+          ["Show this question on the star map", withQ("/explore", q), "Star map"],
+          ["Try an expedition", "/expeditions", "Expedition"],
+        ], { row: true }));
         ctx.record({ type: "search", screen: "compare", data });
         reveal(0);
         play();
@@ -201,14 +207,7 @@ export default {
       rankLabel.textContent = s.rank ? `Rank ${s.rank} / ${maxRank()}` : "Ready";
       updateTally();
       drawLines();
-      if (s.rank >= maxRank() && maxRank() > 0) {
-        ctx.record({ type: "badge", id: "race" });
-        raceFoot.replaceChildren(goFurther([
-          ["See how MariaDB found these", withQ("/lab", s.q)],
-          ["Show this question on the star map", withQ("/explore", s.q)],
-          ["Try an expedition", "/expeditions"],
-        ]));
-      } else raceFoot.replaceChildren();
+      if (s.rank >= maxRank() && maxRank() > 0) ctx.record({ type: "badge", id: "race" });
     }
 
     function updateTally() {

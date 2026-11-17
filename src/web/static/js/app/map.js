@@ -9,10 +9,12 @@ const WORLD = 1000;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 
 export class StarMap {
-  constructor(container, { onExplore, onPick } = {}) {
+  constructor(container, { onExplore, onPick, onHover } = {}) {
     this.box = container;
     this.onExplore = onExplore || (() => {});
     this.onPick = onPick || (() => {});
+    this.onHover = onHover || (() => {});   // a result star under the pointer or the N/P cursor (or null)
+    this.hoverId = null;
     this.articles = [];
     this.byId = new Map();
     this.view = { k: 1, tx: 0, ty: 0 };
@@ -35,7 +37,12 @@ export class StarMap {
     this.box.append(this.svg, this.tip);
     this.listeners = [];
     this.bindInput();
-    this.resize = new ResizeObserver(() => { if (this.articles.length) this.fitAll(false); });
+    // On resize keep the answer area in view (or the whole map).
+    this.resize = new ResizeObserver(() => {
+      if (!this.articles.length) return;
+      this.fitAll(false);   // also recomputes the home view for this size
+      if (this.focusPoints) this.fitTo(this.focusPoints, false);
+    });
     this.resize.observe(this.box);
   }
 
@@ -137,12 +144,29 @@ export class StarMap {
     return this.animateTo(this.home, animate);
   }
 
-  fitTo(points) {
+  // Zoom to the question and its results, with room for the labels.
+  // Fit: back to the whole map (the Fit button and the 0 key).
+  showAll() {
+    this.focusPoints = null;
+    return this.fitAll(true);
+  }
+
+  fitTo(points, animate = true) {
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
-    const pad = 60;
-    const target = this.fitBox(Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad, this.home.k * 3.2);
-    return this.animateTo(target.k < this.home.k ? this.home : target, true);
+    const [w, h] = this.size();
+    const p = this.insets();
+    const padX = Math.min(130, w * 0.2);
+    const padY = Math.min(36, h * 0.1);
+    const x0 = Math.min(...xs); const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys); const y1 = Math.max(...ys);
+    const k = Math.min((w - p.l - p.r - 2 * padX) / Math.max(1, x1 - x0), (h - p.t - p.b - 2 * padY) / Math.max(1, y1 - y0), this.home.k * 6);
+    const target = {
+      k,
+      tx: p.l + (w - p.l - p.r - (x1 - x0) * k) / 2 - x0 * k,
+      ty: p.t + (h - p.t - p.b - (y1 - y0) * k) / 2 - y0 * k,
+    };
+    return this.animateTo(target.k < this.home.k ? this.home : target, animate);
   }
 
   flyTo(id) {
@@ -234,29 +258,30 @@ export class StarMap {
       const a = ray.star;
       placed.push({ x0: a.sx - a.r - 1, y0: a.sy - a.r - 1, x1: a.sx + a.r + 1, y1: a.sy + a.r + 1 });
     }
+    const free = (box) => box.x0 > 2 && box.x1 < w - 2 && box.y0 > 2 && box.y1 < h - 2
+      && !placed.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1));
+    const ring = (a, d) => [[a.sx + a.r + d, a.sy + 4, "start"], [a.sx - a.r - d, a.sy + 4, "end"],
+      [a.sx, a.sy - a.r - d - 1, "middle"], [a.sx, a.sy + a.r + d + 9, "middle"],
+      [a.sx + a.r + d - 2, a.sy - a.r - d + 2, "start"], [a.sx - a.r - d + 2, a.sy - a.r - d + 2, "end"],
+      [a.sx + a.r + d - 2, a.sy + a.r + d + 7, "start"], [a.sx - a.r - d + 2, a.sy + a.r + d + 7, "end"]];
+    // Close to the star first, then a little further out.
+    const spots = (a, lw) => [...ring(a, 5), ...ring(a, 16), ...ring(a, 28)]
+      .map(([x, y, anchor]) => {
+        const x0 = anchor === "start" ? x : anchor === "end" ? x - lw : x - lw / 2;
+        return { x, y, anchor, box: { x0, y0: y - 11, x1: x0 + lw, y1: y + 3 } };
+      });
+    // Nearest first: the full label where it fits, else only the number,
+    // else the number anyway (never an unlabelled result).
     for (const label of this.labels) {
       const a = label.star;
-      const lw = label.width;
-      let spot = null;
-      for (const [x, y, anchor] of [[a.sx + a.r + 6, a.sy + 4, "start"], [a.sx - a.r - 6, a.sy + 4, "end"],
-        [a.sx, a.sy - a.r - 7, "middle"], [a.sx, a.sy + a.r + 15, "middle"]]) {
-        const x0 = anchor === "start" ? x : anchor === "end" ? x - lw : x - lw / 2;
-        const box = { x0, y0: y - 12, x1: x0 + lw, y1: y + 3 };
-        const inside = box.x0 > 2 && box.x1 < w - 2 && box.y0 > 2 && box.y1 < h - 2;
-        if (inside && !placed.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1))) {
-          spot = { x, y, anchor, box };
-          break;
-        }
-      }
-      if (spot) {
-        placed.push(spot.box);
-        label.node.setAttribute("x", spot.x);
-        label.node.setAttribute("y", spot.y);
-        label.node.setAttribute("text-anchor", spot.anchor);
-        label.node.style.display = "";
-      } else {
-        label.node.style.display = "none";
-      }
+      let short = false;
+      let spot = spots(a, label.width).slice(0, 8).find((sp) => free(sp.box));
+      if (!spot) { short = true; spot = spots(a, label.numWidth).find((sp) => free(sp.box)) || spots(a, label.numWidth)[0]; }
+      placed.push(spot.box);
+      label.node.classList.toggle("is-short", short);
+      label.node.setAttribute("x", spot.x);
+      label.node.setAttribute("y", spot.y);
+      label.node.setAttribute("text-anchor", spot.anchor);
     }
   }
 
@@ -270,6 +295,8 @@ export class StarMap {
     this.rays = [];
     this.labels = [];
     this.cursor = -1;
+    this.hoverId = null;
+    this.focusPoints = null;
     this.box.removeAttribute("data-animating");
   }
 
@@ -300,20 +327,25 @@ export class StarMap {
       const node = svg("line", { class: `ray is-${r.kind}` });
       this.gRays.append(node);
       this.rays.push({ node, star, p: 0, id: r.id });
-      if (!seen.has(r.id) && this.labels.length < 7) {
+      if (!seen.has(r.id)) {
         seen.add(r.id);
-        const t = svg("text", { class: "ray-label is-waiting" },
-          svg("tspan", { class: "t", text: star.title }), svg("tspan", { class: "d", text: `  ${r.text}` }));
+        const num = svg("tspan", { class: "n", text: String(r.num).padStart(2, "0") });
+        const t = svg("text", { class: "ray-label is-waiting", "data-id": r.id },
+          num, svg("tspan", { class: "t", text: ` ${star.title}` }), svg("tspan", { class: "d", text: `  ${r.text}` }));
         this.gLabels.append(t);
-        this.labels.push({ node: t, star, id: r.id });
+        this.labels.push({ node: t, num, star, id: r.id });
       }
     }
     // Measure while displayed (a hidden label measures 0), then place.
     this.query.textWidth = text.getComputedTextLength();
-    for (const l of this.labels) l.width = l.node.getComputedTextLength() || l.star.title.length * 7 + 50;
+    for (const l of this.labels) {
+      l.width = l.node.getComputedTextLength() || l.star.title.length * 7 + 70;
+      l.numWidth = l.num.getComputedTextLength() || 16;
+    }
     this.render();
     this.box.setAttribute("data-animating", "true");
-    await this.fitTo([[wx, wy], ...stars.map((a) => [a.wx, a.wy])]);
+    this.focusPoints = [[wx, wy], ...stars.map((a) => [a.wx, a.wy])];
+    await this.fitTo(this.focusPoints);
     if (token !== this.token) return false;
     const done = await this.drawRays(token);
     if (token === this.token) this.box.removeAttribute("data-animating");
@@ -359,11 +391,13 @@ export class StarMap {
     });
   }
 
-  highlight(id) {
+  // tip = false: only the star, its line and label (the list shows the passage).
+  highlight(id, tip = true) {
     for (const a of this.articles) a.node.classList.toggle("is-hot", a.id === id);
     for (const ray of this.rays) ray.node.classList.toggle("is-hot", ray.id === id);
+    for (const l of this.labels) l.node.classList.toggle("is-hot", l.id === id);
     const a = this.byId.get(id);
-    if (a) this.showTip(a); else this.hideTip();
+    if (a && tip) this.showTip(a); else this.hideTip();
   }
 
   // ---------- tooltip ----------
@@ -415,7 +449,9 @@ export class StarMap {
       const p = local(e);
       if (!this.pointers.has(e.pointerId)) {
         const a = this.nearest(p[0], p[1]);
-        if (a) this.showTip(a); else this.hideTip();
+        const isResult = a && this.labels.some((l) => l.id === a.id);
+        if (isResult) this.hover(a.id);
+        else { if (this.hoverId !== null) this.hover(null); if (a) this.showTip(a); else this.hideTip(); }
         return;
       }
       const prev = this.pointers.get(e.pointerId);
@@ -441,7 +477,7 @@ export class StarMap {
     };
     this.on(box, "pointerup", end);
     this.on(box, "pointercancel", end);
-    this.on(box, "pointerleave", () => { if (!this.pointers.size) this.hideTip(); });
+    this.on(box, "pointerleave", () => { if (!this.pointers.size) { this.hideTip(); if (this.hoverId !== null) this.hover(null); } });
     // Ctrl/Cmd + wheel and trackpad pinch zoom; a plain wheel does nothing,
     // so the panels keep their own scrolling.
     this.on(box, "wheel", (e) => {
@@ -460,8 +496,8 @@ export class StarMap {
         ArrowLeft: () => this.panBy(60, 0), ArrowRight: () => this.panBy(-60, 0),
         ArrowUp: () => this.panBy(0, 60), ArrowDown: () => this.panBy(0, -60),
         "+": () => this.zoomAt(1.4, w / 2, h / 2), "=": () => this.zoomAt(1.4, w / 2, h / 2),
-        "-": () => this.zoomAt(1 / 1.4, w / 2, h / 2), 0: () => this.fitAll(true),
-        n: () => this.step(1), p: () => this.step(-1), Escape: () => this.highlight(null),
+        "-": () => this.zoomAt(1 / 1.4, w / 2, h / 2), 0: () => this.showAll(),
+        n: () => this.step(1), p: () => this.step(-1), Escape: () => this.hover(null),
       };
       const action = keys[e.key];
       if (action) { e.preventDefault(); action(); }
@@ -472,6 +508,14 @@ export class StarMap {
   step(direction) {
     const ids = this.labels.length ? this.labels.map((l) => l.id) : this.articles.map((a) => a.id);
     this.cursor = (this.cursor + direction + ids.length) % ids.length;
-    this.highlight(ids[this.cursor]);
+    if (this.labels.length) this.hover(ids[this.cursor]); else this.highlight(ids[this.cursor]);
+  }
+
+  // Highlight a result star and tell the list (two-way link with the results).
+  hover(id) {
+    if (id === this.hoverId) return;
+    this.hoverId = id;
+    this.highlight(id);
+    this.onHover(id);
   }
 }
