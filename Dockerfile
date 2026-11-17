@@ -29,6 +29,7 @@ SentenceTransformer(MODEL_NAME, device='cpu')"
 
 COPY src/ src/
 COPY results/ results/
+COPY data/evaluation_questions.json data/
 
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1

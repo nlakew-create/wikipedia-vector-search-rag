@@ -210,6 +210,8 @@ SELECT
     c.chunk_index,
     a.title,
     a.url,
+    a.word_count,
+    a.last_edited,
     c.content,
     MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score
 FROM chunks AS c

@@ -7,7 +7,8 @@
 .pytest_cache
 **/__pycache__
 **/.DS_Store
-data/
+data/*
+!data/evaluation_questions.json
 docs/
 tests/
 sql/

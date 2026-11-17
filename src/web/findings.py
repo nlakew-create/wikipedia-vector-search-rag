@@ -149,6 +149,44 @@ def cutoff(results):
         return None
 
 
+def transactions(results):
+    """The recorded output of src/demo_transactions.py as replay steps.
+
+    A line at column 0 starting with a number opens a part ("1. INSERT
+    ..."); each line indented by two spaces is a step; deeper lines are
+    that step's details. Nothing is run: the web app only replays what
+    the script printed when it ran against the database."""
+    path = Path(results) / "demo_transactions.txt"
+    if not path.exists():
+        return None
+    intro, steps, part = [], [], None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        text = line.strip()
+        if indent == 0 and re.match(r"\d+\.", text):
+            part = text
+        elif indent == 0:
+            (steps[-1]["lines"] if part and steps else intro).append(text)
+        elif indent == 2 and part:
+            steps.append({"part": part, "title": text, "lines": []})
+        elif steps:
+            steps[-1]["lines"].append(text)
+    return {"source": "results/demo_transactions.txt", "intro": intro,
+            "steps": steps}
+
+
+def questions(path):
+    """The evaluation questions, without their answer labels."""
+    path = Path(path)
+    if not path.exists():
+        return []
+    keep = ("id", "type", "question", "filters", "expected_articles")
+    return [{k: q[k] for k in keep if k in q}
+            for q in json.loads(path.read_text(encoding="utf-8"))]
+
+
 def staleness(env, live):
     """Do the results describe the live database? Exact when the results
     store a data_version (newer runs of evaluate_search.py); otherwise

@@ -105,6 +105,11 @@ class Config:
         self.allowed_hosts = ["localhost", "127.0.0.1", "[::1]"] + [
             h.strip() for h in env.get("APP_ALLOWED_HOSTS", "").split(",")
             if h.strip()]
+        self.questions_file = Path(env.get(
+            "APP_QUESTIONS_FILE",
+            SRC.parent / "data" / "evaluation_questions.json"))
+        # Index Lab sliders: their own, looser limit (each call is small).
+        self.lab_limit = int(env.get("APP_LAB_LIMIT", "120"))
         self.results_dir = Path(env.get("APP_RESULTS_DIR",
                                         SRC.parent / "results"))
 
@@ -249,6 +254,8 @@ def result_row(rank, row, mode):
            "article_id": row.get("article_id"),
            "chunk_index": row.get("chunk_index"),
            "title": row["title"], "url": row.get("url"),
+           "word_count": row.get("word_count"),
+           "last_edited": row.get("last_edited"),
            "content": row.get("content", "")}
     if "more_passages" in row:
         out["more_passages"] = row["more_passages"]
@@ -269,6 +276,7 @@ def create_app(config=None, connect=None, embed=None):
     limiter = RateLimiter(config.rate_limit, config.rate_window)
     preview_limiter = RateLimiter(config.preview_limit, config.rate_window)
     ready_limiter = RateLimiter(config.ready_limit, config.rate_window)
+    lab_limiter = RateLimiter(config.lab_limit, config.rate_window)
     cache_locks = defaultdict(threading.Lock)
     star_map = StarMap() if STAR_MAP.exists() else None
     embed_lock = threading.Lock()
@@ -286,7 +294,23 @@ def create_app(config=None, connect=None, embed=None):
             return search.embed(question)
 
     connect = connect or default_connect
-    embed = embed or default_embed
+    raw_embed = embed or default_embed
+    embeddings = OrderedDict()
+    embeddings_lock = threading.Lock()
+
+    def embed(question):
+        """The question's vector, from a small cache: sliders send the
+        same question again and again."""
+        with embeddings_lock:
+            if question in embeddings:
+                embeddings.move_to_end(question)
+                return embeddings[question]
+        vector = raw_embed(question)
+        with embeddings_lock:
+            embeddings[question] = vector
+            while len(embeddings) > 64:
+                embeddings.popitem(last=False)
+        return vector
 
     def check_account():
         """Refuse to start with a database account that can write."""
@@ -396,9 +420,11 @@ def create_app(config=None, connect=None, embed=None):
 
     # ----- pages -------------------------------------------------------
 
-    @app.get("/", include_in_schema=False)
-    async def page_search():
-        return FileResponse(STATIC / "index.html")
+    # One app shell for every screen; the page's own router shows the
+    # screen for the path.
+    for screen in ("/", "/explore", "/compare", "/lab", "/expeditions"):
+        app.add_api_route(screen, lambda: FileResponse(STATIC / "app.html"),
+                          include_in_schema=False)
 
     @app.get("/findings", include_in_schema=False)
     async def page_findings():
@@ -740,6 +766,144 @@ def create_app(config=None, connect=None, embed=None):
                            "The database is not reachable.")
         return {"filters": {k: plain(v) for k, v in filters.items()},
                 "articles": ids, "count": len(ids)}
+
+    # ----- Index Lab --------------------------------------------------
+
+    def check_lab_limit(request):
+        wait = lab_limiter.check(client_ip(request))
+        if wait:
+            raise ApiError(429, "rate_limited",
+                           f"Too many lab requests. Try again in {wait} s.",
+                           {"Retry-After": str(wait)})
+
+    def lab_question(q):
+        question = q.strip()
+        if not question:
+            raise ApiError(422, "invalid_input", "Enter a question.")
+        if len(question) > config.max_question:
+            raise ApiError(422, "invalid_input", f"The question is longer "
+                           f"than {config.max_question} characters.")
+        return question
+
+    async def run_lab(work, *args):
+        deadline = Deadline(config.timeout)
+
+        def guarded():
+            gate.enter(deadline)
+            try:
+                return work(deadline, *args)
+            finally:
+                gate.leave()
+        try:
+            return await asyncio.wait_for(run_in_threadpool(guarded),
+                                          timeout=max(0.001, deadline.remaining()))
+        except (asyncio.TimeoutError, DeadlineExceeded):
+            raise ApiError(504, "timeout", "The lab measurement took too long.")
+        except Busy:
+            raise ApiError(503, "busy", "The server is busy. Try again in a "
+                           "moment.", {"Retry-After": "1"})
+        except pymysql.err.MySQLError:
+            log.exception("lab")
+            raise ApiError(503, "database_unavailable",
+                           "The database is not reachable.")
+
+    def timed(cursor, deadline, sql, params, repeats):
+        """Median time of `repeats` runs, and the rows of the last one."""
+        times, rows = [], []
+        for _ in range(repeats):
+            statement_budget(cursor, deadline, "lab")
+            start = perf_counter()
+            cursor.execute(sql, params)
+            rows = cursor.fetchall()
+            times.append((perf_counter() - start) * 1000)
+        return round(sorted(times)[len(times) // 2], 3), rows
+
+    def measure_ef(deadline, question, ef, k):
+        vector = embed(question)
+        connection = connect()
+        try:
+            with connection.cursor() as cursor:
+                # Per session only: other searches keep EF_SEARCH.
+                cursor.execute("SET SESSION mhnsw_ef_search = %s", (ef,))
+                hnsw_ms, hnsw = timed(cursor, deadline,
+                                      *search.build_fast_query(vector, k), 3)
+                exact_ms, exact = timed(cursor, deadline,
+                                        *search.build_query(vector, k, exact=True), 3)
+        finally:
+            connection.close()
+        found = {r["chunk_id"] for r in hnsw}
+        brief = lambda rows: [{"chunk_id": r["chunk_id"], "title": r["title"]} for r in rows]  # noqa: E731
+        return {"ef_search": ef, "k": k, "repeats": 3,
+                "recall": round(len(found & {r["chunk_id"] for r in exact})
+                                / max(1, len(exact)), 4),
+                "hnsw_ms": hnsw_ms, "exact_ms": exact_ms,
+                "hnsw": brief(hnsw), "exact": brief(exact),
+                "missed": brief([r for r in exact if r["chunk_id"] not in found])}
+
+    @app.get("/api/lab/ef")
+    async def api_lab_ef(request: Request,
+                         q: str = Query(..., max_length=2000),
+                         ef: int = Query(40, ge=10, le=400),
+                         k: int = Query(10, ge=1, le=50)):
+        """Recall of the vector index against exact search, and both
+        latencies (median of 3), for one question at one ef_search."""
+        question = lab_question(q)
+        check_lab_limit(request)
+        result = await run_lab(measure_ef, question, ef, k)
+        return {**result, "data_version": await live_version_id()}
+
+    def explain_plan(deadline, question, k, min_words):
+        vector = embed(question)
+        sql, params = search.build_query(vector, k, min_words=min_words)
+        connection = connect()
+        try:
+            with connection.cursor() as cursor:
+                statement_budget(cursor, deadline, "plan")
+                cursor.execute("EXPLAIN " + sql, params)
+                explain = instrument.explain_rows(cursor.fetchall())
+                statement_budget(cursor, deadline, "count")
+                cursor.execute(
+                    "SELECT COUNT(DISTINCT a.id) AS articles, COUNT(*) AS chunks "
+                    "FROM chunks AS c JOIN articles AS a ON a.id = c.article_id "
+                    "WHERE a.word_count >= %s", (min_words,))
+                counts = cursor.fetchone()
+                ms, rows = timed(cursor, deadline, sql, params, 1)
+        finally:
+            connection.close()
+        uses_index = any(r["vector_index"] for r in explain)
+        return {"k": k, "min_words": min_words, "uses_index": uses_index,
+                "path": "filtered_index" if uses_index else "filtered_exact",
+                "articles": int(counts["articles"]), "chunks": int(counts["chunks"]),
+                "rows": len(rows), "ms": ms, "explain": explain,
+                "sql": sql.strip()}
+
+    @app.get("/api/lab/plan")
+    async def api_lab_plan(request: Request,
+                           q: str = Query(..., max_length=2000),
+                           k: int = Query(10, ge=1, le=50),
+                           min_words: int = Query(0, ge=0, le=100_000)):
+        """The real query plan of a filtered vector search: does MariaDB
+        use the vector index, or scan the matching chunks exactly?"""
+        question = lab_question(q)
+        check_lab_limit(request)
+        return await run_lab(explain_plan, question, k, min_words)
+
+    @app.get("/api/lab/transactions")
+    async def api_lab_transactions():
+        """The recorded run of src/demo_transactions.py, for replay. The
+        web app never writes to the database."""
+        data = await run_in_threadpool(findings.transactions, config.results_dir)
+        if data is None:
+            raise ApiError(404, "not_recorded",
+                           "results/demo_transactions.txt is missing.")
+        return data
+
+    @app.get("/api/questions")
+    async def api_questions():
+        """The evaluation questions (without answer labels)."""
+        return {"questions": await run_in_threadpool(
+            cached, "questions", 300,
+            lambda: findings.questions(config.questions_file))}
 
     def load_map():
         connection = connect()
