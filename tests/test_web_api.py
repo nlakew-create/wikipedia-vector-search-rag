@@ -283,3 +283,49 @@ def test_f17_analyze_is_labelled_a_separate_run_and_nothing_is_subtracted():
     assert statement["analyze"]["separate_run"] is True
     text = str(d).lower()
     assert "network" not in text
+
+
+# ---------- F18/F19: weak-match flag and a non-English hint ----------
+
+def far_rows():
+    from webfakes import chunk_row
+    return [chunk_row(9, 20, "Eros", 0.45)]
+
+
+def test_f18_weak_match_when_the_best_distance_is_past_the_cutoff():
+    db = FakeDB().on(lambda s: "VEC_DISTANCE_COSINE" in s and not s.startswith(("EXPLAIN", "ANALYZE")),
+                     lambda s, p: far_rows())
+    c, _ = client(db=db)
+    rel = c.get("/api/search", params={"q": "Who walked on Mars?"}).json()["relevance"]
+    assert rel["weak_match"] is True
+    assert rel["best_distance"] == pytest.approx(0.45)
+    assert 0.3 < rel["cutoff"] < 0.4          # results/environment.json
+    assert "not a reliable" in rel["note"]
+
+
+def test_f18_close_match_is_not_weak():
+    c, _ = client()
+    rel = c.get("/api/search", params={"q": "ocean moons"}).json()["relevance"]
+    assert rel["weak_match"] is False
+
+
+def test_f18_no_flag_without_a_distance():
+    c, _ = client()
+    rel = c.get("/api/search", params={"q": "ocean moons", "mode": "keyword"}).json()["relevance"]
+    assert rel["weak_match"] is None
+
+
+@pytest.mark.parametrize("question, flagged", [
+    ("Which moon has an ocean under its ice?", False),
+    ("black hole merger gravitational waves", False),
+    ("jupiter saturn uranus neptune", False),
+    ("Welcher Mond hat einen Ozean unter dem Eis?", True),
+    ("Quelle est la plus grande lune de Jupiter ?", True),
+    ("¿Qué luna tiene un océano bajo el hielo?", True),
+    ("Какая луна самая большая?", True),
+    ("木星最大的卫星是哪个", True),
+])
+def test_f19_language_hint(question, flagged):
+    c, _ = client()
+    hint = c.get("/api/search", params={"q": question, "mode": "keyword"}).json()["language_hint"]
+    assert hint["likely_non_english"] is flagged

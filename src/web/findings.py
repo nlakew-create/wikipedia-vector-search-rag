@@ -136,6 +136,19 @@ def _repro(results):
     return bugs
 
 
+def cutoff(results):
+    """The distance cut-off from the evaluation, with how many
+    unanswerable questions it let through: {value, passed, of}, or None."""
+    path = Path(results) / "environment.json"
+    try:
+        u = json.loads(path.read_text(encoding="utf-8"))["unanswerable"]
+        passed = len(u["unanswerable_not_rejected"])
+        return {"value": float(u["cutoff_keeping_all_answerable"]),
+                "passed": passed, "of": passed + int(u["unanswerable_rejected"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def load(results):
     """Everything the findings page needs, from the files in results/."""
     results = Path(results)

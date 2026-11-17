@@ -58,7 +58,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 
 import search  # noqa: E402
-from web import findings, instrument, safety  # noqa: E402
+from web import findings, hints, instrument, safety  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 STAR_MAP = STATIC / "data" / "star_map.json"
@@ -227,6 +227,7 @@ def create_app(config=None, connect=None, embed=None):
     star_map = StarMap() if STAR_MAP.exists() else None
     embed_lock = threading.Lock()
     gate = Gate(config.max_concurrent, config.max_queue)
+    cutoff = findings.cutoff(config.results_dir)
     cache = {}
 
     def default_connect():
@@ -523,6 +524,8 @@ def create_app(config=None, connect=None, embed=None):
             # (None without filters).
             "map_point": point,
             "filter_matches": matches,
+            "relevance": hints.relevance(runs, cutoff),
+            "language_hint": hints.language_hint(question),
         }
         if mode == "compare":
             seen = defaultdict(list)
