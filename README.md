@@ -743,10 +743,12 @@ with code 1 if any search comes back short.
 ### Tests
 
 pytest is not in `requirements.txt`. Install it with
-`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 23 unit
-tests. They cover chunking and every SQL builder: each filter, combined filters,
+`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 86 unit
+tests. 23 cover chunking and every SQL builder: each filter, combined filters,
 rejected unknown filters, placeholders matching parameters, the fast path and hybrid
-search.
+search. 63 test the web API with a fake database and a fake embedding
+([`tests/webfakes.py`](tests/webfakes.py)): input checks, every mode, rate limits,
+time limits, the read-only account check, error answers and the data version.
 
 With a MariaDB test database, pytest also runs 8 integration tests
 ([`tests/test_integration.py`](tests/test_integration.py)). They load the schema,
@@ -767,7 +769,7 @@ TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
 docker rm -f wikitest
 ```
 
-CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 31 tests on
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 94 tests on
 every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
 
 ## Environment

@@ -3,12 +3,12 @@ No MariaDB and no model needed; CI runs them (requirements-test.txt)."""
 
 import pymysql
 import pytest
+# Not importorskip: if CI lacks a package, these tests must fail, not
+# silently skip (requirements-test.txt installs them).
+from fastapi.testclient import TestClient
 
-pytest.importorskip("fastapi")
-from fastapi.testclient import TestClient  # noqa: E402
-
-from webfakes import FIXTURES, FakeDB, fake_embed, make_app  # noqa: E402
-from web import instrument  # noqa: E402
+from webfakes import FIXTURES, FakeDB, fake_embed, make_app
+from web import instrument
 
 BASE = "http://localhost"
 
