@@ -1,0 +1,4 @@
+# The web interface (src/web/), on top of requirements.txt.
+# python -m pip install -r requirements.txt -r requirements-web.txt
+fastapi==0.163.1
+uvicorn==0.54.0

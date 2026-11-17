@@ -1,0 +1,394 @@
+"""The web interface: the same search as src/search.py, in a browser.
+
+Run it with Docker (see README, "Web interface") or locally:
+
+    uvicorn --app-dir src web.app:app --port 8000
+
+Every SQL statement comes from search.py; this file only validates input,
+runs the search through search.run_search(), and adds the evidence the
+page shows (timings, EXPLAIN, ANALYZE). Settings come from environment
+variables (database settings: the same ones as db.py):
+
+    APP_RATE_LIMIT          searches per client IP per window (30)
+    APP_RATE_WINDOW_S       the window in seconds (60)
+    APP_REQUEST_TIMEOUT_S   time limit per search, also sent to MariaDB as
+                            max_statement_time (10)
+    APP_MAX_QUESTION_CHARS  longest question accepted (300)
+    APP_ANALYZE             1 = also run ANALYZE FORMAT=JSON for the
+                            per-stage split inside MariaDB (1)
+    APP_PRELOAD_MODEL       1 = load the embedding model at startup (1)
+    APP_TRUST_PROXY         1 = take the client IP from X-Forwarded-For (0)
+    APP_RESULTS_DIR         where the findings page reads results (results/)
+"""
+
+import asyncio
+import logging
+import os
+import sys
+import threading
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+from time import perf_counter
+from typing import Literal, Optional
+
+SRC = Path(__file__).resolve().parent.parent
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+import pymysql  # noqa: E402
+from fastapi import FastAPI, Query, Request  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+from starlette.concurrency import run_in_threadpool  # noqa: E402
+
+import search  # noqa: E402
+from web import findings, instrument  # noqa: E402
+
+STATIC = Path(__file__).resolve().parent / "static"
+log = logging.getLogger("web")
+
+
+class Config:
+    def __init__(self, env=None):
+        env = os.environ if env is None else env
+        self.rate_limit = int(env.get("APP_RATE_LIMIT", "30"))
+        self.rate_window = float(env.get("APP_RATE_WINDOW_S", "60"))
+        self.timeout = float(env.get("APP_REQUEST_TIMEOUT_S", "10"))
+        self.max_question = int(env.get("APP_MAX_QUESTION_CHARS", "300"))
+        self.analyze = env.get("APP_ANALYZE", "1") != "0"
+        self.preload_model = env.get("APP_PRELOAD_MODEL", "1") != "0"
+        self.trust_proxy = env.get("APP_TRUST_PROXY", "0") == "1"
+        self.results_dir = Path(env.get("APP_RESULTS_DIR",
+                                        SRC.parent / "results"))
+
+
+class RateLimiter:
+    """Sliding window per client: at most `limit` hits per `window` s."""
+
+    def __init__(self, limit, window, clock=time.monotonic):
+        self.limit, self.window, self.clock = limit, window, clock
+        self.hits = defaultdict(deque)
+        self.lock = threading.Lock()
+
+    def check(self, key):
+        """Return 0 if allowed, else the seconds to wait."""
+        now = self.clock()
+        with self.lock:
+            hits = self.hits[key]
+            while hits and hits[0] <= now - self.window:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return max(1, int(hits[0] + self.window - now + 0.999))
+            hits.append(now)
+            if len(self.hits) > 10_000:  # forget idle clients
+                for k in [k for k, v in self.hits.items() if not v]:
+                    del self.hits[k]
+            return 0
+
+
+class ApiError(Exception):
+    def __init__(self, status, code, message, headers=None):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+        self.headers = headers or {}
+
+
+def plain(value):
+    """A value from a MariaDB row as JSON."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, bytes):
+        return f"<{len(value)} bytes>"
+    return value
+
+
+def result_row(rank, row, mode):
+    out = {"rank": rank, "chunk_id": row["chunk_id"],
+           "article_id": row.get("article_id"),
+           "chunk_index": row.get("chunk_index"),
+           "title": row["title"], "url": row.get("url"),
+           "content": row.get("content", "")}
+    if mode == "vector":
+        out["distance"] = float(row["distance"])
+    elif mode == "keyword":
+        out["score"] = float(row["score"])
+    else:
+        out["rrf_score"] = float(row["rrf_score"])
+        out["vector_rank"] = row.get("vector_rank")
+        out["keyword_rank"] = row.get("keyword_rank")
+    return {k: plain(v) for k, v in out.items()}
+
+
+def create_app(config=None, connect=None, embed=None):
+    """Build the app. Tests pass their own connect/embed (no DB, no model)."""
+    config = config or Config()
+    limiter = RateLimiter(config.rate_limit, config.rate_window)
+    embed_lock = threading.Lock()
+    cache = {}
+
+    def default_connect():
+        return search.connect_for_search(
+            statement_timeout=config.timeout,
+            cursorclass=pymysql.cursors.DictCursor)
+
+    def default_embed(question):
+        with embed_lock:  # one model, shared by all requests
+            return search.embed(question)
+
+    connect = connect or default_connect
+    embed = embed or default_embed
+
+    @asynccontextmanager
+    async def lifespan(app):
+        if config.preload_model:
+            start = perf_counter()
+            await run_in_threadpool(embed, "warm up")
+            log.warning("Embedding model loaded in %.1f s",
+                        perf_counter() - start)
+        yield
+
+    app = FastAPI(title="Wikipedia astronomy search", docs_url=None,
+                  redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.config = config
+    app.state.limiter = limiter
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; img-src 'self' data:; "
+            "style-src 'self'; script-src 'self'; font-src 'self'; "
+            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        return response
+
+    @app.exception_handler(ApiError)
+    async def api_error(request, error):
+        return JSONResponse(status_code=error.status, headers=error.headers,
+                            content={"error": {"code": error.code,
+                                               "message": error.message}})
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, error):
+        fields = []
+        for e in error.errors():
+            where = ".".join(str(p) for p in e["loc"] if p != "query")
+            fields.append({"field": where, "message": e["msg"]})
+        message = "; ".join(f"{f['field']}: {f['message']}" for f in fields)
+        return JSONResponse(status_code=422, content={"error": {
+            "code": "invalid_input", "message": message, "fields": fields}})
+
+    def client_ip(request):
+        if config.trust_proxy:
+            forwarded = request.headers.get("x-forwarded-for", "")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
+        return request.client.host if request.client else "unknown"
+
+    # ----- pages -------------------------------------------------------
+
+    @app.get("/", include_in_schema=False)
+    async def page_search():
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/findings", include_in_schema=False)
+    async def page_findings():
+        return FileResponse(STATIC / "findings.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    # ----- API ---------------------------------------------------------
+
+    def run_mode(cursor, mode, question, vector, limit, filters):
+        rows, steps = search.run_search(cursor, mode, question, vector,
+                                        limit, **filters)
+        statements = []
+        for step in steps:
+            cursor.execute("EXPLAIN " + step["sql"], step["params"])
+            explain = instrument.explain_rows(cursor.fetchall())
+            split = None
+            if config.analyze:
+                cursor.execute("ANALYZE FORMAT=JSON " + step["sql"],
+                               step["params"])
+                split = instrument.server_split(
+                    next(iter(cursor.fetchone().values())))
+            statements.append({
+                "role": step["role"], "sql": step["sql"].strip(),
+                "params": [plain(p) for p in search.shown_params(
+                    step["params"])],
+                "ms": round(step["ms"], 3), "rows": step["rows"],
+                "explain": explain, "server": split})
+        path = instrument.choose_path(mode, search.has_filters(filters),
+                                      statements[0]["explain"], steps)
+        path["lookup_label"] = instrument.lookup_label(mode, path["key"])
+        return {
+            "mode": mode, "path": path, "statements": statements,
+            "sql_ms": round(sum(s["ms"] for s in statements), 3),
+            "rows_returned": len(rows),
+            "chunk_rows_read": sum((s["server"] or {}).get(
+                "chunk_rows_read", 0) for s in statements) or None,
+            "results": [result_row(i, r, mode)
+                        for i, r in enumerate(rows, start=1)],
+        }
+
+    def do_search(question, mode, limit, filters):
+        modes = list(search.MODES) if mode == "compare" else [mode]
+        vector, embed_ms = None, 0.0
+        if any(m != "keyword" for m in modes):
+            start = perf_counter()
+            vector = embed(question)
+            embed_ms = (perf_counter() - start) * 1000
+        connection = connect()
+        try:
+            with connection.cursor() as cursor:
+                runs = {}
+                for m in modes:
+                    run = run_mode(cursor, m, question, vector, limit,
+                                   filters)
+                    run["embed_ms"] = round(embed_ms, 3) if m != "keyword" \
+                        else 0.0
+                    run["total_ms"] = round(run["embed_ms"] + run["sql_ms"],
+                                            3)
+                    runs[m] = run
+        finally:
+            connection.close()
+        return runs
+
+    @app.get("/api/search")
+    async def api_search(
+            request: Request,
+            q: str = Query(..., max_length=2000),
+            category: Optional[str] = Query(None, max_length=512),
+            min_words: Optional[int] = Query(None, ge=0, le=10_000_000),
+            edited_after: Optional[date] = None,
+            linked_from: Optional[str] = Query(None, max_length=512),
+            limit: int = Query(10, ge=1, le=50),
+            mode: Literal["vector", "keyword", "hybrid", "compare"] = "vector"):
+        question = q.strip()
+        if not question:
+            raise ApiError(422, "invalid_input", "Enter a question.")
+        if len(question) > config.max_question:
+            raise ApiError(422, "invalid_input",
+                           f"The question is longer than "
+                           f"{config.max_question} characters.")
+        wait = limiter.check(client_ip(request))
+        if wait:
+            raise ApiError(429, "rate_limited",
+                           f"Too many searches. Try again in {wait} s.",
+                           {"Retry-After": str(wait)})
+        filters = dict(category=category or None, min_words=min_words,
+                       edited_after=edited_after,
+                       linked_from=(linked_from or "").strip() or None)
+        start = perf_counter()
+        try:
+            runs = await asyncio.wait_for(
+                run_in_threadpool(do_search, question, mode, limit, filters),
+                timeout=config.timeout)
+        except asyncio.TimeoutError:
+            raise ApiError(504, "timeout",
+                           f"The search took longer than {config.timeout:g} s.")
+        except ValueError as error:  # e.g. too many tokens for the model
+            raise ApiError(422, "invalid_input", str(error))
+        except pymysql.err.OperationalError as error:
+            if error.args and error.args[0] == 1969:  # max_statement_time
+                raise ApiError(504, "timeout", "MariaDB stopped the "
+                               "statement at max_statement_time.")
+            log.exception("database unavailable")
+            raise ApiError(503, "database_unavailable",
+                           "The database is not reachable.")
+        except pymysql.err.MySQLError:
+            log.exception("database error")
+            raise ApiError(500, "database_error",
+                           "The database returned an error.")
+
+        response = {
+            "question": question, "mode": mode, "limit": limit,
+            "filters": {k: plain(v) for k, v in filters.items()},
+            "ef_search": search.EF_SEARCH,
+            "request_ms": round((perf_counter() - start) * 1000, 3),
+            "runs": runs,
+        }
+        if mode == "compare":
+            seen = defaultdict(list)
+            for m, run in runs.items():
+                for r in run["results"]:
+                    seen[str(r["chunk_id"])].append(m)
+            response["overlap"] = dict(seen)
+        return response
+
+    def cached(key, seconds, load):
+        hit = cache.get(key)
+        if hit and time.monotonic() - hit[0] < seconds:
+            return hit[1]
+        value = load()
+        cache[key] = (time.monotonic(), value)
+        return value
+
+    def load_catalogue():
+        connection = connect()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT category AS name, COUNT(*) AS articles "
+                    "FROM article_categories GROUP BY category "
+                    "ORDER BY articles DESC, category")
+                categories = cursor.fetchall()
+                cursor.execute("SELECT title FROM articles ORDER BY title")
+                titles = [r["title"] for r in cursor.fetchall()]
+                cursor.execute(
+                    "SELECT COUNT(*) AS articles, MIN(last_edited) AS "
+                    "first_edit, MAX(last_edited) AS last_edit, "
+                    "MIN(word_count) AS min_words, MAX(word_count) AS "
+                    "max_words, (SELECT COUNT(*) FROM chunks) AS chunks "
+                    "FROM articles")
+                stats = {k: plain(v) for k, v in cursor.fetchone().items()}
+        finally:
+            connection.close()
+        return {"categories": categories, "titles": titles, "stats": stats}
+
+    @app.get("/api/categories")
+    async def api_categories():
+        try:
+            return await run_in_threadpool(cached, "catalogue", 300,
+                                           load_catalogue)
+        except pymysql.err.MySQLError:
+            log.exception("catalogue")
+            raise ApiError(503, "database_unavailable",
+                           "The database is not reachable.")
+
+    @app.get("/api/findings")
+    async def api_findings():
+        return await run_in_threadpool(
+            cached, "findings", 60, lambda: findings.load(config.results_dir))
+
+    @app.get("/api/health")
+    async def api_health():
+        def check():
+            connection = connect()
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT VERSION() AS version")
+                    return cursor.fetchone()["version"]
+            finally:
+                connection.close()
+        try:
+            version = await asyncio.wait_for(run_in_threadpool(check),
+                                             timeout=config.timeout)
+        except Exception:  # noqa: BLE001 - any failure means "not healthy"
+            return JSONResponse(status_code=503, content={
+                "status": "unavailable", "database": None})
+        return {"status": "ok", "database": version,
+                "model": search.MODEL_NAME, "ef_search": search.EF_SEARCH}
+
+    return app
+
+
+app = create_app()
