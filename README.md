@@ -114,6 +114,27 @@ call a model.
 `docker compose stop` stops MariaDB and keeps the data in the Docker volume.
 `docker compose down -v` deletes the volume; `bash scripts/setup.sh` builds it again.
 
+### Web API
+
+`src/web/` serves the same search over HTTP. It connects as `wikireader`, a user that
+can only read (`sql/init/reader_user.sh`; for a database made before the web app, run
+`bash sql/migrations/006_reader_user.sh` once). The app refuses to start with an
+account that can write.
+
+```bash
+python -m pip install -r requirements-web.txt
+MARIADB_USER=wikireader MARIADB_PASSWORD=<your WIKIREADER_PASSWORD> python src/web/serve.py
+# http://127.0.0.1:8000
+```
+
+Start it with `src/web/serve.py`, not plain `uvicorn`: plain uvicorn believes the
+`X-Forwarded-For` header from 127.0.0.1, so anyone could reset their rate limit.
+The limits are in-memory and per process: 30 searches per minute per client address
+(a compare search counts 3), 2 searches at a time plus 4 waiting, and 10 s per search.
+With several worker processes, each one counts on its own. All settings are listed at
+the top of [`src/web/app.py`](src/web/app.py). `/api/live` says the process is up;
+`/api/ready` also checks the database.
+
 ## Architecture
 
 ```mermaid

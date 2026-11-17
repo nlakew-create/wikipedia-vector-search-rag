@@ -37,7 +37,7 @@ import os
 import sys
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from decimal import Decimal
@@ -79,6 +79,8 @@ class Config:
         self.max_concurrent = int(env.get("APP_MAX_CONCURRENT", "2"))
         self.max_queue = int(env.get("APP_MAX_QUEUE", "4"))
         self.analyze = env.get("APP_ANALYZE", "1") != "0"
+        # /api/ready touches the database, so it has its own limit.
+        self.ready_limit = int(env.get("APP_READY_LIMIT", "60"))
         self.preload_model = env.get("APP_PRELOAD_MODEL", "1") != "0"
         # Addresses of reverse proxies whose X-Forwarded-For we believe.
         # Empty (the default): the header is ignored.
@@ -91,27 +93,49 @@ class Config:
 
 
 class RateLimiter:
-    """Sliding window per client: at most `limit` hits per `window` s."""
+    """Sliding window per client: at most `limit` hits per `window` s.
 
-    def __init__(self, limit, window, clock=time.monotonic):
+    Kept in this process's memory only: with several worker processes,
+    each counts on its own. Once per window, clients with no hit inside
+    the window are dropped; at most `max_keys` clients are kept (the
+    least recently seen goes first).
+    """
+
+    def __init__(self, limit, window, clock=time.monotonic, max_keys=10_000):
         self.limit, self.window, self.clock = limit, window, clock
-        self.hits = defaultdict(deque)
+        self.max_keys = max_keys
+        self.hits = OrderedDict()
         self.lock = threading.Lock()
+        self.next_sweep = clock() + window
 
-    def check(self, key):
-        """Return 0 if allowed, else the seconds to wait."""
+    def check(self, key, weight=1):
+        """Count `weight` hits for key. Return 0 if allowed, else the
+        seconds to wait."""
+        weight = max(1, min(weight, self.limit))
         now = self.clock()
         with self.lock:
-            hits = self.hits[key]
+            if now >= self.next_sweep:
+                self.sweep(now)
+            hits = self.hits.get(key)
+            if hits is None:
+                while len(self.hits) >= self.max_keys:
+                    self.hits.popitem(last=False)
+                hits = self.hits[key] = deque()
+            else:
+                self.hits.move_to_end(key)
             while hits and hits[0] <= now - self.window:
                 hits.popleft()
-            if len(hits) >= self.limit:
-                return max(1, int(hits[0] + self.window - now + 0.999))
-            hits.append(now)
-            if len(self.hits) > 10_000:  # forget idle clients
-                for k in [k for k, v in self.hits.items() if not v]:
-                    del self.hits[k]
+            over = len(hits) + weight - self.limit
+            if over > 0:
+                return max(1, int(hits[over - 1] + self.window - now + 0.999))
+            hits.extend([now] * weight)
             return 0
+
+    def sweep(self, now):
+        cutoff = now - self.window
+        for key in [k for k, v in self.hits.items() if not v or v[-1] <= cutoff]:
+            del self.hits[key]
+        self.next_sweep = now + self.window
 
 
 class DeadlineExceeded(Exception):
@@ -226,6 +250,8 @@ def create_app(config=None, connect=None, embed=None):
     config = config or Config()
     limiter = RateLimiter(config.rate_limit, config.rate_window)
     preview_limiter = RateLimiter(config.preview_limit, config.rate_window)
+    ready_limiter = RateLimiter(config.ready_limit, config.rate_window)
+    cache_locks = defaultdict(threading.Lock)
     star_map = StarMap() if STAR_MAP.exists() else None
     embed_lock = threading.Lock()
     gate = Gate(config.max_concurrent, config.max_queue)
@@ -500,7 +526,9 @@ def create_app(config=None, connect=None, embed=None):
             raise ApiError(422, "invalid_input",
                            f"The question is longer than "
                            f"{config.max_question} characters.")
-        wait = limiter.check(client_ip(request))
+        # Compare runs three searches, so it counts three.
+        wait = limiter.check(client_ip(request),
+                             weight=3 if mode == "compare" else 1)
         if wait:
             raise ApiError(429, "rate_limited",
                            f"Too many searches. Try again in {wait} s.",
@@ -561,12 +589,33 @@ def create_app(config=None, connect=None, embed=None):
         return response
 
     def cached(key, seconds, load):
-        hit = cache.get(key)
-        if hit and time.monotonic() - hit[0] < seconds:
+        """Cache with one loader at a time per key: requests that arrive
+        while it loads wait for that result instead of loading again."""
+        def fresh():
+            hit = cache.get(key)
+            return hit if hit and time.monotonic() - hit[0] < seconds else None
+        hit = fresh()
+        if hit:
             return hit[1]
-        value = load()
-        cache[key] = (time.monotonic(), value)
-        return value
+        with cache_locks[key]:
+            hit = fresh()
+            if hit:
+                return hit[1]
+            value = load()
+            cache[key] = (time.monotonic(), value)
+            return value
+
+    async def cached_endpoint(key, seconds, load, what):
+        try:
+            return await asyncio.wait_for(
+                run_in_threadpool(cached, key, seconds, load),
+                timeout=config.timeout)
+        except asyncio.TimeoutError:
+            raise ApiError(504, "timeout", f"Loading {what} took too long.")
+        except pymysql.err.MySQLError:
+            log.exception(what)
+            raise ApiError(503, "database_unavailable",
+                           "The database is not reachable.")
 
     def load_catalogue():
         connection = connect()
@@ -650,30 +699,41 @@ def create_app(config=None, connect=None, embed=None):
         live word counts."""
         if star_map is None:
             raise ApiError(404, "no_map", "Run src/build_star_map.py first.")
-        try:
-            return await run_in_threadpool(cached, "map", 300, load_map)
-        except pymysql.err.MySQLError:
-            log.exception("map")
-            raise ApiError(503, "database_unavailable",
-                           "The database is not reachable.")
+        return await cached_endpoint("map", 300, load_map, "the star map")
 
     @app.get("/api/categories")
     async def api_categories():
-        try:
-            return await run_in_threadpool(cached, "catalogue", 300,
-                                           load_catalogue)
-        except pymysql.err.MySQLError:
-            log.exception("catalogue")
-            raise ApiError(503, "database_unavailable",
-                           "The database is not reachable.")
+        return await cached_endpoint("catalogue", 300, load_catalogue,
+                                     "the categories")
 
     @app.get("/api/findings")
     async def api_findings():
-        return await run_in_threadpool(
-            cached, "findings", 60, lambda: findings.load(config.results_dir))
+        return await cached_endpoint(
+            "findings", 60, lambda: findings.load(config.results_dir),
+            "the findings")
 
-    @app.get("/api/health")
-    async def api_health():
+    @app.get("/api/live")
+    async def api_live():
+        """The process is up. No database, no model: cheap enough for a
+        container liveness probe."""
+        return {"status": "live"}
+
+    @app.get("/api/ready")
+    async def api_ready(request: Request):
+        """Ready to search: the database answers. Rate limited."""
+        wait = ready_limiter.check(client_ip(request))
+        if wait:
+            raise ApiError(429, "rate_limited",
+                           f"Too many checks. Try again in {wait} s.",
+                           {"Retry-After": str(wait)})
+        return await readiness()
+
+    @app.get("/api/health", include_in_schema=False)
+    async def api_health(request: Request):
+        """Old name of /api/ready, kept for the current page."""
+        return await api_ready(request)
+
+    async def readiness():
         def check():
             connection = connect()
             try:
@@ -688,7 +748,7 @@ def create_app(config=None, connect=None, embed=None):
         except Exception:  # noqa: BLE001 - any failure means "not healthy"
             return JSONResponse(status_code=503, content={
                 "status": "unavailable", "database": None})
-        return {"status": "ok", "database": version,
+        return {"status": "ready", "database": version,
                 "model": search.MODEL_NAME, "ef_search": search.EF_SEARCH}
 
     return app

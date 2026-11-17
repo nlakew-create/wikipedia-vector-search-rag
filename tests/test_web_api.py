@@ -351,3 +351,84 @@ def test_f20_without_grouping_every_passage_is_listed():
     c, _ = client()
     run = c.get("/api/search", params={"q": "x"}).json()["runs"]["vector"]
     assert len(run["results"]) == 3 and "grouped" not in run
+
+
+# ---------- F22-F24: limiter memory, compare weight, caches, health ----------
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_f22_stale_limiter_keys_are_dropped_on_a_timer():
+    from web.app import RateLimiter
+    clock = Clock()
+    limiter = RateLimiter(5, 1.0, clock=clock)
+    for i in range(20_000):
+        limiter.check(f"10.{i // 65536}.{i // 256 % 256}.{i % 256}")
+    clock.now += 2
+    limiter.check("1.1.1.1")
+    assert len(limiter.hits) == 1
+
+
+def test_f22_limiter_has_a_hard_key_cap():
+    from web.app import RateLimiter
+    limiter = RateLimiter(5, 60.0, clock=Clock(), max_keys=100)
+    for i in range(1000):
+        limiter.check(f"key-{i}")
+    assert len(limiter.hits) <= 100
+
+
+def test_f22_compare_counts_three_searches():
+    c, _ = client(APP_RATE_LIMIT=3)
+    assert c.get("/api/search", params={"q": "x", "mode": "compare"}).status_code == 200
+    assert c.get("/api/search", params={"q": "x"}).status_code == 429
+
+
+def slow_handler(seconds, rows, counter):
+    import time
+
+    def handler(sql, params):
+        counter.append(sql)
+        time.sleep(seconds)
+        return rows
+    return handler
+
+
+def test_f23_cold_cache_loads_once_for_concurrent_requests():
+    from concurrent.futures import ThreadPoolExecutor
+    calls = []
+    db = FakeDB().on(lambda s: "FROM article_categories GROUP BY" in s,
+                     slow_handler(0.3, [{"name": "Moons", "articles": 3}], calls))
+    c, _ = client(db=db)
+    with ThreadPoolExecutor(5) as pool:
+        codes = [f.result().status_code for f in [pool.submit(c.get, "/api/categories") for _ in range(5)]]
+    assert codes == [200] * 5
+    assert len(calls) == 1
+
+
+def test_f23_slow_catalogue_times_out():
+    db = FakeDB().on(lambda s: "FROM article_categories GROUP BY" in s,
+                     slow_handler(0.6, [], []))
+    c, _ = client(db=db, APP_REQUEST_TIMEOUT_S=0.2)
+    assert c.get("/api/categories").status_code == 504
+
+
+def test_f24_live_does_not_touch_the_database():
+    db = FakeDB()
+    c, _ = client(db=db)
+    r = c.get("/api/live")
+    assert r.status_code == 200 and r.json()["status"] == "live"
+    assert db.connections == 0
+
+
+def test_f24_ready_checks_the_database_and_is_rate_limited():
+    down = FakeDB().on(lambda s: s.startswith("SELECT VERSION()"),
+                       pymysql.err.OperationalError(2003, "down"))
+    c, _ = client(db=down)
+    assert c.get("/api/ready").status_code == 503
+    c, _ = client(APP_READY_LIMIT=2)
+    assert [c.get("/api/ready").status_code for _ in range(3)] == [200, 200, 429]
