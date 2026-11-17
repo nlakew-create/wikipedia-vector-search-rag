@@ -30,6 +30,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Start again after Docker Desktop restarts; `docker compose stop` still stops it.
+    restart: unless-stopped
 
   # The web interface (Dockerfile, src/web/). It connects as the read-only
   # user wikireader and starts once MariaDB is healthy. Open
