@@ -150,3 +150,53 @@ def test_f02_grant_parser(grant, unsafe):
     from web.safety import unsafe_privileges
     found = unsafe_privileges([grant])
     assert [f.split(":")[0] for f in found] == unsafe
+
+
+# ---------- F03: X-Forwarded-For must not fool the rate limiter ----------
+
+def _serve(app):
+    """Run the app on a real uvicorn server, configured like production."""
+    import socket
+    import threading
+    import time
+    import uvicorn
+    from web import serve
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(serve.uvicorn_config(app, host="127.0.0.1", port=port))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    return server, thread, f"http://127.0.0.1:{port}"
+
+
+def test_f03_forwarded_header_cannot_reset_the_limit():
+    import httpx
+    app, _ = make_app(APP_RATE_LIMIT=3)
+    server, thread, url = _serve(app)
+    try:
+        codes = [httpx.get(f"{url}/api/search", params={"q": "x", "mode": "keyword"},
+                           headers={"X-Forwarded-For": f"10.0.0.{i}"}).status_code
+                 for i in range(5)]
+    finally:
+        server.should_exit = True
+        thread.join(5)
+    assert codes == [200, 200, 200, 429, 429]
+
+
+def test_f03_forwarded_header_used_only_from_a_trusted_proxy():
+    from starlette.requests import Request
+    app, _ = make_app(APP_TRUSTED_PROXIES="10.1.1.1")
+
+    def ip(peer, forwarded):
+        scope = {"type": "http", "client": (peer, 1234), "headers":
+                 [(b"x-forwarded-for", forwarded.encode())] if forwarded else []}
+        return app.state.client_ip(Request(scope))
+    assert ip("192.168.0.5", "1.2.3.4") == "192.168.0.5"   # not a trusted proxy
+    assert ip("10.1.1.1", "1.2.3.4") == "1.2.3.4"           # trusted proxy
+    assert ip("10.1.1.1", "6.6.6.6, 1.2.3.4") == "1.2.3.4"  # client-made first hop ignored
+    assert ip("10.1.1.1", "") == "10.1.1.1"

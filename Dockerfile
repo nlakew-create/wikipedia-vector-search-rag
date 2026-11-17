@@ -38,4 +38,7 @@ USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
     CMD python -c "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).status == 200 else 1)"
-CMD ["uvicorn", "--app-dir", "src", "web.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# serve.py turns uvicorn's proxy-header handling off (rate limit per real
+# client address; see src/web/serve.py).
+ENV APP_HOST=0.0.0.0 APP_PORT=8000
+CMD ["python", "src/web/serve.py"]

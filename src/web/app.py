@@ -17,7 +17,10 @@ variables (database settings: the same ones as db.py):
     APP_ANALYZE             1 = also run ANALYZE FORMAT=JSON for the
                             per-stage split inside MariaDB (1)
     APP_PRELOAD_MODEL       1 = load the embedding model at startup (1)
-    APP_TRUST_PROXY         1 = take the client IP from X-Forwarded-For (0)
+    APP_TRUSTED_PROXIES     comma-separated proxy addresses whose
+                            X-Forwarded-For is believed (none). Run with
+                            src/web/serve.py, which turns uvicorn's own
+                            proxy-header handling off.
     APP_ALLOW_WRITE_ACCOUNT 1 = start even if the database account can
                             write (0: refuse; use the user wikireader)
     APP_RESULTS_DIR         where the findings page reads results (results/)
@@ -70,7 +73,10 @@ class Config:
         self.max_question = int(env.get("APP_MAX_QUESTION_CHARS", "300"))
         self.analyze = env.get("APP_ANALYZE", "1") != "0"
         self.preload_model = env.get("APP_PRELOAD_MODEL", "1") != "0"
-        self.trust_proxy = env.get("APP_TRUST_PROXY", "0") == "1"
+        # Addresses of reverse proxies whose X-Forwarded-For we believe.
+        # Empty (the default): the header is ignored.
+        self.trusted_proxies = {p.strip() for p in env.get(
+            "APP_TRUSTED_PROXIES", "").split(",") if p.strip()}
         self.allow_write_account = env.get("APP_ALLOW_WRITE_ACCOUNT",
                                            "0") == "1"
         self.results_dir = Path(env.get("APP_RESULTS_DIR",
@@ -245,11 +251,21 @@ def create_app(config=None, connect=None, embed=None):
             "code": "invalid_input", "message": message, "fields": fields}})
 
     def client_ip(request):
-        if config.trust_proxy:
-            forwarded = request.headers.get("x-forwarded-for", "")
-            if forwarded:
-                return forwarded.split(",")[0].strip()
-        return request.client.host if request.client else "unknown"
+        """The address the rate limit counts. X-Forwarded-For is read only
+        when the connection comes from a trusted proxy, and then from the
+        right: the last hop that is not a trusted proxy is the client.
+        Hops further left were written by the client and prove nothing."""
+        peer = request.client.host if request.client else "unknown"
+        if peer not in config.trusted_proxies:
+            return peer
+        hops = [h.strip() for h in request.headers.get(
+            "x-forwarded-for", "").split(",") if h.strip()]
+        for hop in reversed(hops):
+            if hop not in config.trusted_proxies:
+                return hop
+        return peer
+
+    app.state.client_ip = client_ip
 
     # ----- pages -------------------------------------------------------
 
