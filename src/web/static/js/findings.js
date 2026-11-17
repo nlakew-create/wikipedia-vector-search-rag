@@ -93,7 +93,8 @@ function latencyChart(rows, width) {
     const y = top + i * rowH + rowH / 2;
     parts.push(svg("text", { x: 0, y: y + 4, class: "t-small", text: r.stage.replace("database: ", "MariaDB, ") }));
     parts.push(svg("line", { class: "whisker", x1: x(r.median_ms), x2: x(r.p95_ms), y1: y, y2: y }));
-    parts.push(marker("circle", "m-vector", x(r.median_ms), y, 5));
+    const cls = /fulltext/.test(r.stage) ? "m-keyword" : /hybrid/.test(r.stage) ? "m-hybrid" : /vector/.test(r.stage) ? "m-vector" : "m-old";
+    parts.push(marker("circle", cls, x(r.median_ms), y, 5));
     parts.push(svg("text", { class: "t-mono", x: x(r.p95_ms) + 8, y: y + 4, text: `${fmt.dec(r.median_ms, 1)} / ${fmt.dec(r.p95_ms, 1)}` }));
   });
   return svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
@@ -113,7 +114,7 @@ function stripChart(u, width) {
     parts.push(svg("line", { class: "grid", x1: x(t), x2: x(t), y1: 18, y2: height - 22 }));
     parts.push(svg("text", { class: "t-mono", x: x(t), y: height - 6, "text-anchor": "middle", text: t.toFixed(2) }));
   }
-  const rows = [["answerable", "m-vector", 46], ["unanswerable", "m-keyword", 80]];
+  const rows = [["answerable", "m-vector", 46], ["unanswerable", "m-old", 80]];
   for (const [key, cls, y] of rows) {
     parts.push(svg("text", { x: 0, y: y + 4, class: "t-small", text: `${key} (${u.points[key].length})` }));
     u.points[key].forEach((p, j) => {

@@ -199,7 +199,7 @@ input[type="range"]:disabled { opacity: 0.35; cursor: default; }
 .home { height: 100%; overflow-y: auto; padding: clamp(1rem, 4vw, 3rem); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(1rem, 3vh, 2.2rem); }
 .home h1 { margin: 0; font-size: clamp(2rem, 6vw, 4.5rem); font-weight: 800; letter-spacing: -0.04em; line-height: 0.95; }
 .home .sub { margin: 0.6rem 0 0; font-size: var(--t-m); color: var(--grey-1); max-width: 46ch; }
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-content: center; min-height: 0; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; align-content: safe center; min-height: 0; }
 @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
 .tile { display: flex; flex-direction: column; border: 2px solid var(--fg); text-decoration: none; background: var(--bg); transition: transform 150ms var(--ease); }
@@ -214,6 +214,7 @@ input[type="range"]:disabled { opacity: 0.35; cursor: default; }
 .tile svg .faint { fill: none; stroke: var(--bg); stroke-width: 1; opacity: 0.45; }
 .tile span { display: block; padding: 0.6rem 0.8rem 0.1rem; font-size: var(--t-l); font-weight: 800; }
 .tile small { display: block; padding: 0 0.8rem 0.8rem; font-size: var(--t-s); color: var(--grey-1); }
+@media (min-width: 901px) and (max-width: 1100px) { .tile svg { aspect-ratio: auto; height: clamp(6rem, 24vh, 16rem); } }
 @media (max-width: 900px), (max-height: 640px) { .tile svg { aspect-ratio: 16 / 9; } .tiles { align-content: start; } }
 
 /* ---------- shared bits ---------- */
@@ -224,6 +225,7 @@ input[type="range"]:disabled { opacity: 0.35; cursor: default; }
 .counter.is-bumped b { animation: bump 300ms var(--ease) 1; }
 @keyframes bump { 40% { transform: translateY(-5px); } }
 @media (max-width: 900px) { .counter { top: 4.4rem; } .counter b { font-size: var(--t-xl); } }
+@media (min-width: 901px) and (max-width: 1200px) { .ask { left: 0.9rem; } .counter { top: 4.6rem; } .counter b { font-size: var(--t-xl); } }
 
 .caption { position: absolute; left: 1rem; bottom: 0.7rem; z-index: 2; max-width: min(30rem, 60%); font-size: 0.6875rem; color: var(--grey-1); background: var(--bg); padding: 0.15rem 0.35rem; pointer-events: none; }
 @media (max-width: 900px) { .caption { display: none; } }
