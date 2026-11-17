@@ -494,3 +494,23 @@ def test_f27_findings_stale_when_the_live_corpus_differs():
     db = FakeDB().on(lambda s: s.startswith("SELECT COUNT(*) AS chunks FROM chunks"), [{"chunks": 999}])
     c, _ = client(db=db)
     assert c.get("/api/findings").json()["data_version"]["stale"] is True
+
+
+# ---------- F28: only expected Host headers ----------
+
+@pytest.mark.parametrize("host, allowed", [
+    ("localhost", True), ("localhost:8000", True), ("127.0.0.1:8011", True),
+    ("evil.example", False), ("localhost.evil.example", False),
+])
+def test_f28_unknown_hosts_are_refused(host, allowed):
+    c, _ = client()
+    r = c.get("/api/live", headers={"Host": host})
+    assert (r.status_code == 200) is allowed
+    if not allowed:
+        assert r.status_code == 400
+        assert r.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_f28_extra_hosts_can_be_configured():
+    c, _ = client(APP_ALLOWED_HOSTS="search.example.org")
+    assert c.get("/api/live", headers={"Host": "search.example.org"}).status_code == 200

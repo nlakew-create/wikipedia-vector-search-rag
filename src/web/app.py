@@ -28,6 +28,8 @@ variables (database settings: the same ones as db.py):
     APP_ALLOW_WRITE_ACCOUNT 1 = start even if the database account can
                             write (0: refuse; use the user wikireader)
     APP_RESULTS_DIR         where the findings page reads results (results/)
+    APP_ALLOWED_HOSTS       extra Host names to answer (localhost,
+                            127.0.0.1 and [::1] always)
 """
 
 import asyncio
@@ -56,6 +58,7 @@ from fastapi import FastAPI, Query, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
+from starlette.middleware.trustedhost import TrustedHostMiddleware  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 
 import search  # noqa: E402
@@ -97,6 +100,11 @@ class Config:
             "APP_TRUSTED_PROXIES", "").split(",") if p.strip()}
         self.allow_write_account = env.get("APP_ALLOW_WRITE_ACCOUNT",
                                            "0") == "1"
+        # Host headers the app answers (others get 400): local names plus
+        # APP_ALLOWED_HOSTS (comma-separated), e.g. a real server name.
+        self.allowed_hosts = ["localhost", "127.0.0.1", "[::1]"] + [
+            h.strip() for h in env.get("APP_ALLOWED_HOSTS", "").split(",")
+            if h.strip()]
         self.results_dir = Path(env.get("APP_RESULTS_DIR",
                                         SRC.parent / "results"))
 
@@ -324,6 +332,11 @@ def create_app(config=None, connect=None, embed=None):
     app.state.limiter = limiter
     app.state.star_map = star_map
     app.state.clear_cache = cache.clear
+
+    # Added before the headers middleware, so that one wraps it and its
+    # 400 answers get the security headers too.
+    app.add_middleware(TrustedHostMiddleware,
+                       allowed_hosts=config.allowed_hosts)
 
     @app.middleware("http")
     async def security_headers(request, call_next):
