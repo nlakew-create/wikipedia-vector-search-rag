@@ -383,6 +383,7 @@ def create_app(config=None, connect=None, embed=None):
         if deadline.remaining() < 0.05:
             out["diagnostics"] = "skipped: time limit"
             return out
+        start = perf_counter()
         try:
             statement_budget(cursor, deadline, "diagnostics")
             cursor.execute("EXPLAIN " + step["sql"], step["params"])
@@ -398,6 +399,7 @@ def create_app(config=None, connect=None, embed=None):
         except (pymysql.err.MySQLError, DeadlineExceeded) as error:
             log.warning("diagnostics failed: %s", error)
             out["diagnostics"] = "unavailable"
+        out["diagnostics_ms"] = round((perf_counter() - start) * 1000, 3)
         return out
 
     def do_search(question, mode, limit, filters, deadline):
@@ -423,8 +425,11 @@ def create_app(config=None, connect=None, embed=None):
                 for m in modes:
                     run = run_mode(cursor, m, question, vector, limit,
                                    filters, deadline)
+                    # In compare mode the one embedding is shared by vector
+                    # and hybrid; total_ms is "this method on its own".
                     run["embed_ms"] = round(embed_ms, 3) if m != "keyword" \
                         else 0.0
+                    run["embed_shared"] = mode == "compare" and m != "keyword"
                     run["total_ms"] = round(run["embed_ms"] + run["sql_ms"],
                                             3)
                     runs[m] = run
@@ -437,7 +442,16 @@ def create_app(config=None, connect=None, embed=None):
         point = None
         if vector is not None and star_map is not None:
             point = star_map.project(vector)
-        return runs, point, matches
+        statements = [s for run in runs.values() for s in run["statements"]]
+        timings = {
+            # Embedding (once) + every search statement, one after another.
+            "embed_ms": round(embed_ms, 3),
+            "search_ms": round(embed_ms + sum(s["ms"] for s in statements), 3),
+            # EXPLAIN + ANALYZE: separate runs of the same statements.
+            "diagnostics_ms": round(sum(s.get("diagnostics_ms", 0)
+                                        for s in statements), 3),
+        }
+        return runs, point, matches, timings
 
     def filter_ids(cursor, filters):
         cursor.execute(*search.build_filter_query(**filters))
@@ -453,6 +467,7 @@ def create_app(config=None, connect=None, embed=None):
             linked_from: Optional[str] = Query(None, max_length=512),
             limit: int = Query(10, ge=1, le=50),
             mode: Literal["vector", "keyword", "hybrid", "compare"] = "vector"):
+        request_start = perf_counter()
         question = q.strip()
         if not question:
             raise ApiError(422, "invalid_input", "Enter a question.")
@@ -467,10 +482,9 @@ def create_app(config=None, connect=None, embed=None):
                            {"Retry-After": str(wait)})
         filters = parse_filters(category, min_words, edited_after,
                                 linked_from)
-        start = perf_counter()
         deadline = Deadline(config.timeout)
         try:
-            runs, point, matches = await asyncio.wait_for(
+            runs, point, matches, timings = await asyncio.wait_for(
                 run_in_threadpool(do_search, question, mode, limit, filters,
                                   deadline),
                 timeout=max(0.001, deadline.remaining()))
@@ -499,7 +513,10 @@ def create_app(config=None, connect=None, embed=None):
             "question": question, "mode": mode, "limit": limit,
             "filters": {k: plain(v) for k, v in filters.items()},
             "ef_search": search.EF_SEARCH,
-            "request_ms": round((perf_counter() - start) * 1000, 3),
+            # request_ms: the whole request in this app (queue, embedding,
+            # SQL, diagnostics). search_ms: embedding + search SQL only.
+            "timings": {**timings, "request_ms": round(
+                (perf_counter() - request_start) * 1000, 3)},
             "runs": runs,
             # Where the question lands on the star map (None in keyword
             # mode: no vector), and the article ids that pass the filters

@@ -249,3 +249,37 @@ def test_f04_connections_get_read_and_write_timeouts(monkeypatch):
     search.connect_for_search(statement_timeout=7)
     assert seen["read_timeout"] >= 7 and seen["write_timeout"] >= 7
     assert "max_statement_time = 7" in seen["init_command"]
+
+
+# ---------- F17: honest timings ----------
+
+def counting_embed():
+    calls = []
+
+    def embed(question):
+        calls.append(question)
+        return fake_embed(question)
+    return embed, calls
+
+
+def test_f17_compare_has_one_embedding_and_a_real_sequential_total():
+    embed, calls = counting_embed()
+    c, _ = client(embed=embed)
+    d = c.get("/api/search", params={"q": "x", "mode": "compare"}).json()
+    assert len(calls) == 1
+    t = d["timings"]
+    statements = [s["ms"] for run in d["runs"].values() for s in run["statements"]]
+    assert t["search_ms"] == pytest.approx(t["embed_ms"] + sum(statements), abs=0.01)
+    assert t["request_ms"] >= t["search_ms"]
+    assert t["diagnostics_ms"] >= 0
+    for run in d["runs"].values():
+        assert run["embed_shared"] is (run["mode"] != "keyword")
+
+
+def test_f17_analyze_is_labelled_a_separate_run_and_nothing_is_subtracted():
+    c, _ = client()
+    d = c.get("/api/search", params={"q": "x"}).json()
+    statement = d["runs"]["vector"]["statements"][0]
+    assert statement["analyze"]["separate_run"] is True
+    text = str(d).lower()
+    assert "network" not in text
