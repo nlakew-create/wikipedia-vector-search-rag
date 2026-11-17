@@ -309,8 +309,8 @@ export default {
 
     function pipelineStages(d) {
       const runs = Object.values(d.runs);
-      const stages = [{ name: d.timings.embed_cached ? "Embed (cached)" : "Embed",
-        ms: d.timings.embed_ms, cls: "seg-embed" }];
+      const stages = [{ name: "Embed", ms: d.timings.embed_ms, cls: "seg-embed",
+        label: d.timings.embed_cached ? "cached" : null }];
       for (const run of runs) {
         for (const st of run.statements) {
           stages.push({ name: `${run.mode} SQL${st.role === "fallback" ? " (exact fallback)" : ""}`, ms: st.ms, cls: "seg-sql",
@@ -334,7 +334,7 @@ export default {
       const rows = stages.map((st, i) => el("li", { class: `pipe-row${i < upTo ? " is-lit" : ""}` },
         el("span", { class: "pipe-name" }, st.name),
         el("span", { class: "pipe-track" }, el("i", { class: st.cls, style: `width:${i < upTo ? scale(st.ms) : "0%"}` })),
-        el("span", { class: "pipe-ms" }, fmt.ms(st.ms)),
+        el("span", { class: "pipe-ms" }, st.label || fmt.ms(st.ms)),
         st.detail ? el("span", { class: "pipe-detail" }, st.detail) : null));
       replayBody.replaceChildren(
         el("div", { class: "pipe-totals" },

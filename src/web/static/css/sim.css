@@ -57,7 +57,8 @@ body { -webkit-tap-highlight-color: transparent; }
   transition: background-color 120ms ease, color 120ms ease;
 }
 .bar button:hover, .bar a:hover { background: var(--grey-4); }
-.bar [aria-current="page"], .bar button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.bar [aria-current="page"], .bar button[aria-pressed="true"],
+.bar [aria-current="page"]:hover, .bar button[aria-pressed="true"]:hover { background: var(--fg); color: var(--bg); }
 .bar .brand-btn { font-weight: 800; letter-spacing: -0.01em; }
 .bar .screens { display: flex; }
 .bar .spacer { flex: 1; border-right: 1px solid var(--grey-3); }
