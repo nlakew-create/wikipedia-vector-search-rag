@@ -274,18 +274,12 @@
 .race-line.hk { stroke: var(--c-keyword); }
 .lane-card.is-linked { background: var(--m, var(--fg)); }
 
-.chart .plot-line { stroke: var(--c-vector); }
-.chart .dot { fill: var(--c-vector); }
-.chart .plot-line.m4 { stroke: var(--g-small); }
-.chart .plot-line.m8 { stroke: var(--c-hybrid); }
-.chart .plot-line.m16 { stroke: var(--c-vector); }
-.chart .plot-line.m32 { stroke: var(--c-keyword); }
-.chart .plot-line.is-other { stroke-dasharray: none; stroke-width: 1.4; opacity: 0.55; }
-.chart .tick.m4 { fill: var(--g-small); } .chart .tick.m8 { fill: var(--c-hybrid); }
-.chart .tick.m16 { fill: var(--c-vector); } .chart .tick.m32 { fill: var(--c-keyword); }
-.chart .handle { stroke: var(--c-vector); }
-.chart .dot-open { stroke: var(--c-keyword); }
-.chart .dot.plan { fill: var(--c-vector); }
+/* Charts stay black and white: M curves differ by dash and carry direct labels. */
+.chart .plot-line.m4 { stroke-dasharray: 1.5 3; }
+.chart .plot-line.m8 { stroke-dasharray: 6 4; }
+.chart .plot-line.m16 { stroke-dasharray: none; }
+.chart .plot-line.m32 { stroke-dasharray: 10 3 2 3; }
+.chart .plot-line.is-other { stroke: var(--grey-1); stroke-width: 1.4; }
 .bignums .is-index b { color: var(--c-vector); }
 .bignums .is-exact b { color: var(--c-keyword); }
 .verdict { background: var(--c-vector); color: #fff; }

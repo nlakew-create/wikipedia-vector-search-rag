@@ -93,8 +93,9 @@ function latencyChart(rows, width) {
     const y = top + i * rowH + rowH / 2;
     parts.push(svg("text", { x: 0, y: y + 4, class: "t-small", text: r.stage.replace("database: ", "MariaDB, ") }));
     parts.push(svg("line", { class: "whisker", x1: x(r.median_ms), x2: x(r.p95_ms), y1: y, y2: y }));
-    const cls = /fulltext/.test(r.stage) ? "m-keyword" : /hybrid/.test(r.stage) ? "m-hybrid" : /vector/.test(r.stage) ? "m-vector" : "m-old";
-    parts.push(marker("circle", cls, x(r.median_ms), y, 5));
+    const [shape, cls] = /fulltext/.test(r.stage) ? ["circle", "m-keyword"] : /hybrid/.test(r.stage) ? ["diamond", "m-hybrid"]
+      : /vector/.test(r.stage) ? ["circle", "m-vector"] : ["circle", "m-old"];
+    parts.push(marker(shape, cls, x(r.median_ms), y, 5));
     parts.push(svg("text", { class: "t-mono", x: x(r.p95_ms) + 8, y: y + 4, text: `${fmt.dec(r.median_ms, 1)} / ${fmt.dec(r.p95_ms, 1)}` }));
   });
   return svg("svg", { class: "chart", width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
@@ -177,7 +178,7 @@ function lineChart({ curves, chosenM, chosenEf, key, width, yLabel, log = false,
         pts.slice().reverse().map((p) => `${x(p.ef_search)},${y(p.recall_min)}`));
       parts.push(svg("polygon", { class: `band${chosen}`, points: band.join(" ") }));
     }
-    parts.push(svg("polyline", { class: `line${chosen}`, points: pts.map((p) => `${x(p.ef_search)},${y(p[key])}`).join(" ") }));
+    parts.push(svg("polyline", { class: `line d-${m}${chosen}`, points: pts.map((p) => `${x(p.ef_search)},${y(p[key])}`).join(" ") }));
     if (m === chosenM) {
       const p = pts.find((q) => q.ef_search === chosenEf);
       if (p) parts.push(svg("circle", { class: "m-vector", cx: x(p.ef_search), cy: y(p[key]), r: 4.5 }));

@@ -32,11 +32,14 @@ There are four screens, each with its own address, and a home screen with four t
   inversion and thick rules.
 - **Colour only where it carries meaning:**
   - the three search methods: vector blue, keyword orange, hybrid green. They colour the
-    lanes, lines, meters and charts, also on the findings page.
+    race lanes, the result chips and the timing meters.
   - the topic of each article: planets, moons, small bodies, missions, deep sky, stars,
     other. These colour the stars on the map, the result cards and the map legend. The
     topic comes from the article's Wikipedia categories (`src/web/groups.py`).
   - the expedition levels and the earned badges.
+- **Charts stay black and white**, in the app, on the findings page and in the README
+  images. Methods differ by marker shape (filled circle, filled diamond, ring), lines by
+  dash, and each series has a direct label where there is room.
 - Every colour reaches at least 3:1 contrast against the background, in both themes. Dark
   mode uses lighter versions of the same colours.
 - **Few words.** Labels are short. There are no explanations on screen where the control
