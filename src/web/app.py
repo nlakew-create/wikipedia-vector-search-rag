@@ -18,6 +18,8 @@ variables (database settings: the same ones as db.py):
                             per-stage split inside MariaDB (1)
     APP_PRELOAD_MODEL       1 = load the embedding model at startup (1)
     APP_TRUST_PROXY         1 = take the client IP from X-Forwarded-For (0)
+    APP_ALLOW_WRITE_ACCOUNT 1 = start even if the database account can
+                            write (0: refuse; use the user wikireader)
     APP_RESULTS_DIR         where the findings page reads results (results/)
 """
 
@@ -49,7 +51,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 
 import search  # noqa: E402
-from web import findings, instrument  # noqa: E402
+from web import findings, instrument, safety  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 STAR_MAP = STATIC / "data" / "star_map.json"
@@ -69,6 +71,8 @@ class Config:
         self.analyze = env.get("APP_ANALYZE", "1") != "0"
         self.preload_model = env.get("APP_PRELOAD_MODEL", "1") != "0"
         self.trust_proxy = env.get("APP_TRUST_PROXY", "0") == "1"
+        self.allow_write_account = env.get("APP_ALLOW_WRITE_ACCOUNT",
+                                           "0") == "1"
         self.results_dir = Path(env.get("APP_RESULTS_DIR",
                                         SRC.parent / "results"))
 
@@ -170,11 +174,37 @@ def create_app(config=None, connect=None, embed=None):
     connect = connect or default_connect
     embed = embed or default_embed
 
+    def check_account():
+        """Refuse to start with a database account that can write."""
+        try:
+            connection = connect()
+        except pymysql.err.MySQLError as error:
+            log.warning("Could not check the database account at startup "
+                        "(%s); /api/ready reports the database state.", error)
+            return
+        try:
+            with connection.cursor() as cursor:
+                unsafe = safety.unsafe_privileges(safety.account_grants(cursor))
+        finally:
+            connection.close()
+        if not unsafe:
+            return
+        message = ("The database account has write privileges ("
+                   + ", ".join(unsafe) + "). The web app must use the "
+                   "read-only user wikireader (see .env.example).")
+        if config.allow_write_account:
+            log.warning("%s Starting anyway: APP_ALLOW_WRITE_ACCOUNT=1.",
+                        message)
+            return
+        log.error(message)
+        raise RuntimeError(message)
+
     @asynccontextmanager
     async def lifespan(app):
         if not os.environ.get("MARIADB_PASSWORD") and connect is default_connect:
             log.error("No database password. For Docker, set "
                       "WIKIREADER_PASSWORD in .env (see .env.example).")
+        await run_in_threadpool(check_account)
         if config.preload_model:
             start = perf_counter()
             await run_in_threadpool(embed, "warm up")

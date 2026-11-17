@@ -110,3 +110,43 @@ def test_f01_failing_diagnostics_still_return_results(failing):
     statement = run["statements"][0]
     assert statement["diagnostics"] == "unavailable"
     assert run["chunk_rows_read"] is None
+
+
+# ---------- F02: refuse to start with an account that can write ----------
+
+WRITER_GRANTS = [{"Grants for wikiuser@%": "GRANT USAGE ON *.* TO `wikiuser`@`%`"},
+                 {"Grants for wikiuser@%": "GRANT ALL PRIVILEGES ON `wikipedia`.* TO `wikiuser`@`%`"}]
+
+
+def test_f02_startup_refuses_an_account_that_can_write():
+    app, _ = make_app(db=FakeDB().on(lambda s: s.startswith("SHOW GRANTS"), WRITER_GRANTS))
+    with pytest.raises(RuntimeError, match="write privileges"):
+        with TestClient(app, base_url=BASE):
+            pass
+
+
+def test_f02_startup_accepts_select_only():
+    app, _ = make_app()
+    with TestClient(app, base_url=BASE) as c:
+        assert c.get("/").status_code == 200
+
+
+def test_f02_write_account_allowed_only_when_asked():
+    app, _ = make_app(db=FakeDB().on(lambda s: s.startswith("SHOW GRANTS"), WRITER_GRANTS),
+                      APP_ALLOW_WRITE_ACCOUNT=1)
+    with TestClient(app, base_url=BASE) as c:
+        assert c.get("/").status_code == 200
+
+
+@pytest.mark.parametrize("grant, unsafe", [
+    ("GRANT USAGE ON *.* TO `r`@`%`", []),
+    ("GRANT SELECT ON `wikipedia`.* TO `r`@`%`", []),
+    ("GRANT SELECT (title) ON `wikipedia`.`articles` TO `r`@`%`", []),
+    ("GRANT SELECT, INSERT ON `wikipedia`.* TO `r`@`%`", ["INSERT"]),
+    ("GRANT SELECT ON `wikipedia`.* TO `r`@`%` WITH GRANT OPTION", ["GRANT OPTION"]),
+    ("GRANT `some_role` TO `r`@`%`", ["unrecognised grant"]),
+])
+def test_f02_grant_parser(grant, unsafe):
+    from web.safety import unsafe_privileges
+    found = unsafe_privileges([grant])
+    assert [f.split(":")[0] for f in found] == unsafe
