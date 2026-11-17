@@ -1,7 +1,7 @@
 # The web interface (src/web/). Built by `docker compose up -d`.
 # CPU-only PyTorch, and the embedding model is downloaded at build time,
 # so the container starts without internet access.
-FROM python:3.12-slim
+FROM python:3.12.14-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -30,6 +30,9 @@ SentenceTransformer(MODEL_NAME, device='cpu')"
 COPY src/ src/
 COPY results/ results/
 COPY data/evaluation_questions.json data/
+# The app runs as a user without rights to the build files: make what it
+# reads readable, whatever the permissions were on the build machine.
+RUN chmod -R a+rX src results data
 
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1

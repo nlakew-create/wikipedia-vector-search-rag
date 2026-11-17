@@ -130,13 +130,33 @@ The design notes are in [`docs/ui-design.md`](docs/ui-design.md).
 ![The Explore screen: a question on the star map, with results](docs/web-ui.png#gh-light-mode-only)
 ![The Explore screen: a question on the star map, with results](docs/web-ui-dark.png#gh-dark-mode-only)
 
-![A search on the map, the Compare race, and the Index Lab slider](docs/web-ui-demo.gif)
+![An example question, the answers with their passages, Go further, and the Compare race](docs/web-ui-demo.gif)
 
-To run it from the `.venv`:
+**With Docker (the main way).** Load the data first (`bash scripts/setup.sh`, see Quick
+start), set `WIKIREADER_PASSWORD` in `.env`, then:
+
+```bash
+docker compose up -d       # MariaDB and the app; the first build takes about 7 minutes
+# open http://127.0.0.1:8000  (APP_PORT in .env to change it)
+```
+
+If your database was created before the app existed, run
+`bash sql/migrations/006_reader_user.sh` once: it adds the read-only user.
+
+Measured on an Apple M4 (Docker Desktop, 2026-11-17): the image is 2.14 GB on disk
+(0.48 GB to download; most of it is PyTorch and the embedding model, which is baked in, so
+the container needs no internet). From `docker compose up -d` to a ready app: 3.5 s.
+After 20 searches the app container uses about 383 MiB of memory. Median time of a vector
+search through the API, for questions it has not seen before: 61 ms in Docker,
+22 ms with `serve.py` directly on the Mac (the embedding runs on the CPU in both;
+Linux in Docker Desktop is slower). Docker and `serve.py` return the same passages in the
+same order; the distances can differ in the 7th decimal (float rounding between the two
+PyTorch builds).
+
+**Without Docker (the alternative)**, from the `.venv`:
 
 ```bash
 python -m pip install -r requirements-web.txt
-bash sql/migrations/006_reader_user.sh    # once, if your database is older than the app
 MARIADB_USER=wikireader MARIADB_PASSWORD=<your WIKIREADER_PASSWORD> python src/web/serve.py
 # open http://127.0.0.1:8000
 ```
@@ -153,11 +173,8 @@ The limits are kept in memory, per process:
 
 With several worker processes, each one counts on its own. All settings are listed at the
 top of [`src/web/app.py`](src/web/app.py). `/api/live` says the process is up; `/api/ready`
-also checks the database.
-
-**Docker (coming next):** `compose.yaml` already has an `app` service and there is a
-`Dockerfile`, but the image has not been built and tested yet. Until then, use the
-commands above.
+also checks the database. Both services restart on their own after Docker restarts
+(`restart: unless-stopped`); `docker compose stop` stops them.
 
 The browser tests need a running app (with a higher `APP_RATE_LIMIT`, because they search
 a lot) and `playwright-core`:
