@@ -53,12 +53,17 @@ def connect_for_search(statement_timeout=None, **options):
     """A connection with this project's mhnsw_ef_search for the session.
 
     statement_timeout (seconds) sets MariaDB's max_statement_time, so the
-    server itself stops a statement that runs too long (the web app uses
-    it; the scripts do not).
+    server itself stops a statement that runs too long, and gives the
+    client socket read/write timeouts a little longer than that, so a
+    lost connection cannot hang a worker (the web app uses it; the
+    scripts do not).
     """
     settings = f"SET SESSION mhnsw_ef_search = {int(EF_SEARCH)}"
     if statement_timeout:
-        settings += f", max_statement_time = {float(statement_timeout)}"
+        settings += f", max_statement_time = {float(statement_timeout):g}"
+        socket_timeout = int(statement_timeout) + 2
+        options.setdefault("read_timeout", socket_timeout)
+        options.setdefault("write_timeout", socket_timeout)
     return connect(init_command=settings, **options)
 
 
@@ -330,15 +335,19 @@ def has_filters(filters):
     return any(v not in (None, "") for v in filters.values())
 
 
-def run_search(cursor, mode, question, vector, limit, **filters):
+def run_search(cursor, mode, question, vector, limit, before=None,
+               **filters):
     """Run one search on an open DictCursor.
 
     Returns (rows, steps). steps lists every statement that ran, in
     order, as dicts with role ("search" or "fallback"), sql, params, ms
     and rows. The CLI and the web app both call this, so they always
-    run the same SQL.
+    run the same SQL. before(cursor, role), if given, runs before each
+    statement (the web app checks its deadline there).
     """
+    before = before or (lambda cursor, role: None)
     sql, params = build_statement(mode, question, vector, limit, **filters)
+    before(cursor, "search")
     start = perf_counter()
     cursor.execute(sql, params)
     rows = cursor.fetchall()
@@ -351,6 +360,7 @@ def run_search(cursor, mode, question, vector, limit, **filters):
     # cannot, so re-run once without the index.
     if mode == "vector" and has_filters(filters) and len(rows) < limit:
         sql, params = build_query(vector, limit, exact=True, **filters)
+        before(cursor, "fallback")
         start = perf_counter()
         cursor.execute(sql, params)
         exact_rows = cursor.fetchall()

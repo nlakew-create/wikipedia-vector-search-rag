@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
-from webfakes import FIXTURES, FakeDB, make_app  # noqa: E402
+from webfakes import FIXTURES, FakeDB, fake_embed, make_app  # noqa: E402
 from web import instrument  # noqa: E402
 
 BASE = "http://localhost"
@@ -200,3 +200,52 @@ def test_f03_forwarded_header_used_only_from_a_trusted_proxy():
     assert ip("10.1.1.1", "1.2.3.4") == "1.2.3.4"           # trusted proxy
     assert ip("10.1.1.1", "6.6.6.6, 1.2.3.4") == "1.2.3.4"  # client-made first hop ignored
     assert ip("10.1.1.1", "") == "10.1.1.1"
+
+
+# ---------- F04: the time limit stops the work, and searches are bounded ----------
+
+def slow_embed(seconds):
+    import time
+
+    def embed(question):
+        time.sleep(seconds)
+        return fake_embed(question)
+    return embed
+
+
+def test_f04_no_sql_after_the_deadline():
+    import time
+    db = FakeDB()
+    c, _ = client(db=db, embed=slow_embed(0.4), APP_REQUEST_TIMEOUT_S=0.2)
+    r = c.get("/api/search", params={"q": "x"})
+    assert r.status_code == 504
+    time.sleep(0.6)  # let the worker thread finish its embedding
+    assert not [s for s in db.log if "VEC_DISTANCE" in s]
+
+
+def test_f04_each_statement_gets_the_remaining_time_as_max_statement_time():
+    db = FakeDB()
+    c, _ = client(db=db, APP_REQUEST_TIMEOUT_S=5)
+    assert c.get("/api/search", params={"q": "x"}).status_code == 200
+    first_search = next(i for i, s in enumerate(db.log) if "VEC_DISTANCE" in s)
+    setting = db.log[first_search - 1]
+    assert setting.startswith("SET SESSION max_statement_time")
+
+
+def test_f04_busy_when_all_slots_and_the_queue_are_taken():
+    from concurrent.futures import ThreadPoolExecutor
+    c, _ = client(embed=slow_embed(0.5), APP_MAX_CONCURRENT=1, APP_MAX_QUEUE=0,
+                  APP_REQUEST_TIMEOUT_S=5)
+    with ThreadPoolExecutor(3) as pool:
+        codes = sorted(f.result().status_code for f in
+                       [pool.submit(c.get, "/api/search", params={"q": f"x{i}"}) for i in range(3)])
+    assert codes == [200, 503, 503]
+
+
+def test_f04_connections_get_read_and_write_timeouts(monkeypatch):
+    import search
+    seen = {}
+    monkeypatch.setattr(search, "connect", lambda **kw: seen.update(kw) or "conn")
+    search.connect_for_search(statement_timeout=7)
+    assert seen["read_timeout"] >= 7 and seen["write_timeout"] >= 7
+    assert "max_statement_time = 7" in seen["init_command"]

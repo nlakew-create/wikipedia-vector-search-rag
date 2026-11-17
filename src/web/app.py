@@ -11,8 +11,12 @@ variables (database settings: the same ones as db.py):
 
     APP_RATE_LIMIT          searches per client IP per window (30)
     APP_RATE_WINDOW_S       the window in seconds (60)
-    APP_REQUEST_TIMEOUT_S   time limit per search, also sent to MariaDB as
-                            max_statement_time (10)
+    APP_REQUEST_TIMEOUT_S   time limit per search (10). Every stage checks
+                            it; each statement gets the time left as
+                            max_statement_time; sockets time out too.
+    APP_MAX_CONCURRENT      searches that run at the same time (2)
+    APP_MAX_QUEUE           searches that may wait for a slot (4); more
+                            get 503 busy
     APP_MAX_QUESTION_CHARS  longest question accepted (300)
     APP_ANALYZE             1 = also run ANALYZE FORMAT=JSON for the
                             per-stage split inside MariaDB (1)
@@ -71,6 +75,9 @@ class Config:
         self.rate_window = float(env.get("APP_RATE_WINDOW_S", "60"))
         self.timeout = float(env.get("APP_REQUEST_TIMEOUT_S", "10"))
         self.max_question = int(env.get("APP_MAX_QUESTION_CHARS", "300"))
+        # Searches that run at the same time, and how many more may wait.
+        self.max_concurrent = int(env.get("APP_MAX_CONCURRENT", "2"))
+        self.max_queue = int(env.get("APP_MAX_QUEUE", "4"))
         self.analyze = env.get("APP_ANALYZE", "1") != "0"
         self.preload_model = env.get("APP_PRELOAD_MODEL", "1") != "0"
         # Addresses of reverse proxies whose X-Forwarded-For we believe.
@@ -105,6 +112,59 @@ class RateLimiter:
                 for k in [k for k, v in self.hits.items() if not v]:
                     del self.hits[k]
             return 0
+
+
+class DeadlineExceeded(Exception):
+    pass
+
+
+class Busy(Exception):
+    pass
+
+
+class Deadline:
+    """The time left for one request. Every stage checks it, so a request
+    that has already answered 504 does not go on to run SQL."""
+
+    def __init__(self, seconds, clock=time.monotonic):
+        self.clock = clock
+        self.end = clock() + seconds
+
+    def remaining(self):
+        return self.end - self.clock()
+
+    def check(self, stage):
+        if self.remaining() <= 0:
+            raise DeadlineExceeded(stage)
+
+
+class Gate:
+    """At most `concurrent` searches run; at most `queue` more wait. A
+    thread gate (not asyncio), because the work runs in worker threads
+    and the slot must stay taken until the thread really stops."""
+
+    def __init__(self, concurrent, queue):
+        self.slots = threading.BoundedSemaphore(concurrent)
+        self.queue = queue
+        self.waiting = 0
+        self.lock = threading.Lock()
+
+    def enter(self, deadline):
+        if self.slots.acquire(blocking=False):
+            return
+        with self.lock:
+            if self.waiting >= self.queue:
+                raise Busy()
+            self.waiting += 1
+        try:
+            if not self.slots.acquire(timeout=max(0.0, deadline.remaining())):
+                raise DeadlineExceeded("waiting for a free slot")
+        finally:
+            with self.lock:
+                self.waiting -= 1
+
+    def leave(self):
+        self.slots.release()
 
 
 class StarMap:
@@ -166,6 +226,7 @@ def create_app(config=None, connect=None, embed=None):
     preview_limiter = RateLimiter(config.preview_limit, config.rate_window)
     star_map = StarMap() if STAR_MAP.exists() else None
     embed_lock = threading.Lock()
+    gate = Gate(config.max_concurrent, config.max_queue)
     cache = {}
 
     def default_connect():
@@ -281,10 +342,20 @@ def create_app(config=None, connect=None, embed=None):
 
     # ----- API ---------------------------------------------------------
 
-    def run_mode(cursor, mode, question, vector, limit, filters):
-        rows, steps = search.run_search(cursor, mode, question, vector,
-                                        limit, **filters)
-        statements = [statement_evidence(cursor, step) for step in steps]
+    def statement_budget(cursor, deadline, stage):
+        """Before each statement: stop if the time is up, else let MariaDB
+        stop the statement itself when the time runs out."""
+        deadline.check(stage)
+        cursor.execute("SET SESSION max_statement_time = %s",
+                       (round(max(0.001, deadline.remaining()), 3),))
+
+    def run_mode(cursor, mode, question, vector, limit, filters, deadline):
+        rows, steps = search.run_search(
+            cursor, mode, question, vector, limit,
+            before=lambda cur, role: statement_budget(cur, deadline, role),
+            **filters)
+        statements = [statement_evidence(cursor, step, deadline)
+                      for step in steps]
         path = instrument.choose_path(mode, search.has_filters(filters),
                                       statements[0]["explain"], steps)
         path["lookup_label"] = instrument.lookup_label(mode, path["key"])
@@ -300,7 +371,7 @@ def create_app(config=None, connect=None, embed=None):
                         for i, r in enumerate(rows, start=1)],
         }
 
-    def statement_evidence(cursor, step):
+    def statement_evidence(cursor, step, deadline):
         """EXPLAIN and ANALYZE for one statement that already ran. These
         are diagnostics: if either fails, the search result still stands
         and the statement is marked "unavailable"."""
@@ -309,7 +380,11 @@ def create_app(config=None, connect=None, embed=None):
                    step["params"])],
                "ms": round(step["ms"], 3), "rows": step["rows"],
                "explain": None, "analyze": None, "diagnostics": "ok"}
+        if deadline.remaining() < 0.05:
+            out["diagnostics"] = "skipped: time limit"
+            return out
         try:
+            statement_budget(cursor, deadline, "diagnostics")
             cursor.execute("EXPLAIN " + step["sql"], step["params"])
             out["explain"] = instrument.explain_rows(cursor.fetchall())
             if config.analyze:
@@ -320,32 +395,43 @@ def create_app(config=None, connect=None, embed=None):
                     next(iter(row.values())) if row else None)
                 if out["analyze"] is None:
                     out["diagnostics"] = "unavailable"
-        except pymysql.err.MySQLError as error:
+        except (pymysql.err.MySQLError, DeadlineExceeded) as error:
             log.warning("diagnostics failed: %s", error)
             out["diagnostics"] = "unavailable"
         return out
 
-    def do_search(question, mode, limit, filters):
+    def do_search(question, mode, limit, filters, deadline):
+        gate.enter(deadline)
+        try:
+            return search_within(question, mode, limit, filters, deadline)
+        finally:
+            gate.leave()
+
+    def search_within(question, mode, limit, filters, deadline):
         modes = list(search.MODES) if mode == "compare" else [mode]
         vector, embed_ms = None, 0.0
         if any(m != "keyword" for m in modes):
+            deadline.check("embedding")
             start = perf_counter()
             vector = embed(question)
             embed_ms = (perf_counter() - start) * 1000
+        deadline.check("search")
         connection = connect()
         try:
             with connection.cursor() as cursor:
                 runs = {}
                 for m in modes:
                     run = run_mode(cursor, m, question, vector, limit,
-                                   filters)
+                                   filters, deadline)
                     run["embed_ms"] = round(embed_ms, 3) if m != "keyword" \
                         else 0.0
                     run["total_ms"] = round(run["embed_ms"] + run["sql_ms"],
                                             3)
                     runs[m] = run
-                matches = (filter_ids(cursor, filters)
-                           if search.has_filters(filters) else None)
+                matches = None
+                if search.has_filters(filters) and deadline.remaining() > 0.05:
+                    statement_budget(cursor, deadline, "filter ids")
+                    matches = filter_ids(cursor, filters)
         finally:
             connection.close()
         point = None
@@ -382,13 +468,19 @@ def create_app(config=None, connect=None, embed=None):
         filters = parse_filters(category, min_words, edited_after,
                                 linked_from)
         start = perf_counter()
+        deadline = Deadline(config.timeout)
         try:
             runs, point, matches = await asyncio.wait_for(
-                run_in_threadpool(do_search, question, mode, limit, filters),
-                timeout=config.timeout)
-        except asyncio.TimeoutError:
+                run_in_threadpool(do_search, question, mode, limit, filters,
+                                  deadline),
+                timeout=max(0.001, deadline.remaining()))
+        except (asyncio.TimeoutError, DeadlineExceeded):
             raise ApiError(504, "timeout",
                            f"The search took longer than {config.timeout:g} s.")
+        except Busy:
+            raise ApiError(503, "busy", "The server is busy with other "
+                           "searches. Try again in a moment.",
+                           {"Retry-After": "1"})
         except ValueError as error:  # e.g. too many tokens for the model
             raise ApiError(422, "invalid_input", str(error))
         except pymysql.err.OperationalError as error:
