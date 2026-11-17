@@ -62,7 +62,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 
 import search  # noqa: E402
-from web import findings, hints, instrument, safety, version  # noqa: E402
+from web import findings, groups, hints, instrument, safety, version  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 SECURITY_HEADERS = {
@@ -524,9 +524,11 @@ def create_app(config=None, connect=None, embed=None):
 
     def search_within(question, mode, limit, filters, deadline, group):
         modes = list(search.MODES) if mode == "compare" else [mode]
-        vector, embed_ms = None, 0.0
+        vector, embed_ms, embed_cached = None, 0.0, None
         if any(m != "keyword" for m in modes):
             deadline.check("embedding")
+            with embeddings_lock:
+                embed_cached = question in embeddings
             start = perf_counter()
             vector = embed(question)
             embed_ms = (perf_counter() - start) * 1000
@@ -559,6 +561,9 @@ def create_app(config=None, connect=None, embed=None):
         timings = {
             # Embedding (once) + every search statement, one after another.
             "embed_ms": round(embed_ms, 3),
+            # True: this question was embedded before and came from the
+            # cache, so embed_ms is not the model's time (None: no vector).
+            "embed_cached": embed_cached,
             "search_ms": round(embed_ms + sum(s["ms"] for s in statements), 3),
             # EXPLAIN + ANALYZE: separate runs of the same statements.
             "diagnostics_ms": round(sum(s.get("diagnostics_ms", 0)
@@ -909,15 +914,22 @@ def create_app(config=None, connect=None, embed=None):
         connection = connect()
         try:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT id, word_count FROM articles")
-                words = {r["id"]: r["word_count"] for r in cursor.fetchall()}
+                cursor.execute(
+                    "SELECT a.id, a.word_count, GROUP_CONCAT(ac.category "
+                    "SEPARATOR '|') AS categories FROM articles AS a "
+                    "LEFT JOIN article_categories AS ac ON ac.article_id = a.id "
+                    "GROUP BY a.id")
+                live = {r["id"]: r for r in cursor.fetchall()}
         finally:
             connection.close()
-        articles = [{**a, "word_count": words[a["id"]]}
-                    for a in star_map.articles if a["id"] in words]
+        articles = [{**a, "word_count": live[a["id"]]["word_count"],
+                     "group": groups.topic((live[a["id"]]["categories"] or "").split("|")
+                                           if live[a["id"]]["categories"] else [])}
+                    for a in star_map.articles if a["id"] in live]
         return {"articles": articles,
                 "explained_variance": star_map.explained_variance,
                 "missing": len(star_map.articles) - len(articles),
+                "groups": groups.legend(),
                 "data_version": star_map.data_version}
 
     @app.get("/api/map")

@@ -130,8 +130,8 @@ class FakeDB:
                   [{"articles": 291, "first_edit": datetime(2025, 1, 1),
                     "last_edit": datetime(2026, 1, 1), "min_words": 80,
                     "max_words": 17000, "chunks": 10417}]))
-        h.append((lambda s: s.startswith("SELECT id, word_count FROM articles"),
-                  [{"id": 1, "word_count": 1000}]))
+        h.append((lambda s: "GROUP_CONCAT(ac.category" in s,
+                  [{"id": 1, "word_count": 1000, "categories": "Moons of Jupiter"}]))
         h.append((lambda s: s.startswith("SELECT id, revision_id FROM articles"),
                   [{"id": 1, "revision_id": 100}, {"id": 2, "revision_id": 200}]))
         h.append((lambda s: s.startswith("SHOW CREATE TABLE chunks"),

@@ -120,3 +120,37 @@ def test_questions_come_from_the_evaluation_file():
     assert q["question"] == "What are Saturn's rings made of?"
     assert q["expected_articles"] == ["Saturn"]
     assert "answer_phrases" not in q
+
+
+def test_a_cached_embedding_is_reported_as_cached():
+    c, _ = client()
+    first = c.get("/api/search", params={"q": "ocean moons"}).json()["timings"]
+    second = c.get("/api/search", params={"q": "ocean moons"}).json()["timings"]
+    assert first["embed_cached"] is False and second["embed_cached"] is True
+    keyword = c.get("/api/search", params={"q": "new words", "mode": "keyword"}).json()["timings"]
+    assert keyword["embed_cached"] is None
+
+
+@pytest.mark.parametrize("categories, group", [
+    (["Planets of the Solar System", "Terrestrial planets"], "planets"),
+    (["Dwarf planets", "Trans-Neptunian objects"], "small"),
+    (["Moons of Jupiter"], "moons"),
+    (["Missions to the Moon", "Space probes launched in 2011"], "missions"),
+    (["Messier objects", "Spiral galaxies"], "deep"),
+    (["Stars with proper names"], "stars"),
+    (["Solar System"], "concepts"),
+    ([], "concepts"),
+])
+def test_topic_group_from_categories(categories, group):
+    from web.groups import topic
+    assert topic(categories) == group
+
+
+def test_map_articles_carry_their_topic_group():
+    db = FakeDB().on(lambda s: "GROUP_CONCAT(ac.category" in s,
+                     [{"id": 1, "word_count": 1000, "categories": "Moons of Jupiter|Galilean moons"}])
+    c, _ = client(db=db)
+    m = c.get("/api/map").json()
+    first = next(a for a in m["articles"] if a["id"] == 1)
+    assert first["group"] == "moons"
+    assert [g["id"] for g in m["groups"]][:2] == ["planets", "moons"]
