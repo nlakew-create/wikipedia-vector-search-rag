@@ -1,0 +1,112 @@
+"""Web API tests with a fake database and a fake embedding (tests/webfakes.py).
+No MariaDB and no model needed; CI runs them (requirements-test.txt)."""
+
+import pymysql
+import pytest
+
+pytest.importorskip("fastapi")
+from fastapi.testclient import TestClient  # noqa: E402
+
+from webfakes import FIXTURES, FakeDB, make_app  # noqa: E402
+from web import instrument  # noqa: E402
+
+BASE = "http://localhost"
+
+
+def client(**kwargs):
+    app, db = make_app(**kwargs)
+    return TestClient(app, base_url=BASE, raise_server_exceptions=False), db
+
+
+# ---------- basics: validation, modes ----------
+
+def test_vector_search_returns_results_and_evidence():
+    c, _ = client()
+    r = c.get("/api/search", params={"q": "ocean moons"})
+    assert r.status_code == 200
+    run = r.json()["runs"]["vector"]
+    assert [x["title"] for x in run["results"]][0] == "Europa (moon)"
+    assert run["path"]["key"] == "fast"
+    assert run["statements"][0]["explain"][0]["vector_index"] is True
+
+
+@pytest.mark.parametrize("params, field", [
+    ({"q": ""}, "q"),
+    ({"q": "x", "limit": 0}, "limit"),
+    ({"q": "x", "limit": 51}, "limit"),
+    ({"q": "x", "mode": "magic"}, "mode"),
+    ({"q": "x", "min_words": -1}, "min_words"),
+    ({"q": "x", "edited_after": "yesterday"}, "edited_after"),
+])
+def test_invalid_input_is_422(params, field):
+    c, _ = client()
+    r = c.get("/api/search", params=params)
+    assert r.status_code == 422
+    body = r.json()["error"]
+    assert body["code"] == "invalid_input"
+    assert field in body["message"] or body["message"] == "Enter a question."
+
+
+def test_question_too_long_is_422():
+    c, _ = client(APP_MAX_QUESTION_CHARS=10)
+    r = c.get("/api/search", params={"q": "x" * 11})
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("mode", ["keyword", "hybrid", "compare"])
+def test_every_mode_answers(mode):
+    c, _ = client()
+    r = c.get("/api/search", params={"q": "ocean moons", "mode": mode})
+    assert r.status_code == 200
+    runs = r.json()["runs"]
+    assert set(runs) == ({"vector", "keyword", "hybrid"} if mode == "compare" else {mode})
+
+
+def test_database_down_is_503():
+    db = FakeDB().on(lambda s: "VEC_DISTANCE" in s,
+                     pymysql.err.OperationalError(2003, "Can't connect"))
+    c, _ = client(db=db)
+    r = c.get("/api/search", params={"q": "x"})
+    assert r.status_code == 503
+    assert r.json()["error"]["code"] == "database_unavailable"
+
+
+# ---------- F01: zero-row results and failing diagnostics ----------
+
+def test_f01_analyze_with_null_r_rows_does_not_crash():
+    # Real MariaDB 11.8.9 output: hybrid search, category that matches no
+    # article. Tables that were never read report "r_rows": null.
+    text = (FIXTURES / "analyze" / "hybrid_empty.txt").read_text(encoding="utf-8")
+    split = instrument.server_split(text)
+    assert split is not None
+    # FULLTEXT read 1,496 chunks; the category filter then dropped them all.
+    assert split["chunk_rows_read"] == 1496
+    assert split["separate_run"] is True
+
+
+def test_f01_zero_rows_search_is_200():
+    text = (FIXTURES / "analyze" / "hybrid_empty.txt").read_text(encoding="utf-8")
+    db = (FakeDB()
+          .on(lambda s: "WITH vector_hits" in s and not s.startswith(("EXPLAIN", "ANALYZE")), [])
+          .on(lambda s: s.startswith("ANALYZE"), [{"ANALYZE": text}]))
+    c, _ = client(db=db)
+    r = c.get("/api/search", params={"q": "ice", "mode": "hybrid", "category": "None such"})
+    assert r.status_code == 200
+    run = r.json()["runs"]["hybrid"]
+    assert run["results"] == []
+    assert run["rows_returned"] == 0
+    assert run["chunk_rows_read"] == 1496
+
+
+@pytest.mark.parametrize("failing", ["EXPLAIN", "ANALYZE"])
+def test_f01_failing_diagnostics_still_return_results(failing):
+    db = FakeDB().on(lambda s: s.startswith(failing),
+                     pymysql.err.OperationalError(1064, "diagnostics broke"))
+    c, _ = client(db=db)
+    r = c.get("/api/search", params={"q": "ocean moons"})
+    assert r.status_code == 200
+    run = r.json()["runs"]["vector"]
+    assert len(run["results"]) == 3
+    statement = run["statements"][0]
+    assert statement["diagnostics"] == "unavailable"
+    assert run["chunk_rows_read"] is None

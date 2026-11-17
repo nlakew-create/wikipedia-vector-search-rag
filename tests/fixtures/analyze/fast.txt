@@ -1,0 +1,98 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.057051854
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.035536864,
+    "r_loops": 1,
+    "r_total_time_ms": 0.712917959,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "r_rows": 10,
+          "filesort": {
+            "sort_key": "v.distance, v.chunk_id",
+            "r_loops": 1,
+            "r_total_time_ms": 0.007952936,
+            "r_used_priority_queue": false,
+            "r_output_rows": 10,
+            "r_buffer_size": "624",
+            "r_sort_mode": "sort_key,rowid",
+            "table": {
+              "table_name": "<derived2>",
+              "access_type": "ALL",
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 10,
+              "r_rows": 10,
+              "cost": 0.01203208,
+              "r_table_time_ms": 0.015571012,
+              "r_other_time_ms": 0.006111204,
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100,
+              "materialized": {
+                "query_block": {
+                  "select_id": 2,
+                  "cost": 2.9335222,
+                  "r_loops": 1,
+                  "r_total_time_ms": 0.582615375,
+                  "nested_loop": [
+                    {
+                      "table": {
+                        "table_name": "chunks",
+                        "access_type": "index",
+                        "key": "idx_embedding",
+                        "key_length": "1538",
+                        "used_key_parts": ["embedding"],
+                        "loops": 1,
+                        "r_loops": 1,
+                        "rows": 8685,
+                        "r_rows": 10,
+                        "cost": 2.9335222,
+                        "r_table_time_ms": 0.025407539,
+                        "r_other_time_ms": 0.012766556,
+                        "r_engine_stats": {
+                          "pages_accessed": 31
+                        },
+                        "filtered": 100,
+                        "r_total_filtered": 100,
+                        "r_filtered": 100
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "table": {
+          "table_name": "a",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "8",
+          "used_key_parts": ["id"],
+          "ref": ["v.article_id"],
+          "loops": 10,
+          "r_loops": 10,
+          "r_table_loops": 8,
+          "rows": 1,
+          "r_rows": 1,
+          "cost": 0.0171364,
+          "r_table_time_ms": 0.019254478,
+          "r_other_time_ms": 0.002846314,
+          "r_engine_stats": {
+            "pages_accessed": 17
+          },
+          "filtered": 100,
+          "r_total_filtered": 100,
+          "r_filtered": 100
+        }
+      }
+    ]
+  }
+}

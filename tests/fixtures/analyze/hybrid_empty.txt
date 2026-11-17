@@ -1,0 +1,433 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 3.257522735
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.117630903,
+    "r_loops": 1,
+    "r_total_time_ms": 10.40495222,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "r_rows": 0,
+          "filesort": {
+            "sort_key": "f.rrf_score desc, c.`id`",
+            "r_loops": 1,
+            "r_total_time_ms": 0.002427738,
+            "r_used_priority_queue": false,
+            "r_output_rows": 0,
+            "r_buffer_size": "600",
+            "r_sort_mode": "sort_key,rowid",
+            "table": {
+              "table_name": "<derived8>",
+              "access_type": "ALL",
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 31,
+              "r_rows": 0,
+              "cost": 0.011385223,
+              "r_table_time_ms": 0,
+              "r_other_time_ms": 2.511454e-4,
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "attached_condition": "f.chunk_id is not null",
+              "r_filtered": 100,
+              "materialized": {
+                "query_block": {
+                  "select_id": 8,
+                  "cost": 0.031256378,
+                  "r_loops": 1,
+                  "r_total_time_ms": 10.3671967,
+                  "filesort": {
+                    "sort_key": "ranked.chunk_id",
+                    "r_loops": 1,
+                    "r_total_time_ms": 0.001213869,
+                    "r_used_priority_queue": false,
+                    "r_output_rows": 0,
+                    "r_buffer_size": "376",
+                    "r_sort_mode": "sort_key,rowid",
+                    "temporary_table": {
+                      "nested_loop": [
+                        {
+                          "table": {
+                            "table_name": "<derived6>",
+                            "access_type": "ALL",
+                            "loops": 1,
+                            "r_loops": 1,
+                            "rows": 31,
+                            "r_rows": 0,
+                            "cost": 0.011385223,
+                            "r_table_time_ms": 0,
+                            "r_other_time_ms": 0.004395044,
+                            "filtered": 100,
+                            "r_total_filtered": 100,
+                            "r_filtered": 100,
+                            "materialized": {
+                              "query_block": {
+                                "union_result": {
+                                  "query_specifications": [
+                                    {
+                                      "query_block": {
+                                        "select_id": 6,
+                                        "cost": 0.011295853,
+                                        "r_loops": 1,
+                                        "r_total_time_ms": 0.090077469,
+                                        "window_functions_computation": {
+                                          "sorts": [
+                                            {
+                                              "filesort": {
+                                                "sort_key": "vector_hits.distance, vector_hits.chunk_id",
+                                                "r_loops": 1,
+                                                "r_total_time_ms": 0.00154873,
+                                                "r_used_priority_queue": false,
+                                                "r_output_rows": 0,
+                                                "r_buffer_size": "512",
+                                                "r_sort_mode": "sort_key,rowid"
+                                              }
+                                            }
+                                          ],
+                                          "temporary_table": {
+                                            "nested_loop": [
+                                              {
+                                                "table": {
+                                                  "table_name": "<derived2>",
+                                                  "access_type": "ALL",
+                                                  "loops": 1,
+                                                  "r_loops": 1,
+                                                  "rows": 29,
+                                                  "r_rows": 0,
+                                                  "cost": 0.011295853,
+                                                  "r_table_time_ms": 8.371512e-5,
+                                                  "r_other_time_ms": 0.002971887,
+                                                  "filtered": 100,
+                                                  "r_total_filtered": 100,
+                                                  "r_filtered": 100,
+                                                  "materialized": {
+                                                    "query_block": {
+                                                      "select_id": 2,
+                                                      "cost": 0.077196567,
+                                                      "r_loops": 1,
+                                                      "r_total_time_ms": 0.073041442,
+                                                      "filesort": {
+                                                        "sort_key": "VEC_DISTANCE_COSINE(c.embedding,_binary'\x8C\xE3\x98\xBC\xA8\xDE@\xBD \xE8\xC1<\x1A\x01\xB6;N\x10%\xBC\xAD\x92d\xBCL\xE5\x03=\x0DA\x1E<\xFA\x1C*\xBDt\x0B\x9C\xBC\xCEyQ=\x99\x12\x13=\x887\=\x82\x81\xB9<\xCA3/\xBD\x8DM"=Y\xAD\xE5\xB9\x0Be@;\x81\x8C\x9A\xBD\x04mH=;\xFD\xAF=%\xB0\x81\xBD\xB9\xFA\xAE<<k#\xBD\xF1aa=\xD13\xDF=1\x18K\xBC\xC8\xBC\x84\xBC\xE0\xDAP;\x8F\xC7\xB2\xBD\x04\x19\xE7\xBC\x8E\x03\xA8<zT\xAC\xBD\xF4F\x9E\xBC\xA1A\x17\xBD];\x92\xBC\xEC\x04\xEF;}\xC9\x1A\xBD\x89G\xAF\xBC{.\x83<\x10\x0A\x1E=V\x9B\xB9\xBB\x18#L\xBDt\x99\xFC\xBCq\x01(<')",
+                                                        "r_loops": 1,
+                                                        "r_total_time_ms": 0.021849646,
+                                                        "r_limit": 50,
+                                                        "r_used_priority_queue": true,
+                                                        "r_output_rows": 0,
+                                                        "r_sort_mode": "sort_key,rowid",
+                                                        "temporary_table": {
+                                                          "nested_loop": [
+                                                            {
+                                                              "table": {
+                                                                "table_name": "ac",
+                                                                "access_type": "ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY",
+                                                                  "idx_category"
+                                                                ],
+                                                                "key": "idx_category",
+                                                                "key_length": "1022",
+                                                                "used_key_parts": [
+                                                                  "category"
+                                                                ],
+                                                                "ref": ["const"],
+                                                                "loops": 1,
+                                                                "r_loops": 1,
+                                                                "rows": 1,
+                                                                "r_rows": 0,
+                                                                "cost": 0.001792605,
+                                                                "r_table_time_ms": 0.014650146,
+                                                                "r_other_time_ms": 0.011259684,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 5
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "attached_condition": "ac.category = 'No such category'",
+                                                                "r_filtered": 100,
+                                                                "using_index": true
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "c",
+                                                                "access_type": "ref",
+                                                                "possible_keys": [
+                                                                  "uq_article_chunk"
+                                                                ],
+                                                                "key": "uq_article_chunk",
+                                                                "key_length": "8",
+                                                                "used_key_parts": [
+                                                                  "article_id"
+                                                                ],
+                                                                "ref": [
+                                                                  "wikipedia.ac.article_id"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 0,
+                                                                "rows": 29,
+                                                                "r_rows": null,
+                                                                "cost": 0.05421248,
+                                                                "r_engine_stats": {},
+                                                                "filtered": 100,
+                                                                "r_total_filtered": null,
+                                                                "r_filtered": null
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "a",
+                                                                "access_type": "eq_ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY"
+                                                                ],
+                                                                "key": "PRIMARY",
+                                                                "key_length": "8",
+                                                                "used_key_parts": [
+                                                                  "id"
+                                                                ],
+                                                                "ref": [
+                                                                  "wikipedia.ac.article_id"
+                                                                ],
+                                                                "loops": 29,
+                                                                "r_loops": 0,
+                                                                "rows": 1,
+                                                                "r_rows": null,
+                                                                "cost": 0.00260964,
+                                                                "r_engine_stats": {},
+                                                                "filtered": 100,
+                                                                "r_total_filtered": null,
+                                                                "r_filtered": null
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "query_block": {
+                                        "select_id": 7,
+                                        "operation": "UNION",
+                                        "cost": 0.010089369,
+                                        "r_loops": 1,
+                                        "r_total_time_ms": 10.25296742,
+                                        "window_functions_computation": {
+                                          "sorts": [
+                                            {
+                                              "filesort": {
+                                                "sort_key": "keyword_hits.score desc, keyword_hits.chunk_id",
+                                                "r_loops": 1,
+                                                "r_total_time_ms": 0.067055811,
+                                                "r_used_priority_queue": false,
+                                                "r_output_rows": 0,
+                                                "r_buffer_size": "512",
+                                                "r_sort_mode": "sort_key,rowid"
+                                              }
+                                            }
+                                          ],
+                                          "temporary_table": {
+                                            "nested_loop": [
+                                              {
+                                                "table": {
+                                                  "table_name": "<derived4>",
+                                                  "access_type": "ALL",
+                                                  "loops": 1,
+                                                  "r_loops": 1,
+                                                  "rows": 2,
+                                                  "r_rows": 0,
+                                                  "cost": 0.010089369,
+                                                  "r_table_time_ms": 1.255727e-4,
+                                                  "r_other_time_ms": 0.002720741,
+                                                  "filtered": 100,
+                                                  "r_total_filtered": 100,
+                                                  "r_filtered": 100,
+                                                  "materialized": {
+                                                    "query_block": {
+                                                      "select_id": 4,
+                                                      "cost": 0.003500115,
+                                                      "r_loops": 1,
+                                                      "r_total_time_ms": 10.05623689,
+                                                      "filesort": {
+                                                        "sort_key": "(match c.content against ('ice moons')) desc, c.`id`",
+                                                        "r_loops": 1,
+                                                        "r_total_time_ms": 0.004562474,
+                                                        "r_limit": 50,
+                                                        "r_used_priority_queue": true,
+                                                        "r_output_rows": 0,
+                                                        "r_sort_mode": "sort_key,rowid",
+                                                        "temporary_table": {
+                                                          "nested_loop": [
+                                                            {
+                                                              "table": {
+                                                                "table_name": "c",
+                                                                "access_type": "fulltext",
+                                                                "possible_keys": [
+                                                                  "uq_article_chunk",
+                                                                  "ft_content"
+                                                                ],
+                                                                "key": "ft_content",
+                                                                "key_length": "0",
+                                                                "used_key_parts": [
+                                                                  "content"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 1,
+                                                                "rows": 1,
+                                                                "r_rows": 1496,
+                                                                "cost": 0.00009287,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 7483
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "attached_condition": "(match c.content against ('ice moons'))",
+                                                                "r_filtered": 100
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "a",
+                                                                "access_type": "eq_ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY"
+                                                                ],
+                                                                "key": "PRIMARY",
+                                                                "key_length": "8",
+                                                                "used_key_parts": [
+                                                                  "id"
+                                                                ],
+                                                                "ref": [
+                                                                  "wikipedia.c.article_id"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 1496,
+                                                                "r_table_loops": 540,
+                                                                "rows": 1,
+                                                                "r_rows": 1,
+                                                                "cost": 0.00171364,
+                                                                "r_table_time_ms": 0.72405207,
+                                                                "r_other_time_ms": 0.110085382,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 1170
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "r_filtered": 100
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "ac",
+                                                                "access_type": "eq_ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY",
+                                                                  "idx_category"
+                                                                ],
+                                                                "key": "idx_category",
+                                                                "key_length": "1030",
+                                                                "used_key_parts": [
+                                                                  "category",
+                                                                  "article_id"
+                                                                ],
+                                                                "ref": [
+                                                                  "const",
+                                                                  "wikipedia.c.article_id"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 1496,
+                                                                "r_table_loops": 540,
+                                                                "rows": 1,
+                                                                "r_rows": 0,
+                                                                "cost": 0.001693605,
+                                                                "r_table_time_ms": 0.639750944,
+                                                                "r_other_time_ms": 8.185413252,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 1622
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "attached_condition": "ac.category = 'No such category'",
+                                                                "r_filtered": 100,
+                                                                "using_index": true
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY", "uq_article_chunk"],
+          "key": "PRIMARY",
+          "key_length": "8",
+          "used_key_parts": ["id"],
+          "ref": ["f.chunk_id"],
+          "loops": 31,
+          "r_loops": 0,
+          "rows": 1,
+          "r_rows": null,
+          "cost": 0.05312284,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": null,
+          "r_filtered": null
+        }
+      },
+      {
+        "table": {
+          "table_name": "a",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "8",
+          "used_key_parts": ["id"],
+          "ref": ["wikipedia.c.article_id"],
+          "loops": 31,
+          "r_loops": 0,
+          "rows": 1,
+          "r_rows": null,
+          "cost": 0.05312284,
+          "r_engine_stats": {},
+          "filtered": 100,
+          "r_total_filtered": null,
+          "r_filtered": null
+        }
+      }
+    ]
+  }
+}

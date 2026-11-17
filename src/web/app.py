@@ -238,34 +238,46 @@ def create_app(config=None, connect=None, embed=None):
     def run_mode(cursor, mode, question, vector, limit, filters):
         rows, steps = search.run_search(cursor, mode, question, vector,
                                         limit, **filters)
-        statements = []
-        for step in steps:
-            cursor.execute("EXPLAIN " + step["sql"], step["params"])
-            explain = instrument.explain_rows(cursor.fetchall())
-            split = None
-            if config.analyze:
-                cursor.execute("ANALYZE FORMAT=JSON " + step["sql"],
-                               step["params"])
-                split = instrument.server_split(
-                    next(iter(cursor.fetchone().values())))
-            statements.append({
-                "role": step["role"], "sql": step["sql"].strip(),
-                "params": [plain(p) for p in search.shown_params(
-                    step["params"])],
-                "ms": round(step["ms"], 3), "rows": step["rows"],
-                "explain": explain, "server": split})
+        statements = [statement_evidence(cursor, step) for step in steps]
         path = instrument.choose_path(mode, search.has_filters(filters),
                                       statements[0]["explain"], steps)
         path["lookup_label"] = instrument.lookup_label(mode, path["key"])
+        analysed = [s["analyze"] for s in statements]
         return {
             "mode": mode, "path": path, "statements": statements,
             "sql_ms": round(sum(s["ms"] for s in statements), 3),
             "rows_returned": len(rows),
-            "chunk_rows_read": sum((s["server"] or {}).get(
-                "chunk_rows_read", 0) for s in statements) or None,
+            # None when a diagnostic run failed: unknown, not zero.
+            "chunk_rows_read": (sum(a["chunk_rows_read"] for a in analysed)
+                                if all(analysed) else None),
             "results": [result_row(i, r, mode)
                         for i, r in enumerate(rows, start=1)],
         }
+
+    def statement_evidence(cursor, step):
+        """EXPLAIN and ANALYZE for one statement that already ran. These
+        are diagnostics: if either fails, the search result still stands
+        and the statement is marked "unavailable"."""
+        out = {"role": step["role"], "sql": step["sql"].strip(),
+               "params": [plain(p) for p in search.shown_params(
+                   step["params"])],
+               "ms": round(step["ms"], 3), "rows": step["rows"],
+               "explain": None, "analyze": None, "diagnostics": "ok"}
+        try:
+            cursor.execute("EXPLAIN " + step["sql"], step["params"])
+            out["explain"] = instrument.explain_rows(cursor.fetchall())
+            if config.analyze:
+                cursor.execute("ANALYZE FORMAT=JSON " + step["sql"],
+                               step["params"])
+                row = cursor.fetchone()
+                out["analyze"] = instrument.server_split(
+                    next(iter(row.values())) if row else None)
+                if out["analyze"] is None:
+                    out["diagnostics"] = "unavailable"
+        except pymysql.err.MySQLError as error:
+            log.warning("diagnostics failed: %s", error)
+            out["diagnostics"] = "unavailable"
+        return out
 
     def do_search(question, mode, limit, filters):
         modes = list(search.MODES) if mode == "compare" else [mode]

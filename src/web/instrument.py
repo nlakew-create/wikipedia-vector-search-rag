@@ -28,6 +28,9 @@ PATHS = {
                        "The filter is selective, so the optimizer started from "
                        "the filter and computed the distance for every "
                        "matching chunk."),
+    "filtered": ("Filtered",
+                 "The query plan was not available, so we cannot say whether "
+                 "the optimizer used the vector index."),
     "fallback": ("Exact fallback",
                  "The filtered search returned fewer rows than asked for, so "
                  "it was run once more with IGNORE INDEX."),
@@ -66,6 +69,8 @@ def choose_path(mode, filtered, explain, steps):
         key = "fallback"
     elif not filtered:
         key = "fast"
+    elif explain is None:
+        key = "filtered"
     elif any(r["vector_index"] for r in explain):
         key = "filtered_index"
     else:
@@ -79,6 +84,12 @@ def _number(value):
         return float(value) if "." in str(value) else int(value)
     except (TypeError, ValueError):
         return value
+
+
+def _num(value):
+    """A number from ANALYZE output. MariaDB writes null for a table it
+    never read (for example when a filter matched no article): 0."""
+    return 0.0 if value is None else float(value)
 
 
 def _tables(node):
@@ -140,7 +151,7 @@ def server_split(analyze_text):
     try:
         tree = json.loads(repair_json(analyze_text))
         total = float(tree["query_block"]["r_total_time_ms"])
-    except (TypeError, ValueError, KeyError):
+    except (TypeError, ValueError, KeyError, AttributeError):
         return None
     join_ms, chunk_rows = 0.0, 0.0
     for table in _tables(tree):
@@ -148,15 +159,16 @@ def server_split(analyze_text):
         if name.startswith("<"):  # derived table: its children are walked
             continue
         if _is_lookup(table):
-            chunk_rows += (float(table.get("r_loops", 1))
-                           * float(table.get("r_rows", 0)))
+            chunk_rows += (_num(table.get("r_loops", 1))
+                           * _num(table.get("r_rows")))
         else:
-            join_ms += (float(table.get("r_table_time_ms", 0))
-                        + float(table.get("r_other_time_ms", 0)))
+            join_ms += (_num(table.get("r_table_time_ms"))
+                        + _num(table.get("r_other_time_ms")))
     join_ms = min(join_ms, total)
-    optimise = float(tree.get("query_optimization", {})
-                     .get("r_total_time_ms", 0))
+    optimise = _num(tree.get("query_optimization", {})
+                    .get("r_total_time_ms"))
     return {
+        "separate_run": True,
         "total_ms": round(total, 3),
         "optimise_ms": round(optimise, 3),
         "lookup_ms": round(total - join_ms, 3),
