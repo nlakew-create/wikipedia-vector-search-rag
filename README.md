@@ -41,6 +41,8 @@ We developed and measured everything on MariaDB 11.8.9, Docker image
 ## Contents
 
 - [Quick start](#quick-start)
+  - [Web interface](#web-interface)
+  - [Troubleshooting](#troubleshooting)
 - [Architecture](#architecture)
 - [Data model, and why](#data-model-and-why)
 - [Querying: copy-paste SQL](#querying-copy-paste-sql)
@@ -114,26 +116,65 @@ call a model.
 `docker compose stop` stops MariaDB and keeps the data in the Docker volume.
 `docker compose down -v` deletes the volume; `bash scripts/setup.sh` builds it again.
 
-### Web API
+### Web interface
 
-`src/web/` serves the same search over HTTP. It connects as `wikireader`, a user that
-can only read (`sql/init/reader_user.sh`; for a database made before the web app, run
-`bash sql/migrations/006_reader_user.sh` once). The app refuses to start with an
-account that can write.
+The same search runs as a small interactive app in the browser. There are four screens:
+
+- **Explore:** a star map of the 291 articles.
+- **Compare:** vector, hybrid and keyword search race on the same question.
+- **Index Lab:** `ef_search`, k and the query plan, live.
+- **Expeditions:** twelve challenges.
+
+The design notes are in [`docs/ui-design.md`](docs/ui-design.md).
+
+![The Explore screen: a question on the star map, with results](docs/web-ui.png#gh-light-mode-only)
+![The Explore screen: a question on the star map, with results](docs/web-ui-dark.png#gh-dark-mode-only)
+
+![A search on the map, the Compare race, and the Index Lab slider](docs/web-ui-demo.gif)
+
+To run it from the `.venv`:
 
 ```bash
 python -m pip install -r requirements-web.txt
+bash sql/migrations/006_reader_user.sh    # once, if your database is older than the app
 MARIADB_USER=wikireader MARIADB_PASSWORD=<your WIKIREADER_PASSWORD> python src/web/serve.py
-# http://127.0.0.1:8000
+# open http://127.0.0.1:8000
 ```
 
-Start it with `src/web/serve.py`, not plain `uvicorn`: plain uvicorn believes the
-`X-Forwarded-For` header from 127.0.0.1, so anyone could reset their rate limit.
-The limits are in-memory and per process: 30 searches per minute per client address
-(a compare search counts 3), 2 searches at a time plus 4 waiting, and 10 s per search.
-With several worker processes, each one counts on its own. All settings are listed at
-the top of [`src/web/app.py`](src/web/app.py). `/api/live` says the process is up;
-`/api/ready` also checks the database.
+The app connects as `wikireader`, a user that can only read. It refuses to start with an
+account that can write. Start it with `src/web/serve.py`, not plain `uvicorn`: plain
+uvicorn believes the `X-Forwarded-For` header from 127.0.0.1, so anyone could reset their
+rate limit.
+
+The limits are kept in memory, per process:
+- 30 searches per minute per client address (a compare search counts 3);
+- 2 searches at a time, plus 4 waiting;
+- 10 s per search.
+
+With several worker processes, each one counts on its own. All settings are listed at the
+top of [`src/web/app.py`](src/web/app.py). `/api/live` says the process is up; `/api/ready`
+also checks the database.
+
+**Docker (coming next):** `compose.yaml` already has an `app` service and there is a
+`Dockerfile`, but the image has not been built and tested yet. Until then, use the
+commands above.
+
+The browser tests need a running app (with a higher `APP_RATE_LIMIT`, because they search
+a lot) and `playwright-core`:
+`APP_URL=http://127.0.0.1:8012 node --test tests/ui/app.test.mjs`.
+
+### Troubleshooting
+
+- **Docker data on an external drive.** On our demo Mac, Docker Desktop's disk image
+  (Settings → Resources → Advanced → Disk image location) is on an external SanDisk
+  drive. Plug the drive in before you start Docker. Without it, Docker cannot find its
+  data, and MariaDB does not start.
+- **Disk full.** If the Mac's disk fills up, Docker's virtual disk cannot grow, and
+  MariaDB can stop with damaged helper files. On the next start it then says
+  `Bad magic header in tc log`. Back up the volume first. Then rename `tc.log` in the
+  volume (for example to `tc.log.bad`) and start again. Check the tables with
+  `CHECK TABLE`. If they are not OK, run `docker compose down -v` and
+  `bash scripts/setup.sh`.
 
 ## Architecture
 
