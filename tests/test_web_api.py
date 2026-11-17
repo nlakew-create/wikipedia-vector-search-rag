@@ -329,3 +329,25 @@ def test_f19_language_hint(question, flagged):
     c, _ = client()
     hint = c.get("/api/search", params={"q": question, "mode": "keyword"}).json()["language_hint"]
     assert hint["likely_non_english"] is flagged
+
+
+# ---------- F20: one result per article ----------
+
+def test_f20_group_by_article_keeps_the_best_passage_and_counts_the_rest():
+    db = FakeDB()
+    c, _ = client(db=db)
+    d = c.get("/api/search", params={"q": "x", "limit": 10, "group_by_article": "true"}).json()
+    run = d["runs"]["vector"]
+    assert [(r["title"], r["more_passages"]) for r in run["results"]] == [
+        ("Europa (moon)", 1), ("Enceladus", 0)]
+    assert [r["rank"] for r in run["results"]] == [1, 2]
+    assert run["grouped"] == {"passages_considered": 3, "articles": 2}
+    sql, params = next((s, p) for s, p in db.calls
+                       if "VEC_DISTANCE" in s and not s.startswith(("EXPLAIN", "ANALYZE")))
+    assert params[-1] == 50  # 5 passages per article asked, at most 50
+
+
+def test_f20_without_grouping_every_passage_is_listed():
+    c, _ = client()
+    run = c.get("/api/search", params={"q": "x"}).json()["runs"]["vector"]
+    assert len(run["results"]) == 3 and "grouped" not in run

@@ -208,6 +208,8 @@ def result_row(rank, row, mode):
            "chunk_index": row.get("chunk_index"),
            "title": row["title"], "url": row.get("url"),
            "content": row.get("content", "")}
+    if "more_passages" in row:
+        out["more_passages"] = row["more_passages"]
     if mode == "vector":
         out["distance"] = float(row["distance"])
     elif mode == "keyword":
@@ -350,11 +352,18 @@ def create_app(config=None, connect=None, embed=None):
         cursor.execute("SET SESSION max_statement_time = %s",
                        (round(max(0.001, deadline.remaining()), 3),))
 
-    def run_mode(cursor, mode, question, vector, limit, filters, deadline):
+    def run_mode(cursor, mode, question, vector, limit, filters, deadline,
+                 group=False):
+        # Grouped: ask for up to 5 passages per article (at most 50), then
+        # keep the best passage of each article.
+        fetch = min(50, limit * 5) if group else limit
         rows, steps = search.run_search(
-            cursor, mode, question, vector, limit,
+            cursor, mode, question, vector, fetch,
             before=lambda cur, role: statement_budget(cur, deadline, role),
             **filters)
+        considered = len(rows)
+        if group:
+            rows = group_by_article(rows)[:limit]
         statements = [statement_evidence(cursor, step, deadline)
                       for step in steps]
         path = instrument.choose_path(mode, search.has_filters(filters),
@@ -370,7 +379,20 @@ def create_app(config=None, connect=None, embed=None):
                                 if all(analysed) else None),
             "results": [result_row(i, r, mode)
                         for i, r in enumerate(rows, start=1)],
+            **({"grouped": {"passages_considered": considered,
+                            "articles": len(rows)}} if group else {}),
         }
+
+    def group_by_article(rows):
+        """The best (first) passage of each article, in rank order, with
+        the number of its other passages among the rows."""
+        best, extra = {}, defaultdict(int)
+        for row in rows:
+            if row["article_id"] in best:
+                extra[row["article_id"]] += 1
+            else:
+                best[row["article_id"]] = row
+        return [{**row, "more_passages": extra[aid]} for aid, row in best.items()]
 
     def statement_evidence(cursor, step, deadline):
         """EXPLAIN and ANALYZE for one statement that already ran. These
@@ -403,14 +425,15 @@ def create_app(config=None, connect=None, embed=None):
         out["diagnostics_ms"] = round((perf_counter() - start) * 1000, 3)
         return out
 
-    def do_search(question, mode, limit, filters, deadline):
+    def do_search(question, mode, limit, filters, deadline, group=False):
         gate.enter(deadline)
         try:
-            return search_within(question, mode, limit, filters, deadline)
+            return search_within(question, mode, limit, filters, deadline,
+                                 group)
         finally:
             gate.leave()
 
-    def search_within(question, mode, limit, filters, deadline):
+    def search_within(question, mode, limit, filters, deadline, group):
         modes = list(search.MODES) if mode == "compare" else [mode]
         vector, embed_ms = None, 0.0
         if any(m != "keyword" for m in modes):
@@ -425,7 +448,7 @@ def create_app(config=None, connect=None, embed=None):
                 runs = {}
                 for m in modes:
                     run = run_mode(cursor, m, question, vector, limit,
-                                   filters, deadline)
+                                   filters, deadline, group)
                     # In compare mode the one embedding is shared by vector
                     # and hybrid; total_ms is "this method on its own".
                     run["embed_ms"] = round(embed_ms, 3) if m != "keyword" \
@@ -467,7 +490,8 @@ def create_app(config=None, connect=None, embed=None):
             edited_after: Optional[date] = None,
             linked_from: Optional[str] = Query(None, max_length=512),
             limit: int = Query(10, ge=1, le=50),
-            mode: Literal["vector", "keyword", "hybrid", "compare"] = "vector"):
+            mode: Literal["vector", "keyword", "hybrid", "compare"] = "vector",
+            group_by_article: bool = False):
         request_start = perf_counter()
         question = q.strip()
         if not question:
@@ -487,7 +511,7 @@ def create_app(config=None, connect=None, embed=None):
         try:
             runs, point, matches, timings = await asyncio.wait_for(
                 run_in_threadpool(do_search, question, mode, limit, filters,
-                                  deadline),
+                                  deadline, group_by_article),
                 timeout=max(0.001, deadline.remaining()))
         except (asyncio.TimeoutError, DeadlineExceeded):
             raise ApiError(504, "timeout",
@@ -512,6 +536,7 @@ def create_app(config=None, connect=None, embed=None):
 
         response = {
             "question": question, "mode": mode, "limit": limit,
+            "group_by_article": group_by_article,
             "filters": {k: plain(v) for k, v in filters.items()},
             "ef_search": search.EF_SEARCH,
             # request_ms: the whole request in this app (queue, embedding,

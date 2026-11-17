@@ -53,6 +53,7 @@ class FakeCursor:
 
     def execute(self, sql, params=None):
         self.db.log.append(sql)
+        self.db.calls.append((sql, params))
         for test, handler in self.db.handlers:
             if test(sql):
                 result = handler(sql, params) if callable(handler) else handler
@@ -87,6 +88,7 @@ class FakeDB:
 
     def __init__(self):
         self.log = []
+        self.calls = []
         self.connections = 0
         self.handlers = []
         self.defaults()
