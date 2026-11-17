@@ -1,0 +1,15 @@
+# Only what the web app image needs: src/, results/ and the requirements.
+.env
+.env.*
+.git
+.github
+.venv
+.pytest_cache
+**/__pycache__
+**/.DS_Store
+data/
+docs/
+tests/
+sql/
+scripts/
+HANDOFF.md

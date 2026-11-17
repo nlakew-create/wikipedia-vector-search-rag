@@ -12,20 +12,46 @@ services:
       MARIADB_DATABASE: ${MARIADB_DATABASE:-wikipedia}
       MARIADB_USER: ${MARIADB_USER:-wikiuser}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set in .env}
+      # Password of the read-only user for the web app (sql/init/reader_user.sh).
+      WIKIREADER_PASSWORD: ${WIKIREADER_PASSWORD:-}
     ports:
       # Local only. Set DB_PORT in .env if 3306 is already in use.
       - "127.0.0.1:${DB_PORT:-3306}:3306"
     volumes:
       - mariadb_data:/var/lib/mysql
-      # Creates the tables the first time the database is created. Only
-      # schema.sql: other files in sql/ (migrations, repro) must not run.
+      # Run once, the first time the database is created: the tables, then
+      # the read-only user. Only these two: other files in sql/ (migrations,
+      # repro) must not run.
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/init/reader_user.sh:/docker-entrypoint-initdb.d/02-reader-user.sh:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # The web interface (Dockerfile, src/web/). It connects as the read-only
+  # user wikireader and starts once MariaDB is healthy. Open
+  # http://localhost:8000 (APP_PORT in .env to change it).
+  app:
+    build: .
+    image: mariadb-hackathon-2026-web
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-wikipedia}
+      MARIADB_USER: wikireader
+      MARIADB_PASSWORD: ${WIKIREADER_PASSWORD:-}
+      APP_RATE_LIMIT: ${APP_RATE_LIMIT:-30}
+      APP_RATE_WINDOW_S: ${APP_RATE_WINDOW_S:-60}
+      APP_REQUEST_TIMEOUT_S: ${APP_REQUEST_TIMEOUT_S:-10}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    restart: unless-stopped
 
 volumes:
   mariadb_data:

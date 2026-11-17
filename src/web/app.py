@@ -147,6 +147,9 @@ def create_app(config=None, connect=None, embed=None):
 
     @asynccontextmanager
     async def lifespan(app):
+        if not os.environ.get("MARIADB_PASSWORD") and connect is default_connect:
+            log.error("No database password. For Docker, set "
+                      "WIKIREADER_PASSWORD in .env (see .env.example).")
         if config.preload_model:
             start = perf_counter()
             await run_in_threadpool(embed, "warm up")

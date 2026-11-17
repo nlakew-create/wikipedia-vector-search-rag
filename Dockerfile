@@ -1,0 +1,41 @@
+# The web interface (src/web/). Built by `docker compose up -d`.
+# CPU-only PyTorch, and the embedding model is downloaded at build time,
+# so the container starts without internet access.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    HF_HOME=/opt/huggingface
+
+WORKDIR /app
+
+# CPU wheel first, so sentence-transformers does not pull the CUDA build.
+RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+
+# The same pinned versions as requirements.txt (without matplotlib, which
+# only the chart script needs), plus the web packages.
+COPY requirements.txt requirements-web.txt ./
+RUN grep -E '^(PyMySQL|python-dotenv|sentence-transformers)==' requirements.txt > runtime.txt \
+    && pip install -r runtime.txt -r requirements-web.txt \
+    && rm runtime.txt
+
+COPY src/embedding_model.py src/
+RUN python -c "import sys; sys.path.insert(0, 'src'); \
+from embedding_model import MODEL_NAME; \
+from sentence_transformers import SentenceTransformer; \
+SentenceTransformer(MODEL_NAME, device='cpu')"
+
+COPY src/ src/
+COPY results/ results/
+
+ENV HF_HUB_OFFLINE=1 \
+    TRANSFORMERS_OFFLINE=1
+RUN useradd --system --no-create-home app
+USER app
+
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=3 \
+    CMD python -c "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4).status == 200 else 1)"
+CMD ["uvicorn", "--app-dir", "src", "web.app:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
