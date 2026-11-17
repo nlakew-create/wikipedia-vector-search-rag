@@ -432,3 +432,24 @@ def test_f24_ready_checks_the_database_and_is_rate_limited():
     assert c.get("/api/ready").status_code == 503
     c, _ = client(APP_READY_LIMIT=2)
     assert [c.get("/api/ready").status_code for _ in range(3)] == [200, 200, 429]
+
+
+# ---------- F26: unexpected errors ----------
+
+def test_f26_unexpected_error_is_json_with_a_correlation_id(monkeypatch, caplog):
+    from web import findings
+
+    def broken(results):
+        raise RuntimeError("secret detail that must not reach the client")
+    monkeypatch.setattr(findings, "load", broken)
+    c, _ = client()
+    with caplog.at_level("ERROR"):
+        r = c.get("/api/findings")
+    assert r.status_code == 500
+    body = r.json()["error"]
+    assert body["code"] == "internal_error"
+    assert "secret" not in r.text
+    assert body["correlation_id"] and r.headers["X-Correlation-ID"] == body["correlation_id"]
+    assert body["correlation_id"] in caplog.text
+    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+    assert r.headers["X-Content-Type-Options"] == "nosniff"

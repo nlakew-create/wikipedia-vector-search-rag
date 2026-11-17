@@ -37,6 +37,7 @@ import os
 import sys
 import threading
 import time
+import uuid
 from collections import OrderedDict, defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import date, datetime
@@ -61,6 +62,14 @@ import search  # noqa: E402
 from web import findings, hints, instrument, safety  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; "
+        "script-src 'self'; font-src 'self'; connect-src 'self'; "
+        "frame-ancestors 'none'; base-uri 'none'"),
+}
 STAR_MAP = STATIC / "data" / "star_map.json"
 log = logging.getLogger("web")
 
@@ -316,13 +325,25 @@ def create_app(config=None, connect=None, embed=None):
     @app.middleware("http")
     async def security_headers(request, call_next):
         response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; img-src 'self' data:; "
-            "style-src 'self'; script-src 'self'; font-src 'self'; "
-            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        response.headers.update(SECURITY_HEADERS)
         return response
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, error):
+        """Any error we did not expect: log it with an id, and give the
+        client only that id. This handler runs outside the middleware
+        above, so it adds the security headers itself."""
+        correlation_id = uuid.uuid4().hex[:12]
+        log.error("Unexpected error %s on %s %s", correlation_id,
+                  request.method, request.url.path,
+                  exc_info=(type(error), error, error.__traceback__))
+        return JSONResponse(
+            status_code=500,
+            headers={**SECURITY_HEADERS, "X-Correlation-ID": correlation_id},
+            content={"error": {"code": "internal_error",
+                               "message": "Something went wrong on the "
+                               "server. Quote this id if you report it.",
+                               "correlation_id": correlation_id}})
 
     @app.exception_handler(ApiError)
     async def api_error(request, error):
