@@ -7,6 +7,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    env:
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: "3306"
+      TEST_DB_USER: test
+      TEST_DB_PASSWORD: ci-test-only-for-this-job
+      TEST_DB_NAME: wikitest
     services:
       mariadb:
         # The exact image the project was developed and measured on
@@ -30,11 +36,14 @@ jobs:
       # Only what the tests import: no embedding model, no torch. The
       # integration test uses precomputed vectors (tests/fixtures/).
       - run: python -m pip install -r requirements-test.txt
+      # The service is started with a health check, and we also wait until a
+      # real query works (the fixture retries too; this gives a clear error).
+      - name: Wait for MariaDB
+        run: |
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "${{ job.services.mariadb.id }}")" = healthy ] && break
+            sleep 1
+          done
+          python tests/dbwait.py
       - name: Unit and integration tests
-        env:
-          TEST_DB_HOST: 127.0.0.1
-          TEST_DB_PORT: "3306"
-          TEST_DB_USER: test
-          TEST_DB_PASSWORD: ci-test-only-for-this-job
-          TEST_DB_NAME: wikitest
         run: python -m pytest -v
