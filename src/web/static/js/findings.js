@@ -1,6 +1,7 @@
 // The findings page. Every number comes from /api/findings, which reads
 // the CSV and JSON files in results/. Nothing here is typed in by hand.
 import { api, el, fmt, setupTheme, svg } from "./common.js";
+import * as Progress from "./progress.js";
 
 const REPO = "https://github.com/nlakew-create/mariadb-hackathon-2026/blob/main/";
 const README = `${REPO}README.md`;
@@ -445,6 +446,7 @@ function build(d) {
 
 async function start() {
   setupTheme(document.getElementById("theme-toggle"));
+  Progress.earnBadge(Progress.load(), "findings");
   try {
     data = await api("/api/findings");
     build(data);

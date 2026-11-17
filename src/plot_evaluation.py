@@ -21,21 +21,33 @@ from db import PROJECT_ROOT  # noqa: E402
 RESULTS = PROJECT_ROOT / "results"
 DOCS = PROJECT_ROOT / "docs"
 
-# Colours 1-3 of a categorical palette (blue, orange, aqua), checked for
-# contrast on the light background.
-SURFACE = "#fcfcfb"
-TEXT = "#0b0b0b"
-TEXT_2 = "#52514e"
-GRID = "#e4e3df"
-VECTOR = "#2a78d6"
-KEYWORD = "#eb6834"
-HYBRID = "#1baf7a"
-BGE = "#eda100"  # colour 4; below 3:1 contrast, so every bar is labelled
+# Black and white, like the web interface (docs/ui-design.md). Series are
+# told apart by fill and hatching, not by colour, and every bar is labelled.
+SURFACE = "#ffffff"
+TEXT = "#000000"
+TEXT_2 = "#595959"
+GRID = "#d9d9d9"
+VECTOR = "#000000"
+KEYWORD = "#ffffff"   # white with a black edge
+HYBRID = "#8c8c8c"
+BGE = "#000000"
+MINILM = "#ffffff"
+EDGE = dict(edgecolor=TEXT, linewidth=0.8)
+HATCH = {KEYWORD: "////"}
 
 GROUPS = ["named", "unnamed", "reworded", "cross_article", "filtered"]
-# A blue ramp (steps 250, 400, 550, 700), checked as an ordered scale:
-# M is ordered, so a darker line means a larger M.
-M_COLORS = {4: "#86b6ef", 8: "#3987e5", 16: "#1c5cab", 32: "#0d366b"}
+# Each M has its own grey and dash; M=16, our setting, is solid black.
+M_COLORS = {4: "#b3b3b3", 8: "#808080", 16: "#000000", 32: "#404040"}
+M_STYLES = {4: ":", 8: "--", 16: "-", 32: "-."}
+
+matplotlib.rcParams.update({
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Helvetica Neue", "Helvetica", "Segoe UI", "Arial",
+                        "Liberation Sans", "DejaVu Sans"],
+    "font.weight": "regular",
+    "axes.titleweight": "bold",
+    "hatch.linewidth": 0.6,
+})
 
 
 def read_csv(name):
@@ -87,6 +99,7 @@ def quality_chart(summary, n_by_group):
             for offset, system, color, label in systems:
                 v = value[(system, group)]
                 ax.barh(i + offset, v, height, color=color,
+                        hatch=HATCH.get(color), **EDGE,
                         label=label if i == 0 else None)
                 ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
                         fontsize=7.5, color=TEXT_2)
@@ -114,7 +127,7 @@ def latency_chart(latency, env):
     xmax = max(float(r["p95_ms"]) for r in rows) * 1.45
     for i, row in enumerate(rows):
         median_ms, p95 = float(row["median_ms"]), float(row["p95_ms"])
-        ax.plot([median_ms, p95], [i, i], color=VECTOR, linewidth=2)
+        ax.plot([median_ms, p95], [i, i], color=VECTOR, linewidth=2.5)
         ax.plot(median_ms, i, "o", color=VECTOR, markersize=8,
                 markeredgecolor=SURFACE, markeredgewidth=2)
         ax.text(p95 + xmax * 0.015, i, f"{median_ms:.1f} ms (p95 {p95:.1f})",
@@ -141,10 +154,11 @@ def unanswerable_chart(per_question, env):
     fig, ax = new_figure(7.5, 2.4)
     for i, (key, color) in enumerate((("unanswerable", KEYWORD),
                                       ("answerable", VECTOR))):
+        edge = TEXT if color == KEYWORD else SURFACE
         values = sorted(points[key])
         # Small vertical spread so equal values do not hide each other.
         ys = [i + ((j % 5) - 2) * 0.06 for j in range(len(values))]
-        ax.scatter(values, ys, s=40, color=color, edgecolors=SURFACE,
+        ax.scatter(values, ys, s=40, color=color, edgecolors=edge,
                    linewidths=1.5, zorder=3)
     cut = env["unanswerable"]["cutoff_keeping_all_answerable"]
     ax.axvline(cut, color=TEXT_2, linewidth=1, linestyle="--")
@@ -181,7 +195,7 @@ def model_chart():
     fig.patch.set_facecolor(SURFACE)
     height = 0.38
     step = height / 2 + 0.01
-    models = ((step, "minilm", VECTOR, "all-MiniLM-L6-v2"),
+    models = ((step, "minilm", MINILM, "all-MiniLM-L6-v2"),
               (-step, "bge", BGE, "bge-small-en-v1.5"))
     for ax, metric, title in ((axes[0], "chunk_hit@5", "Chunk hit@5"),
                               (axes[1], "chunk_mrr@10", "Chunk MRR")):
@@ -189,7 +203,7 @@ def model_chart():
         for i, group in enumerate(reversed(groups)):
             for offset, model, color, label in models:
                 v = value[(model, group, metric)]
-                ax.barh(i + offset, v, height, color=color,
+                ax.barh(i + offset, v, height, color=color, **EDGE,
                         label=label if i == 0 else None)
                 ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
                         fontsize=7.5, color=TEXT_2)
@@ -239,7 +253,8 @@ def index_chart():
                 highs.append(max(v))
             ax.fill_between(efs, lows, highs, color=color, alpha=0.18,
                             linewidth=0)
-            ax.plot(efs, means, color=color, linewidth=2, marker="o",
+            ax.plot(efs, means, color=color, linewidth=2.2 if m == 16 else 1.6,
+                    linestyle=M_STYLES[m], marker="o",
                     markersize=5, markeredgecolor=SURFACE,
                     markeredgewidth=1.2, label=f"M={m}")
         ax.set_xscale("log", base=2)

@@ -299,6 +299,17 @@ LIMIT %s"""
     return sql, params
 
 
+def build_filter_query(**filters):
+    """Return (sql, params): the ids of the articles that pass the
+    filters, with the same SQL fragments as the search. The web app's
+    star map uses it to dim the articles a filter excludes."""
+    where, params = _where(filters)
+    sql = "SELECT a.id FROM articles AS a"
+    if where:
+        sql += "\nWHERE " + "\n  AND ".join(where)
+    return sql + "\nORDER BY a.id", params
+
+
 MODES = ("vector", "keyword", "hybrid")
 
 

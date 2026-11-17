@@ -77,8 +77,8 @@ function currentTheme() {
 export function setupTheme(button) {
   const label = () => {
     const dark = currentTheme() === "dark";
-    button.textContent = dark ? "Day" : "Night";
-    button.setAttribute("aria-label", dark ? "Switch to day (light) mode" : "Switch to night (dark) mode");
+    button.textContent = dark ? "Light" : "Dark";
+    button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
   };
   button.addEventListener("click", () => {
     const next = currentTheme() === "dark" ? "light" : "dark";

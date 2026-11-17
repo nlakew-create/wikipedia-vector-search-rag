@@ -3,13 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Atlas Search Findings</title>
+  <title>Star Map Findings</title>
   <meta name="description" content="What we measured: search quality, latency, index settings and two MariaDB bugs, read from the project's results files.">
   <script src="/static/js/theme-init.js"></script>
-  <link rel="preload" href="/static/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/atlas.css">
+  <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/findings.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='%2323398c'/%3E%3Ccircle cx='8' cy='8' r='1.6' fill='%2323398c'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='2.5' fill='%23fff'/%3E%3C/svg%3E">
   <script type="module" src="/static/js/findings.js"></script>
 </head>
 <body>
@@ -17,13 +16,13 @@
 
   <header class="masthead">
     <div>
-      <p class="masthead-title"><a href="/">Wikipedia astronomy <span>observed through MariaDB</span></a></p>
+      <p class="brand"><a href="/">Astronomy <span>observed through MariaDB</span></a></p>
       <p class="masthead-meta" id="env-meta">&nbsp;</p>
     </div>
     <nav class="masthead-nav" aria-label="Pages">
       <a href="/">Search</a>
       <a href="/findings" aria-current="page">Findings</a>
-      <button class="theme-toggle" id="theme-toggle" type="button">Night</button>
+      <button class="ghost" id="theme-toggle" type="button">Dark</button>
     </nav>
   </header>
 

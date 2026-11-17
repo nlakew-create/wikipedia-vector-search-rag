@@ -22,6 +22,7 @@ variables (database settings: the same ones as db.py):
 """
 
 import asyncio
+import json
 import logging
 import os
 import sys
@@ -39,6 +40,7 @@ SRC = Path(__file__).resolve().parent.parent
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+import numpy as np  # noqa: E402
 import pymysql  # noqa: E402
 from fastapi import FastAPI, Query, Request  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
@@ -50,6 +52,7 @@ import search  # noqa: E402
 from web import findings, instrument  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
+STAR_MAP = STATIC / "data" / "star_map.json"
 log = logging.getLogger("web")
 
 
@@ -57,6 +60,9 @@ class Config:
     def __init__(self, env=None):
         env = os.environ if env is None else env
         self.rate_limit = int(env.get("APP_RATE_LIMIT", "30"))
+        # Filter previews (the star map dims excluded articles while you
+        # change the filters) are cheap: no embedding, one small query.
+        self.preview_limit = int(env.get("APP_PREVIEW_LIMIT", "120"))
         self.rate_window = float(env.get("APP_RATE_WINDOW_S", "60"))
         self.timeout = float(env.get("APP_REQUEST_TIMEOUT_S", "10"))
         self.max_question = int(env.get("APP_MAX_QUESTION_CHARS", "300"))
@@ -89,6 +95,23 @@ class RateLimiter:
                 for k in [k for k, v in self.hits.items() if not v]:
                     del self.hits[k]
             return 0
+
+
+class StarMap:
+    """The 2D map of the articles (src/build_star_map.py) and the same
+    PCA transform for a question vector."""
+
+    def __init__(self, path=STAR_MAP):
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.articles = data["articles"]
+        self.explained_variance = data.get("explained_variance")
+        self.mean = np.array(data["mean"], dtype="float32")
+        self.components = np.array(data["components"], dtype="float32")
+
+    def project(self, vector_bytes):
+        v = np.frombuffer(vector_bytes, dtype="<f4")
+        x, y = (v - self.mean) @ self.components.T
+        return {"x": round(float(x), 5), "y": round(float(y), 5)}
 
 
 class ApiError(Exception):
@@ -130,6 +153,8 @@ def create_app(config=None, connect=None, embed=None):
     """Build the app. Tests pass their own connect/embed (no DB, no model)."""
     config = config or Config()
     limiter = RateLimiter(config.rate_limit, config.rate_window)
+    preview_limiter = RateLimiter(config.preview_limit, config.rate_window)
+    star_map = StarMap() if STAR_MAP.exists() else None
     embed_lock = threading.Lock()
     cache = {}
 
@@ -261,9 +286,18 @@ def create_app(config=None, connect=None, embed=None):
                     run["total_ms"] = round(run["embed_ms"] + run["sql_ms"],
                                             3)
                     runs[m] = run
+                matches = (filter_ids(cursor, filters)
+                           if search.has_filters(filters) else None)
         finally:
             connection.close()
-        return runs
+        point = None
+        if vector is not None and star_map is not None:
+            point = star_map.project(vector)
+        return runs, point, matches
+
+    def filter_ids(cursor, filters):
+        cursor.execute(*search.build_filter_query(**filters))
+        return [r["id"] for r in cursor.fetchall()]
 
     @app.get("/api/search")
     async def api_search(
@@ -287,12 +321,11 @@ def create_app(config=None, connect=None, embed=None):
             raise ApiError(429, "rate_limited",
                            f"Too many searches. Try again in {wait} s.",
                            {"Retry-After": str(wait)})
-        filters = dict(category=category or None, min_words=min_words,
-                       edited_after=edited_after,
-                       linked_from=(linked_from or "").strip() or None)
+        filters = parse_filters(category, min_words, edited_after,
+                                linked_from)
         start = perf_counter()
         try:
-            runs = await asyncio.wait_for(
+            runs, point, matches = await asyncio.wait_for(
                 run_in_threadpool(do_search, question, mode, limit, filters),
                 timeout=config.timeout)
         except asyncio.TimeoutError:
@@ -318,6 +351,11 @@ def create_app(config=None, connect=None, embed=None):
             "ef_search": search.EF_SEARCH,
             "request_ms": round((perf_counter() - start) * 1000, 3),
             "runs": runs,
+            # Where the question lands on the star map (None in keyword
+            # mode: no vector), and the article ids that pass the filters
+            # (None without filters).
+            "map_point": point,
+            "filter_matches": matches,
         }
         if mode == "compare":
             seen = defaultdict(list)
@@ -356,6 +394,73 @@ def create_app(config=None, connect=None, embed=None):
         finally:
             connection.close()
         return {"categories": categories, "titles": titles, "stats": stats}
+
+    def parse_filters(category, min_words, edited_after, linked_from):
+        return dict(category=category or None, min_words=min_words,
+                    edited_after=edited_after,
+                    linked_from=(linked_from or "").strip() or None)
+
+    @app.get("/api/filter")
+    async def api_filter(
+            request: Request,
+            category: Optional[str] = Query(None, max_length=512),
+            min_words: Optional[int] = Query(None, ge=0, le=10_000_000),
+            edited_after: Optional[date] = None,
+            linked_from: Optional[str] = Query(None, max_length=512)):
+        """The articles that pass these filters, for the map preview."""
+        wait = preview_limiter.check(client_ip(request))
+        if wait:
+            raise ApiError(429, "rate_limited",
+                           f"Too many filter changes. Try again in {wait} s.",
+                           {"Retry-After": str(wait)})
+        filters = parse_filters(category, min_words, edited_after,
+                                linked_from)
+
+        def load():
+            connection = connect()
+            try:
+                with connection.cursor() as cursor:
+                    return filter_ids(cursor, filters)
+            finally:
+                connection.close()
+        try:
+            ids = await asyncio.wait_for(run_in_threadpool(load),
+                                         timeout=config.timeout)
+        except asyncio.TimeoutError:
+            raise ApiError(504, "timeout", "The filter took too long.")
+        except pymysql.err.MySQLError:
+            log.exception("filter")
+            raise ApiError(503, "database_unavailable",
+                           "The database is not reachable.")
+        return {"filters": {k: plain(v) for k, v in filters.items()},
+                "articles": ids, "count": len(ids)}
+
+    def load_map():
+        connection = connect()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT id, word_count FROM articles")
+                words = {r["id"]: r["word_count"] for r in cursor.fetchall()}
+        finally:
+            connection.close()
+        articles = [{**a, "word_count": words[a["id"]]}
+                    for a in star_map.articles if a["id"] in words]
+        return {"articles": articles,
+                "explained_variance": star_map.explained_variance,
+                "missing": len(star_map.articles) - len(articles)}
+
+    @app.get("/api/map")
+    async def api_map():
+        """The star map: article positions (from star_map.json) with their
+        live word counts."""
+        if star_map is None:
+            raise ApiError(404, "no_map", "Run src/build_star_map.py first.")
+        try:
+            return await run_in_threadpool(cached, "map", 300, load_map)
+        except pymysql.err.MySQLError:
+            log.exception("map")
+            raise ApiError(503, "database_unavailable",
+                           "The database is not reachable.")
 
     @app.get("/api/categories")
     async def api_categories():
