@@ -26,10 +26,10 @@ export function slider({ name, label, min, max, step = 1, value, format = String
 
 export function segmented({ name, legend, options, value, onChange }) {
   const box = el("div", { class: "segmented", role: "radiogroup", "aria-label": legend });
-  for (const [v, label] of options) {
+  for (const [v, label, sub] of options) {
     const input = el("input", { type: "radio", name, value: v, checked: v === value });
     input.addEventListener("change", () => onChange && onChange(v));
-    box.append(el("label", {}, input, el("span", {}, label)));
+    box.append(el("label", {}, input, el("span", {}, el("b", {}, label), sub ? el("small", {}, sub) : null)));
   }
   return {
     el: el("div", { class: "control" }, el("div", { class: "control-head" }, el("span", { class: "name" }, legend)), box),
@@ -102,4 +102,67 @@ export class Sequence {
     }
     return token === this.token;
   }
+}
+
+// A section that folds away the advanced controls ("Refine"). Closed by
+// default; when closed it shows how many settings are active.
+export function fold({ title, children = [], open = false }) {
+  const id = nextId("fold");
+  const count = el("span", { class: "fold-count" });
+  const button = el("button", { type: "button", class: "fold-btn", "aria-expanded": String(open), "aria-controls": id },
+    el("span", {}, title), count, el("span", { class: "fold-arrow", "aria-hidden": "true" }, "▾"));
+  const body = el("div", { class: "fold-body", id, hidden: !open }, ...children);
+  button.addEventListener("click", () => {
+    const now = body.hidden;
+    body.hidden = !now;
+    button.setAttribute("aria-expanded", String(now));
+  });
+  return {
+    el: el("section", { class: "fold" }, button, body),
+    body,
+    setCount: (n) => { count.textContent = n ? `${n} active` : ""; },
+    open: () => { body.hidden = false; button.setAttribute("aria-expanded", "true"); },
+  };
+}
+
+// The last step of every screen: where to go next, with the question.
+export function goFurther(links) {
+  return el("nav", { class: "further", "aria-label": "Go further" },
+    el("h2", {}, "Go further"),
+    el("ul", {}, ...links.filter(Boolean).map(([label, href]) => el("li", {}, el("a", { href }, `${label} →`)))));
+}
+
+export const withQ = (path, q) => (q ? `${path}?q=${encodeURIComponent(q)}` : path);
+
+// Example questions, each with a one-word tag of what it shows.
+export const EXAMPLES = [
+  { q: "Which icy moon has salt from an ocean under its crust coating its surface?", tag: "meaning" },
+  { q: "Which moon might have an ocean under its ice?", tag: "filters", category: "Moons of Jupiter" },
+  { q: "Where is the tallest volcano on any planet, at about 22 km high?", tag: "hybrid wins", mode: "hybrid" },
+  { q: "What is the capital of France?", tag: "not in our data" },
+];
+
+export function examplesList(onPick, items = EXAMPLES) {
+  return el("ul", { class: "examples", "aria-label": "Example questions" },
+    ...items.map((x) => el("li", {}, el("button", { type: "button", class: "example", onclick: () => onPick(x) },
+      el("span", { class: "example-q" }, x.q), el("span", { class: "example-tag" }, x.tag)))));
+}
+
+// Mark the question's content words in a passage (prefix match, so "moon"
+// also marks "moons"). Returns DOM nodes.
+const STOP = new Set("which what where when does have from into that this there their about under with near might many much some than then them they were will would could should also only very most more over such each other just like your any".split(" "));
+export function markWords(text, question) {
+  const words = [...new Set((question.toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !STOP.has(w)))]
+    .map((w) => w.replace(/(es|s)$/, "")).filter((w) => w.length >= 3);
+  if (!words.length) return [text];
+  const re = new RegExp(`\\b(${words.map((w) => w.replace(/[^a-z0-9]/g, "")).join("|")})[a-z]*`, "gi");
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(el("mark", {}, m[0]));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
 }

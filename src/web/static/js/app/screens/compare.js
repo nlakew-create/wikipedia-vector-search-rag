@@ -2,9 +2,11 @@
 // race. Play reveals each lane rank by rank; lines join the same passage
 // across lanes. Hybrid sits in the middle because it fuses the other two.
 import { api, el, fmt, svg } from "../../common.js";
-import { debounce, group, reducedMotion, segmented, selectBox, slider } from "../ui.js";
+import { debounce, examplesList, fold, goFurther, group, reducedMotion, segmented, selectBox, slider, withQ } from "../ui.js";
 
 const LANES = [["vector", "Vector"], ["hybrid", "Hybrid"], ["keyword", "Keyword"]];
+const WHAT = { vector: "meaning", hybrid: "both", keyword: "exact words" };
+const VALUE = { vector: "distance, lower = closer", hybrid: "RRF, higher = better", keyword: "score, higher = better" };
 const LETTER = { vector: "V", hybrid: "H", keyword: "K" };
 const SPEEDS = { slow: 900, normal: 500, fast: 220 };
 
@@ -16,7 +18,7 @@ export default {
 
     // ---------- stage ----------
     const input = el("input", { type: "search", name: "q", "data-question": "", value: s.q, maxlength: "300",
-      placeholder: "One question for all three methods", "aria-label": "Question", autocomplete: "off" });
+      placeholder: "One question for all three methods…", "aria-label": "Question", autocomplete: "off" });
     const button = el("button", { type: "submit" }, "Race");
     const note = el("p", { class: "note", role: "status", "aria-live": "polite" });
     const form = el("form", { role: "search" }, input, button);
@@ -27,11 +29,18 @@ export default {
       const list = el("ol", { class: "lane-list" });
       lanes[id] = { meta, list, cards: [] };
       return el("section", { class: `lane lane-${id} m-${id}`, "aria-label": `${name} search` },
-        el("header", { class: "lane-head" }, el("h2", {}, name), meta), list);
+        el("header", { class: "lane-head" }, el("h2", {}, name, el("small", {}, WHAT[id])), meta), list);
     });
     const race = el("div", { class: "race" }, lines, ...laneEls);
     const rankLabel = el("p", { class: "race-rank", "aria-live": "polite" });
-    ctx.stage.append(el("div", { class: "ask ask-inline" }, form, note), el("div", { class: "race-wrap" }, rankLabel, race));
+    const examples = el("div", { class: "examples-box" });
+    const raceKey = el("p", { class: "race-key" }, el("span", { class: "found-in", "aria-hidden": "true" },
+      el("span", { class: "f-vector on" }, "V"), el("span", { class: "f-hybrid on" }, "H"), el("span", { class: "f-keyword on" }, "K")),
+      " = found by vector, hybrid, keyword. Lines join the same passage.");
+    const raceFoot = el("div", { class: "race-foot" });
+    ctx.stage.append(el("div", { class: "compare" }, el("h1", { class: "visually-hidden" }, "Compare"),
+      el("div", { class: "ask ask-inline" }, form, note, examples),
+      el("div", { class: "race-wrap" }, el("div", { class: "race-top" }, rankLabel, raceKey), race, raceFoot)));
 
     // ---------- panel ----------
     const k = slider({ name: "k", label: "Ranks", min: 3, max: 10, value: p.k, onInput: () => rerun() });
@@ -42,12 +51,14 @@ export default {
       format: (v) => (v ? fmt.int(v) : "any"), onInput: () => rerun() });
     const tally = el("dl", { class: "tally" });
     const times = el("dl", { class: "times" });
+    const refine = fold({ title: "Refine", children: [k.el, speed.el, category.el, minWords.el] });
+    const refineCount = () => refine.setCount(Number(k.get() !== 8) + Number(speed.get() !== "normal") + Number(Boolean(category.get())) + Number(minWords.get() > 0));
+    for (const c of [k.el, speed.el, category.el, minWords.el]) c.addEventListener("input", refineCount);
     ctx.panel.append(
-      el("h1", {}, "Compare"),
-      group("Race", k.el, speed.el),
-      group("Shared", tally),
-      group("Time", times),
-      group("Filters", category.el, minWords.el));
+      group("Passages found by", tally),
+      group("Time in MariaDB", times),
+      refine.el);
+    refineCount();
     ctx.data.catalogue().then((cat) => {
       if (ctx.signal.aborted) return;
       for (const c of cat.categories.filter((x) => x.articles >= 3)) category.select.append(el("option", { value: c.name }, `${c.name} (${c.articles})`));
@@ -94,6 +105,7 @@ export default {
       input.removeAttribute("aria-invalid");
       s.q = q;
       s.started = true;
+      examples.replaceChildren();
       ctx.shared.question = q;
       s.controller?.abort();
       const controller = new AbortController();
@@ -134,7 +146,8 @@ export default {
       for (const [id, name] of LANES) {
         const run = data.runs[id];
         const lane = lanes[id];
-        lane.meta.textContent = `${run.path.label}, ${fmt.ms(run.total_ms)}`;
+        lane.meta.textContent = `${fmt.ms(run.total_ms)} · ${VALUE[id]}`;
+        lane.meta.title = run.path.label;
         lane.cards = run.results.map((r) => laneCard(r, id, data));
         lane.list.replaceChildren(...lane.cards.map((c) => c.node));
         if (!run.results.length) {
@@ -153,7 +166,7 @@ export default {
 
     function laneCard(r, lane, data) {
       const found = data.overlap[String(r.chunk_id)] || [lane];
-      const passage = el("p", { class: "card-passage", hidden: true, id: `c-${lane}-${r.chunk_id}` }, r.content);
+      const passage = el("p", { class: "card-passage", hidden: true, id: `c-${lane}-${r.chunk_id}` }, r.content.replace(/\s*={2,}\s*/g, " ").trim());
       const expand = el("button", { type: "button", class: "card-expand", "aria-expanded": "false", "aria-controls": passage.id }, "Passage");
       expand.addEventListener("click", () => {
         passage.hidden = !passage.hidden;
@@ -161,6 +174,7 @@ export default {
         drawLines();
       });
       const value = lane === "vector" ? r.distance.toFixed(3) : lane === "keyword" ? r.score.toFixed(1) : r.rrf_score.toFixed(4);
+      const valueName = VALUE[lane].split(",")[0];
       const node = el("li", { class: `lane-card m-${lane}`, "data-chunk": r.chunk_id },
         el("div", { class: "lane-card-head" },
           el("span", { class: "card-rank" }, String(r.rank).padStart(2, "0")),
@@ -168,7 +182,7 @@ export default {
           el("a", { class: "lane-title", href: r.url, target: "_blank", rel: "noopener" }, r.title),
           el("span", { class: "found-in", "aria-label": `found by ${found.join(", ")}` },
             ...LANES.map(([id]) => el("span", { class: `f-${id}${found.includes(id) ? " on" : ""}` }, LETTER[id])))),
-        el("div", { class: "lane-card-foot" }, el("span", { class: "card-value" }, value), expand),
+        el("div", { class: "lane-card-foot" }, el("span", { class: "card-value", title: valueName, "aria-label": `${valueName} ${value}` }, value), expand),
         passage);
       const link = (on) => { for (const n of race.querySelectorAll(`[data-chunk="${r.chunk_id}"]`)) n.classList.toggle("is-linked", on); };
       node.addEventListener("mouseenter", () => link(true));
@@ -189,7 +203,12 @@ export default {
       drawLines();
       if (s.rank >= maxRank() && maxRank() > 0) {
         ctx.record({ type: "badge", id: "race" });
-      }
+        raceFoot.replaceChildren(goFurther([
+          ["See how MariaDB found these", withQ("/lab", s.q)],
+          ["Show this question on the star map", withQ("/explore", s.q)],
+          ["Try an expedition", "/expeditions"],
+        ]));
+      } else raceFoot.replaceChildren();
     }
 
     function updateTally() {
@@ -198,7 +217,7 @@ export default {
       const both = (a, b) => [...shown[a]].filter((x) => shown[b].has(x));
       const all = both("vector", "keyword").filter((x) => shown.hybrid.has(x)).length;
       tally.replaceChildren(
-        el("dt", {}, "In all three"), el("dd", {}, String(all)),
+        el("dt", {}, "All three"), el("dd", {}, String(all)),
         el("dt", {}, "Vector + hybrid"), el("dd", {}, String(both("vector", "hybrid").length)),
         el("dt", {}, "Keyword + hybrid"), el("dd", {}, String(both("keyword", "hybrid").length)),
         el("dt", {}, "Vector + keyword"), el("dd", {}, String(both("vector", "keyword").length)));
@@ -235,6 +254,9 @@ export default {
 
     function showEmpty() {
       rankLabel.textContent = "";
+      raceFoot.replaceChildren();
+      examples.replaceChildren(...(s.q ? [] : [el("p", { class: "examples-label" }, "Or try one:"),
+        examplesList((x) => { input.value = x.q; examples.replaceChildren(); search(); })]));
       for (const [id] of LANES) {
         lanes[id].cards = [];
         lanes[id].meta.textContent = " ";
@@ -246,6 +268,7 @@ export default {
     }
 
     return {
+      focus: input,
       unmount() { pause(); s.token += 1; rerun.cancel(); resize.disconnect(); },
       reset() {
         pause();
@@ -254,6 +277,7 @@ export default {
         s.data = null;
         s.started = false;
         input.value = "";
+        s.q = "";
         ctx.shared.question = "";
         ctx.setParams({ q: undefined, category: undefined, min_words: undefined });
         ctx.player.setEnabled(false);

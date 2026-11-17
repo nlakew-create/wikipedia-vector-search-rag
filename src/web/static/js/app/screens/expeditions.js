@@ -25,14 +25,13 @@ export default {
       draw();
     });
 
-    ctx.stage.append(el("div", { class: "expeditions-stage" }, grid));
+    const next = el("div", { class: "next-up" });
+    ctx.stage.append(el("div", { class: "expeditions-stage" }, el("h1", { class: "visually-hidden" }, "Expeditions"), next, grid));
     ctx.panel.append(
-      el("h1", {}, "Expeditions"),
-      el("p", { class: "lede" }, "Saved in this browser only."),
       notice,
-      el("fieldset", { class: "group" }, el("legend", {}, "Discovered"), discovered),
+      el("fieldset", { class: "group" }, el("legend", {}, "Articles discovered"), discovered),
       el("fieldset", { class: "group" }, el("legend", {}, "Badges"), badges),
-      el("fieldset", { class: "group" }, el("legend", {}, "Start again"), reset));
+      el("fieldset", { class: "group" }, el("legend", {}, "Start again"), el("p", { class: "lede" }, "Progress is saved in this browser only."), reset));
 
     let questions = null;
     ctx.data.questions().then((d) => { questions = d.questions; draw(); }).catch(() => draw());
@@ -46,6 +45,14 @@ export default {
       }).catch(() => {
         discovered.replaceChildren(el("b", {}, String(p.discovered.length)), el("span", {}, "articles"));
       });
+      // The next step: the first open challenge that is not done yet.
+      const todo = CHALLENGES.find((c) => unlocked(c.level, p) && !p.done[c.id]);
+      if (todo) {
+        const q = todo.question && questions ? questions.find((x) => x.id === todo.question) : null;
+        const go = el("button", { type: "button", class: "primary" }, `Start: ${todo.name} →`);
+        go.addEventListener("click", () => ctx.openChallenge(todo, q ? q.question : undefined));
+        next.replaceChildren(go, el("p", {}, todo.goal));
+      } else next.replaceChildren(el("p", { class: "next-done" }, "All open expeditions done."));
       badges.replaceChildren(...BADGES.map((b) => el("li", { class: `badge${p.badges[b.id] ? " is-earned" : ""}` },
         el("span", { class: "badge-mark", "aria-hidden": "true" }, b.mark),
         el("span", { class: "badge-name" }, b.name, el("span", { class: "visually-hidden" }, p.badges[b.id] ? ", earned" : ", not yet")))));

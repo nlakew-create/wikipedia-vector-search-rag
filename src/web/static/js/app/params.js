@@ -17,7 +17,7 @@ export const SCHEMAS = {
     mode: { type: "enum", values: ["vector", "keyword", "hybrid"], default: "vector" },
     k: { type: "int", min: 1, max: 20, default: 10 },
     cutoff: { type: "float", min: 0.15, max: 0.6 },
-    group: { type: "bool", default: false },
+    group: { type: "bool", default: true },
     ...FILTERS,
   },
   compare: {

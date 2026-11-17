@@ -81,10 +81,10 @@ describe("Explore", () => {
     await page.locator(".map svg circle").first().waitFor();
     await page.locator("[data-question]").fill(Q);
     const response = page.waitForResponse((r) => r.url().includes("/api/search"));
-    await page.locator(".ask button").click();
+    await page.locator(".ask form button").click();
     await response;
     await page.locator(".card").first().waitFor();
-    assert.equal(await page.locator(".ask button").isDisabled(), false);
+    assert.equal(await page.locator(".ask form button").isDisabled(), false);
     assert.equal(await page.locator(".map").getAttribute("data-animating"), "true");
     await context.close();
   });
@@ -103,11 +103,11 @@ describe("Explore", () => {
     const aborted = [];
     page.on("requestfailed", (r) => { if (r.url().includes("/api/search")) aborted.push(r.failure()?.errorText); });
     await page.locator("[data-question]").fill(Q);
-    await page.locator(".ask button").click();
+    await page.locator(".ask form button").click();
     await page.locator("#reset-btn").click();
     await page.waitForTimeout(2200);
     assert.equal(await page.locator(".card").count(), 0);
-    assert.ok(await page.getByText("Ask a question.").isVisible());
+    assert.ok(await page.locator(".examples").isVisible());
     assert.equal(await page.evaluate(() => location.search), "");
     assert.ok(aborted.length >= 1, "the search request was aborted");
     await context.close();
@@ -118,7 +118,7 @@ describe("Explore", () => {
     const aborted = [];
     page.on("requestfailed", (r) => { if (r.url().includes("/api/search")) aborted.push(r.url()); });
     await page.locator("[data-question]").fill(Q);
-    await page.locator(".ask button").click();
+    await page.locator(".ask form button").click();
     await page.locator('#screens a[data-screen="expeditions"]').click();
     await page.waitForTimeout(400);
     assert.equal(aborted.length, 1);
@@ -131,7 +131,7 @@ describe("Explore", () => {
       routes: [["**/api/search**", async (route) => { searches.push(new URL(route.request().url()).searchParams.get("q")); await delay(800)(route); }],
         ["**/api/categories", delay(1200)], ["**/api/map", delay(1200)]] });
     await page.locator("[data-question]").fill(Q);
-    await page.locator(".ask button").click();
+    await page.locator(".ask form button").click();
     await page.waitForTimeout(3000);
     assert.equal(searches.filter((q) => q === "first question").length, 1);
     assert.equal(searches.at(-1), Q);
@@ -154,6 +154,69 @@ describe("Explore", () => {
     await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
     await page.keyboard.press("/");
     assert.equal(await page.evaluate(() => document.activeElement?.dataset?.question !== undefined), true);
+    await context.close();
+  });
+});
+
+describe("Flow: a newcomer can tell where to start and what is next", () => {
+  test("Home: one primary action that opens Explore with the question focused", async () => {
+    const { page, context } = await open("/");
+    await page.getByRole("link", { name: "Start exploring" }).click();
+    await page.waitForURL(/\/explore$/);
+    await page.waitForFunction(() => document.activeElement?.dataset?.question !== undefined);
+    await context.close();
+  });
+
+  test("Explore: example question -> passages visible -> Go further keeps the question", async () => {
+    const searches = [];
+    const { page, context } = await open("/explore");
+    page.on("request", (r) => { if (r.url().includes("/api/search")) searches.push(new URL(r.url())); });
+    await page.locator(".example").filter({ hasText: "filters" }).click();
+    await page.locator(".card").first().waitFor();
+    // the answer is readable without a click
+    assert.ok(await page.locator(".card .card-passage").first().isVisible());
+    assert.ok((await page.locator(".card .card-passage").first().textContent()).length > 40);
+    // the example set its filter, the Refine section opened and counts it
+    assert.equal(searches.at(-1).searchParams.get("category"), "Moons of Jupiter");
+    assert.equal(searches.at(-1).searchParams.get("group_by_article"), "true");
+    assert.match(await page.locator(".fold-count").textContent(), /1 active/);
+    assert.ok(await page.getByText("Distance: lower = closer match").isVisible());
+    const href = await page.getByRole("link", { name: /Compare methods for this question/ }).getAttribute("href");
+    assert.equal(href, `/compare?q=${encodeURIComponent("Which moon might have an ocean under its ice?")}`);
+    await page.getByRole("link", { name: /Compare methods for this question/ }).click();
+    await page.waitForURL(/\/compare\?q=/);
+    assert.equal(await page.locator("[data-question]").inputValue(), "Which moon might have an ocean under its ice?");
+    await context.close();
+  });
+
+  test("Explore: Refine is closed by default; topic chips are real toggles", async () => {
+    const { page, context } = await open("/explore");
+    assert.equal(await page.locator(".fold-btn").getAttribute("aria-expanded"), "false");
+    assert.equal(await page.locator(".fold-body").isVisible(), false);
+    const chip = page.locator(".legend button").first();
+    await chip.waitFor();
+    assert.equal(await chip.getAttribute("aria-pressed"), "false");
+    await chip.click();
+    assert.equal(await chip.getAttribute("aria-pressed"), "true");
+    assert.ok(await page.locator(".star.is-muted").count() > 0);
+    await chip.click();
+    assert.equal(await chip.getAttribute("aria-pressed"), "false");
+    await context.close();
+  });
+
+  test("Compare: the finished race ends with a next step that keeps the question", async () => {
+    const { page, context } = await open(`/compare?q=${encodeURIComponent(Q)}&k=3`, { reducedMotion: "reduce" });
+    const link = page.getByRole("link", { name: /See how MariaDB found these/ });
+    await link.waitFor();
+    assert.equal(await link.getAttribute("href"), `/lab?q=${encodeURIComponent(Q)}`);
+    await context.close();
+  });
+
+  test("Index Lab and Expeditions: a next step is visible", async () => {
+    const { page, context } = await open(`/lab?q=${encodeURIComponent(Q)}`);
+    assert.equal(await page.getByRole("link", { name: /Race the three methods/ }).getAttribute("href"), `/compare?q=${encodeURIComponent(Q)}`);
+    await page.goto(`${BASE}/expeditions`);
+    await page.getByRole("button", { name: /^Start: / }).waitFor();
     await context.close();
   });
 });

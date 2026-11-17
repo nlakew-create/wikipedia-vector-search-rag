@@ -116,8 +116,8 @@ export class StarMap {
 
   insets() {
     const [w, h] = this.size();
-    const narrow = w < 900;
-    return { l: 30, r: narrow ? 20 : Math.min(336, w * 0.42) + 20, t: narrow ? 120 : 90, b: narrow ? 250 : 40 };
+    const narrow = w < 600;
+    return { l: narrow ? 16 : 28, r: narrow ? 16 : 28, t: narrow ? 20 : 28, b: narrow ? 44 : 52 };
   }
 
   fitBox(x0, y0, x1, y1, maxK = Infinity) {
@@ -226,8 +226,10 @@ export class StarMap {
 
   placeLabels(qx, qy) {
     const [width, h] = this.size();
-    const w = width - this.insets().r + 20;   // not under the results drawer
-    const placed = [{ x0: qx - 8, y0: qy - 24, x1: qx + 12 + this.query.textWidth, y1: qy + 8 }];
+    const w = width;
+    // Keep clear of the question label and the zoom buttons (bottom right).
+    const placed = [{ x0: qx - 8, y0: qy - 24, x1: qx + 12 + this.query.textWidth, y1: qy + 8 },
+      { x0: width - 130, y0: h - 50, x1: width, y1: h }];
     for (const ray of this.rays) {
       const a = ray.star;
       placed.push({ x0: a.sx - a.r - 1, y0: a.sy - a.r - 1, x1: a.sx + a.r + 1, y1: a.sy + a.r + 1 });

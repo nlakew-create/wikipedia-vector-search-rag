@@ -1,7 +1,7 @@
 // Index Lab: how the vector index works, with live measurements (ef_search,
 // the plan switch) and recorded ones (M curves, the pipeline, a transaction).
 import { api, el, fmt, svg } from "../../common.js";
-import { debounce, group, reducedMotion, segmented, slider, Sequence } from "../ui.js";
+import { debounce, goFurther, group, reducedMotion, segmented, slider, Sequence, withQ } from "../ui.js";
 
 const EF_STOPS = [10, 15, 20, 30, 40, 60, 80, 120, 160, 240, 320, 400];
 const DEFAULT_Q = "Which planet has a giant long-lived storm?";
@@ -66,22 +66,31 @@ export default {
 
     // ---------- panel ----------
     const qInput = el("input", { class: "field-input", id: "lab-q", "data-question": "", value: s.q, maxlength: "300", autocomplete: "off" });
-    const qForm = el("form", { class: "control" }, el("div", { class: "control-head" }, el("label", { for: "lab-q", class: "visually-hidden" }, "Question")), qInput);
+    const qForm = el("form", { class: "control lab-ask" }, el("div", { class: "control-head" }, el("label", { for: "lab-q", class: "visually-hidden" }, "Question")),
+      el("div", { class: "lab-ask-row" }, qInput, el("button", { type: "submit" }, "Measure")));
     const efIndex = Math.max(0, EF_STOPS.indexOf(EF_STOPS.reduce((a, b) => (Math.abs(b - p.ef) < Math.abs(a - p.ef) ? b : a))));
-    const ef = slider({ name: "ef", label: "ef_search", min: 0, max: EF_STOPS.length - 1, value: efIndex, format: (i) => String(EF_STOPS[i]),
-      help: "Per request only.",
+    const ef = slider({ name: "ef", label: "ef_search (candidates checked)", min: 0, max: EF_STOPS.length - 1, value: efIndex, format: (i) => String(EF_STOPS[i]),
+      help: "Drag it: higher = better recall, slower. This request only.",
       onInput: () => efSoon() });
     const k = slider({ name: "k", label: "k (results)", min: 1, max: 50, value: p.k, onInput: () => { s.efPoints.clear(); efSoon(); planSoon(); } });
-    const minWords = slider({ name: "min_words", label: "Filter: min. words", min: 0, max: 18000, step: 500, value: p.min_words,
+    const minWords = slider({ name: "min_words", label: "Filter: article min. words", min: 0, max: 18000, step: 500, value: p.min_words,
       format: (v) => (v ? fmt.int(v) : "0"),
       onInput: () => planSoon() });
-    const mPick = segmented({ name: "m", legend: "Recorded index: M", value: p.m,
+    const mPick = segmented({ name: "m", legend: "Index setting M (links per node)", value: p.m,
       options: [["4", "4"], ["8", "8"], ["16", "16"], ["32", "32"]], onChange: (v) => { ctx.setParams({ m: v }); drawCurves(); } });
+    const further = el("div", { class: "further-box" });
+    const drawFurther = () => further.replaceChildren(goFurther([
+      ["Race the three methods on this question", withQ("/compare", qInput.value.trim())],
+      ["Show it on the star map", withQ("/explore", qInput.value.trim())],
+      ["Try an expedition", "/expeditions"],
+    ]));
     ctx.panel.append(
-      el("h1", {}, "Index Lab"),
+      el("h1", { class: "visually-hidden" }, "Index Lab"),
       group("Question", qForm),
-      group("Live", ef.el, k.el, minWords.el),
-      group("Recorded", mPick.el));
+      group("Live: measured now", ef.el, k.el, minWords.el),
+      group("Recorded runs", mPick.el),
+      further);
+    drawFurther();
 
     // ---------- ef_search: live ----------
     const efSoon = debounce(measureEf, 200);
@@ -117,9 +126,9 @@ export default {
       const d = s.efData;
       if (!d) return;
       efBig.replaceChildren(
-        el("div", {}, el("b", {}, d.recall.toFixed(2)), el("span", {}, `recall@${d.k}`)),
-        el("div", { class: "is-index" }, el("b", {}, fmt.ms(d.hnsw_ms)), el("span", {}, "index")),
-        el("div", { class: "is-exact" }, el("b", {}, fmt.ms(d.exact_ms)), el("span", {}, "exact")));
+        el("div", {}, el("b", {}, d.recall.toFixed(2)), el("span", {}, `recall@${d.k} (vs exact)`)),
+        el("div", { class: "is-index" }, el("b", {}, fmt.ms(d.hnsw_ms)), el("span", {}, "with the index")),
+        el("div", { class: "is-exact" }, el("b", {}, fmt.ms(d.exact_ms)), el("span", {}, "exact scan")));
       efMissed.textContent = d.missed.length ? `Missed: ${d.missed.map((m) => m.title).slice(0, 3).join(", ")}` : "";
       fit(efChart);
       efChart.replaceChildren();
@@ -166,7 +175,7 @@ export default {
       const d = s.planData;
       planBig.textContent = d.uses_index ? "Vector index" : "Exact scan";
       planBig.classList.toggle("is-exact", !d.uses_index);
-      planText.textContent = `${d.articles} articles, ${fmt.int(d.chunks)} chunks pass`;
+      planText.textContent = `${d.articles} articles (${fmt.int(d.chunks)} chunks) pass the filter`;
       fit(planChart);
       planChart.replaceChildren();
       const x = logScale(50, 12000, 52, W - 16);
@@ -363,13 +372,14 @@ export default {
     resize.observe(ctx.stage);
 
     // ---------- start ----------
-    qForm.addEventListener("submit", (e) => { e.preventDefault(); s.efPoints.clear(); s.planPoints = []; measureEf(); measurePlan(); });
-    qInput.addEventListener("change", () => { ctx.shared.question = qInput.value.trim(); });
+    qForm.addEventListener("submit", (e) => { e.preventDefault(); ctx.shared.question = qInput.value.trim(); ctx.shared.lastSearch = null; drawFurther(); s.efPoints.clear(); s.planPoints = []; measureEf(); measurePlan(); showReplay(); });
+    qInput.addEventListener("change", () => { ctx.shared.question = qInput.value.trim(); drawFurther(); });
     measureEf();
     measurePlan();
     showReplay();
 
     return {
+      focus: ef.input,
       unmount() { stop(); efSoon.cancel(); planSoon.cancel(); resize.disconnect(); },
       reset() {
         stop();

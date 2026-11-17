@@ -7,9 +7,10 @@ people to see how vector search in MariaDB behaves, not only read the results.
 ## The shell
 
 - The app fills the window: 100% of the height, no page scroll.
-- The stage, the big area in the middle, shows the screen. The control panel is on the
-  right. Below 900 px wide (phones, tablets held upright) it becomes a bottom sheet that
-  you drag up.
+- The stage, the big area in the middle, shows the screen. Compare, Index Lab and
+  Expeditions have a control panel on the right. Below 900 px wide (phones, tablets held
+  upright) it becomes a bottom sheet that you drag up. Explore has no side panel: it has
+  two zones (see below).
 - The bar at the bottom switches screens and holds Play, Step and Reset when a screen
   animates. It also has the Findings page and the light/dark switch.
 - Panels that need more room scroll inside themselves.
@@ -24,6 +25,39 @@ There are four screens, each with its own address, and a home screen with four t
 | Expeditions | `/expeditions` | Twelve challenges in three levels. |
 
 `/findings` stays a normal page to read: all measured results, read from `results/`.
+
+## The flow
+
+The app explains itself without a tour, help pop-ups or onboarding. Four rules, on every
+screen:
+
+1. **One obvious first action**, focused when the screen opens. The layout follows the
+   task: ask, see the answers, refine, go deeper.
+2. **Basic controls visible, advanced ones folded away.** "Refine ▾" is closed by default
+   and says how many settings are active ("2 active").
+3. **Every screen ends with "Go further"**: two or three next steps that carry the
+   current question along (`/compare?q=…`, `/lab?q=…`).
+4. **Every number says what it is** ("10 results in 4 ms", "distance, lower = closer",
+   "recall@10 (vs exact)"), and anything that looks clickable is clickable.
+
+Explore has two zones. Left: the question bar (the largest element), the method switch
+right under it (Vector "meaning", Keyword "exact words", Hybrid "both"), then the map with
+its topic toggles. Right: the results. Each result shows its passage, 2 to 3 lines with
+the question's words marked, and a "More" button. The coloured edge of a result is
+named next to it ("Moons"). One result per article is on by default. Before the first
+search, four example questions sit under the question bar, each with a one-word tag:
+"meaning", "filters", "hybrid wins", "not in our data". On phones the order is
+question, map, answers, legend.
+
+### Checked like a newcomer
+
+| Screen | Where am I? | What can I do? | What happens next? |
+|---|---|---|---|
+| Home | The title "Vector Search Lab" and one line: vector search in MariaDB on 291 space articles. | "Start exploring", or one of four tiles, each with one line on what you do there. | Explore opens with the question box focused. |
+| Explore | The Explore tab is marked; the question bar says "Ask about planets, moons, missions…". | Type a question or pick one of the four examples; switch the method; open "Refine". | The answers appear on the right and on the map; "Go further" offers Compare, Index Lab and an expedition with the same question. |
+| Compare | The Compare tab; three lanes named Vector "meaning", Hybrid "both", Keyword "exact words". | Press "Race" (the question from Explore is already there), or pick an example; Play, Step. | When the race ends, "Go further" offers Index Lab and the star map with the same question. |
+| Index Lab | The Index Lab tab; four boxes: ef_search, index or exact scan, M, replay. | Drag ef_search (focused on open) or the word filter; change the question and press "Measure". | "Go further" in the panel: race the three methods on this question, or see it on the map. |
+| Expeditions | The Expeditions tab; three levels of four challenges. | "Start: <next challenge> →" at the top opens the right screen with its goal. | The goal banner on that screen turns to "Done" when the challenge checks itself. |
 
 ## Style
 

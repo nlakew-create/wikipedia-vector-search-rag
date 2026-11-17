@@ -193,6 +193,7 @@ async function render() {
   panelFoot.replaceChildren();
   player.show(null);
   appEl.classList.toggle("is-home", name === "home");
+  appEl.classList.toggle("no-panel", screen.panel === false);
   for (const link of document.querySelectorAll("#screens a")) {
     if (link.dataset.screen === name) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
   }
@@ -228,7 +229,8 @@ async function render() {
   state.current = { name, controller, instance: null };
   state.current.instance = screen.mount(ctx);
   showGoal();
-  stage.focus({ preventScroll: true });
+  // Each screen names its first action (usually the question box).
+  (state.current.instance?.focus || stage).focus({ preventScroll: true });
 }
 
 // Links in the bar and inside screens use the router, not a page load.

@@ -70,7 +70,7 @@ export const BADGES = [
   { id: "linked_from", mark: "Ln", name: "Link filter" },
   { id: "keyword", mark: "Kw", name: "Keyword search" },
   { id: "hybrid", mark: "Hy", name: "Hybrid search" },
-  { id: "group", mark: "Gr", name: "Grouped results" },
+  { id: "group", mark: "Al", name: "All passages" },
   { id: "cutoff", mark: "Cu", name: "Cut-off moved" },
   { id: "race", mark: "Rc", name: "Race finished" },
   { id: "ef", mark: "Ef", name: "ef_search tried" },
@@ -100,7 +100,7 @@ export function record(progress, event) {
       if (f[key] !== null && f[key] !== undefined && f[key] !== "") earn(key);
     }
     if (event.data.mode === "keyword" || event.data.mode === "hybrid") earn(event.data.mode);
-    if (event.data.group_by_article) earn("group");
+    if (event.screen === "explore" && event.data.group_by_article === false) earn("group");
   }
   if (event.type === "badge") earn(event.id);
   if (event.type === "lab-plan") {

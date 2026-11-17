@@ -1,18 +1,23 @@
-// Explore: the star map. Ask a question; it lands on the map and lines draw
-// to the nearest articles. Results are a drawer of cards; the controls
-// change the search live.
+// Explore: ask a question, see it land on the star map next to the nearest
+// articles, read the answers, then refine or go further. Two zones: the
+// question, the method and the map on the left; the results on the right.
 import { api, el, fmt } from "../../common.js";
 import { StarMap } from "../map.js";
-import { debounce, group, segmented, selectBox, slider, textField, toggle } from "../ui.js";
+import { debounce, examplesList, fold, goFurther, markWords, segmented, selectBox, slider, textField, toggle, withQ } from "../ui.js";
 
 const FAR = 0.55;
 const NEAR = 0.15;
 const closeness = (d) => Math.max(0, Math.min(1, (FAR - d) / (FAR - NEAR)));
-const EXAMPLES = ["eur-ocean-unnamed", "enc-jets-reworded", "una-france"];
 const FILTERS = ["category", "min_words", "edited_after", "linked_from"];
+const KEY = {
+  vector: "Distance: lower = closer match",
+  keyword: "Score: higher = more of your words",
+  hybrid: "RRF score: higher = ranked high by both",
+};
 
 export default {
   title: "Explore",
+  panel: false,
   mount(ctx) {
     const p = ctx.params;
     const s = {
@@ -21,6 +26,7 @@ export default {
       cutoff: p.cutoff ?? null,
       documented: null,
       data: null,
+      groups: {},
       searchController: null,
       filterController: null,
       searchToken: 0,
@@ -28,50 +34,99 @@ export default {
       months: [],
     };
 
-    // ---------- stage ----------
-    const mapBox = el("div", { class: "map", tabindex: "0", role: "application", "aria-roledescription": "star map",
-      "aria-label": "Star map. Arrow keys pan, plus and minus zoom, 0 fits, N and P step through the results." });
-    const counter = el("p", { class: "counter", "aria-live": "polite" });
+    // ---------- left: question, method, map ----------
     const input = el("input", { type: "search", name: "q", "data-question": "", value: s.q, maxlength: "300",
-      placeholder: "Ask anything about space…", "aria-label": "Question", autocomplete: "off" });
+      placeholder: "Ask about planets, moons, missions…", "aria-label": "Question", autocomplete: "off" });
     const button = el("button", { type: "submit" }, "Search");
     const note = el("p", { class: "note", role: "status", "aria-live": "polite" });
     const form = el("form", { role: "search" }, input, button);
-    const ask = el("div", { class: "ask" }, form, note);
-    const list = el("ol", { class: "cards" });
-    const resultsStatus = el("p", { class: "status", "data-state": "idle", "aria-live": "polite" });
-    const drawerBody = el("div", { class: "drawer-body" }, list);
-    const drawer = el("aside", { class: "drawer", "aria-label": "Results" },
-      el("div", { class: "drawer-head" }, el("h2", {}, "Results"), resultsStatus), drawerBody);
-    const caption = el("p", { class: "caption" });
-    const legend = el("div", { class: "legend", role: "group", "aria-label": "Topics" });
+    const mode = segmented({ name: "mode", legend: "Method", value: p.mode,
+      options: [["vector", "Vector", "meaning"], ["keyword", "Keyword", "exact words"], ["hybrid", "Hybrid", "both"]],
+      onChange: () => changed() });
+    mode.el.classList.add("method");
+    const examples = el("div", { class: "examples-box" });
+    const ask = el("div", { class: "ask" }, form, mode.el, note, examples);
+
+    const mapBox = el("div", { class: "map", tabindex: "0", role: "application", "aria-roledescription": "star map",
+      "aria-label": "Star map. Arrow keys pan, plus and minus zoom, 0 fits, N and P step through the results." });
     const tools = el("div", { class: "tools" },
       el("button", { type: "button", "aria-label": "Zoom in", onclick: () => zoom(1.4) }, "+"),
       el("button", { type: "button", "aria-label": "Zoom out", onclick: () => zoom(1 / 1.4) }, "−"),
       el("button", { type: "button", "aria-label": "Fit the whole map", onclick: () => map && map.fitAll(true) }, "Fit"));
-    ctx.stage.append(mapBox, counter, ask, drawer, legend, caption, tools);
+    const legend = el("div", { class: "legend", role: "group", "aria-label": "Show one topic on the map" });
+    const progress = el("p", { class: "progress", "aria-live": "polite" });
+    const caption = el("p", { class: "caption" });
+    const mapZone = el("div", { class: "map-zone" }, mapBox, tools);
+    const mapFoot = el("div", { class: "map-foot" }, legend, el("div", { class: "map-foot-row" }, caption, progress));
+
+    // ---------- right: results ----------
+    const resultsStatus = el("p", { class: "status", "data-state": "idle", "aria-live": "polite" });
+    const keyLine = el("p", { class: "key-line" });
+    const list = el("ol", { class: "cards" });
+    const further = el("div", { class: "further-box" });
+
+    const k = slider({ name: "k", label: "Results", min: 1, max: 20, value: p.k, onInput: () => changedSoon() });
+    const grouped = toggle({ name: "group", label: "One result per article", checked: p.group, onChange: () => { refineCount(); changed(); } });
+    const cutoff = slider({ name: "cutoff", label: "Weak-match cut-off (distance)", min: 0.15, max: 0.6, step: 0.005,
+      value: s.cutoff ?? 0.37, format: (v) => v.toFixed(3),
+      help: "Approximate. Results past it fade.",
+      onInput: (v) => { s.cutoff = v; applyCutoff(); },
+      onCommit: (v) => { ctx.setParams({ cutoff: Number(v.toFixed(3)) }); ctx.record({ type: "badge", id: "cutoff" }); } });
+    const category = selectBox({ name: "category", label: "Category", options: [["", "Any category"]], value: p.category || "",
+      onChange: () => filtersChanged() });
+    const minWords = slider({ name: "min_words", label: "Article length, min. words", min: 0, max: 18000, step: 500, value: p.min_words || 0,
+      format: (v) => (v ? fmt.int(v) : "any"), onInput: () => filtersChanged() });
+    const edited = slider({ name: "edited_after", label: "Edited after", min: 0, max: 1, step: 1, value: 0,
+      format: () => "any", onInput: (i) => { edited.setLabel(i ? s.months[i] : "any"); filtersChanged(); } });
+    const linked = textField({ name: "linked_from", label: "Linked from article", value: p.linked_from, list: "explore-titles",
+      placeholder: "e.g. Solar wind", onChange: () => filtersChanged() });
+    const titles = el("datalist", { id: "explore-titles" });
+    const filterStatus = el("p", { class: "status", "data-state": "idle", "aria-live": "polite" });
+    const clear = el("button", { type: "button", class: "text-link", onclick: () => clearFilters() }, "Clear filters");
+    const refine = fold({ title: "Refine", children: [
+      el("div", { class: "fold-grid" },
+        el("div", {}, category.el, minWords.el, edited.el, linked.el, titles, filterStatus, clear),
+        el("div", {}, k.el, grouped.el, cutoff.el)),
+    ] });
+
+    const results = el("section", { class: "results", "aria-labelledby": "results-title" },
+      el("header", { class: "results-head" }, el("h2", { id: "results-title" }, "Results"), resultsStatus),
+      refine.el, keyLine, list, further);
+
+    ctx.stage.append(el("div", { class: "explore" },
+      el("h1", { class: "visually-hidden" }, "Explore"),
+      el("div", { class: "ex-left" }, ask, mapZone, mapFoot),
+      results));
 
     let map = null;
     try {
-      map = new StarMap(mapBox, {
-        onPick: (id) => openCard(id, false),
-      });
+      map = new StarMap(mapBox, { onPick: (id) => openCard(id, false) });
     } catch (error) {
       mapFailed(error);
     }
+
     function buildLegend(m) {
       let focus = null;
       const counts = {};
       for (const a of m.articles) counts[a.group] = (counts[a.group] || 0) + 1;
-      legend.replaceChildren(...(m.groups || []).filter((g) => counts[g.id]).map((g) => {
-        const b = el("button", { type: "button", class: `g-${g.id}`, "aria-pressed": "false" }, g.name, el("span", {}, String(counts[g.id])));
+      s.groups = Object.fromEntries((m.groups || []).map((g) => [g.id, g.name]));
+      legend.replaceChildren(el("span", { class: "legend-label" }, "Topics"), ...(m.groups || []).filter((g) => counts[g.id]).map((g) => {
+        const b = el("button", { type: "button", class: `g-${g.id}`, "aria-pressed": "false", title: `Show only ${g.name}` },
+          g.name, el("span", {}, String(counts[g.id])));
         b.addEventListener("click", () => {
           focus = focus === g.id ? null : g.id;
-          for (const x of legend.children) x.setAttribute("aria-pressed", String(x === b && focus !== null));
+          for (const x of legend.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b && focus !== null));
+          legend.classList.toggle("has-focus", focus !== null);
           map && map.focusGroup(focus);
         });
         return b;
       }));
+      // The results may have been drawn before the topic names were known.
+      for (const node of list.querySelectorAll(".card")) {
+        const g = map?.byId.get(Number(node.dataset.article))?.group;
+        const t = node.querySelector(".topic");
+        if (g && t) { node.className = node.className.replace(/g-\S+/, `g-${g}`); t.lastChild.textContent = s.groups[g] || ""; }
+      }
     }
 
     function zoom(f) { if (map) { const [w, h] = map.size(); map.zoomAt(f, w / 2, h / 2); } }
@@ -81,34 +136,6 @@ export default {
       map = null;
       mapBox.replaceChildren(el("p", { class: "map-error" }, `The star map did not load (${error.message}). The results still work.`));
     }
-
-    // ---------- panel ----------
-    const mode = segmented({ name: "mode", legend: "Method", value: p.mode,
-      options: [["vector", "Vector"], ["keyword", "Keyword"], ["hybrid", "Hybrid"]], onChange: () => changed() });
-    const k = slider({ name: "k", label: "Results", min: 1, max: 20, value: p.k, onInput: () => changedSoon() });
-    const cutoff = slider({ name: "cutoff", label: "Cut-off distance", min: 0.15, max: 0.6, step: 0.005,
-      value: s.cutoff ?? 0.37, format: (v) => v.toFixed(3),
-      help: "Approximate.",
-      onInput: (v) => { s.cutoff = v; applyCutoff(); },
-      onCommit: (v) => { ctx.setParams({ cutoff: Number(v.toFixed(3)) }); ctx.record({ type: "badge", id: "cutoff" }); } });
-    const grouped = toggle({ name: "group", label: "One result per article", checked: p.group, onChange: () => changed() });
-    const category = selectBox({ name: "category", label: "Category", options: [["", "Any category"]], value: p.category || "",
-      onChange: () => filtersChanged() });
-    const minWords = slider({ name: "min_words", label: "Min. words", min: 0, max: 18000, step: 500, value: p.min_words || 0,
-      format: (v) => (v ? fmt.int(v) : "any"), onInput: () => filtersChanged() });
-    const edited = slider({ name: "edited_after", label: "Edited after", min: 0, max: 1, step: 1, value: 0,
-      format: () => "any", onInput: (i) => { edited.setLabel(i ? s.months[i] : "any"); filtersChanged(); } });
-    const linked = textField({ name: "linked_from", label: "Linked from article", value: p.linked_from, list: "explore-titles",
-      placeholder: "e.g. Solar wind", onChange: () => filtersChanged() });
-    const titles = el("datalist", { id: "explore-titles" });
-    const filterStatus = el("p", { class: "status", "data-state": "idle", "aria-live": "polite" });
-    const clear = el("button", { type: "button", class: "text-link", onclick: () => clearFilters() }, "Clear filters");
-
-    ctx.panel.append(
-      el("h1", {}, "Explore"),
-      group("Search", mode.el, k.el, grouped.el),
-      group("Weak matches", cutoff.el),
-      group("Filters", category.el, minWords.el, edited.el, linked.el, titles, filterStatus, clear));
 
     // ---------- data ----------
     ctx.data.catalogue().then((cat) => {
@@ -134,9 +161,8 @@ export default {
       const at = p.edited_after ? Math.max(0, s.months.findIndex((m) => m >= p.edited_after)) : 0;
       edited.set(at);
       edited.setLabel(at ? s.months[at] : "any");
-      updateCounter(false);
-      ctx.foot.replaceChildren(el("span", {}, "Edited up to ", el("strong", {}, cat.stats.last_edit.slice(0, 10))),
-        el("span", { id: "data-version" }));
+      updateProgress(false);
+      refineCount();
       if (FILTERS.some((f) => p[f])) previewFilters();
     }).catch(() => { filterStatus.dataset.state = "error"; filterStatus.textContent = "Categories did not load."; });
 
@@ -171,6 +197,12 @@ export default {
       return out;
     }
 
+    function refineCount() {
+      const changedK = k.get() !== 10;
+      const changedCut = s.cutoff !== null && s.documented !== null && Math.abs(s.cutoff - s.documented) > 1e-9;
+      refine.setCount(Object.keys(filterValues()).length + Number(changedK) + Number(!grouped.get()) + Number(changedCut));
+    }
+
     function currentParams() {
       return { q: s.q, mode: mode.get(), k: k.get(), group: grouped.get(), ...filterValues(),
         cutoff: s.cutoff !== null && s.documented !== null && Math.abs(s.cutoff - s.documented) > 1e-9 ? Number(s.cutoff.toFixed(3)) : undefined };
@@ -178,8 +210,8 @@ export default {
 
     function setPending(on) {
       button.disabled = on;
-      drawer.classList.toggle("is-pending", on);
-      if (!on) drawer.classList.remove("is-stale");
+      results.classList.toggle("is-pending", on);
+      if (!on) results.classList.remove("is-stale");
       if (on) { resultsStatus.dataset.state = "pending"; resultsStatus.textContent = "Searching…"; }
     }
 
@@ -195,6 +227,7 @@ export default {
       input.removeAttribute("aria-invalid");
       s.q = q;
       s.started = true;
+      examples.replaceChildren();
       ctx.shared.question = q;
       // F09: one request at a time; a newer search or leaving the screen
       // aborts the older one, and its answer is ignored.
@@ -220,7 +253,7 @@ export default {
         setPending(false);
         showResults(data);
         const news = ctx.record({ type: "search", screen: "explore", data, total: s.total });
-        updateCounter(news.titles.length > 0);
+        updateProgress(news.titles.length > 0);
         drawMap(data, news.titles);
       } catch (error) {
         if (error.name === "AbortError" || token !== s.searchToken) return;
@@ -262,8 +295,8 @@ export default {
 
     function valueText(r, m) {
       if (m === "vector") return r.distance.toFixed(3);
-      if (m === "keyword") return `score ${r.score.toFixed(1)}`;
-      return `RRF ${r.rrf_score.toFixed(4)}`;
+      if (m === "keyword") return r.score.toFixed(1);
+      return r.rrf_score.toFixed(4);
     }
 
     function showResults(data) {
@@ -271,47 +304,60 @@ export default {
       const excluded = Array.isArray(data.filter_matches) && data.filter_matches.length === 0;
       resultsStatus.dataset.state = "ok";
       resultsStatus.replaceChildren(el("span", { class: "num" }, String(run.rows_returned)),
-        ` ${fmt.ms(data.timings.search_ms)}`);
-      const footVersion = document.getElementById("data-version");
-      if (footVersion) footVersion.textContent = `  data ${data.data_version || "unknown"}`;
+        ` ${run.rows_returned === 1 ? "result" : "results"} in ${fmt.ms(data.timings.search_ms)}`);
+      resultsStatus.title = `Data version ${data.data_version || "unknown"}`;
+      keyLine.textContent = run.results.length ? KEY[data.mode] : "";
       if (data.language_hint?.likely_non_english) {
         note.replaceChildren(el("span", {}, "Not English? Matches may be weak."));
       }
+      further.replaceChildren(goFurther([
+        ["Compare methods for this question", withQ("/compare", s.q)],
+        ["See how MariaDB found these", withQ("/lab", s.q)],
+        ["Try an expedition", "/expeditions"],
+      ]));
       if (!run.results.length) {
         // F15/F16: say why there is nothing.
         list.replaceChildren(el("li", { class: "empty" }, ...(excluded
           ? [el("strong", {}, "Filters exclude every article."), el("button", { type: "button", class: "text-link", onclick: () => clearFilters() }, "Clear filters")]
           : data.mode === "keyword"
-            ? [el("strong", {}, "No passage has these words."), "Try vector search."]
+            ? [el("strong", {}, "No passage has these words."), "Try Vector."]
             : [el("strong", {}, "Nothing found.")])));
         return;
       }
-      const cards = run.results.map((r, i) => card(r, data, i));
-      list.replaceChildren(...cards);
+      list.replaceChildren(...run.results.map((r, i) => card(r, data, i)));
       applyCutoff();
     }
 
     function card(r, data, i) {
-      const passage = el("p", { class: "card-passage", hidden: true }, r.content);
+      const groupId = map?.byId.get(r.article_id)?.group || "concepts";
+      const text = r.content.replace(/\s*={2,}\s*/g, " ").trim();   // wiki heading marks
+      const long = text.length > 240;
+      const passage = el("p", { class: `card-passage${long ? " is-clamped" : ""}`, id: `passage-${r.chunk_id}` }, ...markWords(text, s.q));
+      const more = long ? el("button", { type: "button", class: "text-link card-more", "aria-expanded": "false", "aria-controls": passage.id }, "More") : null;
+      more?.addEventListener("click", () => {
+        const open = passage.classList.toggle("is-clamped") === false;
+        more.setAttribute("aria-expanded", String(open));
+        more.textContent = open ? "Less" : "More";
+      });
       const meter = data.mode === "vector"
         ? el("div", { class: "meter", "aria-hidden": "true" }, el("i", { style: `width:${(closeness(r.distance) * 100).toFixed(1)}%` }))
         : null;
-      const open = el("button", { type: "button", class: "card-main", "aria-expanded": "false", "aria-controls": `passage-${r.chunk_id}` },
+      const title = el("button", { type: "button", class: "card-main", title: "Show on the map" },
         el("span", { class: "card-rank" }, String(r.rank).padStart(2, "0")),
         el("span", { class: "card-title" }, r.title),
-        el("span", { class: "card-value" }, valueText(r, data.mode)));
-      passage.id = `passage-${r.chunk_id}`;
-      const group = map?.byId.get(r.article_id)?.group || "concepts";
-      const node = el("li", { class: `card g-${group} m-${data.mode}`, "data-article": r.article_id, "data-distance": r.distance ?? "" },
-        open, meter,
+        el("span", { class: "card-value", "aria-label": KEY[data.mode].split(":")[0] }, valueText(r, data.mode)));
+      const node = el("li", { class: `card g-${groupId} m-${data.mode}`, "data-article": r.article_id, "data-distance": r.distance ?? "" },
+        title, meter,
         el("p", { class: "card-meta" },
-          r.last_edited ? r.last_edited.slice(0, 10) : "",
-          r.more_passages ? `  +${r.more_passages}` : "",
-          el("span", { class: "weak-label" }, "weak")),
+          el("span", { class: "topic" }, el("i", { "aria-hidden": "true" }), s.groups[groupId] || ""),
+          r.last_edited ? el("span", {}, `edited ${r.last_edited.slice(0, 10)}`) : null,
+          r.more_passages ? el("span", {}, `+${r.more_passages} more ${r.more_passages === 1 ? "passage" : "passages"}`) : null,
+          el("span", { class: "weak-label" }, "weak match")),
         passage,
-        el("a", { class: "card-link", href: r.url, target: "_blank", rel: "noopener" }, "Wikipedia"));
+        el("p", { class: "card-actions" }, more,
+          el("a", { class: "card-link", href: r.url, target: "_blank", rel: "noopener" }, "Wikipedia")));
       node.style.setProperty("--i", i);
-      open.addEventListener("click", () => openCard(r.article_id, true, node));
+      title.addEventListener("click", () => openCard(r.article_id, true, node));
       node.addEventListener("mouseenter", () => map && map.highlight(r.article_id));
       node.addEventListener("mouseleave", () => map && map.highlight(null));
       return node;
@@ -320,11 +366,8 @@ export default {
     function openCard(articleId, fly, node) {
       const target = node || list.querySelector(`[data-article="${articleId}"]`);
       if (target) {
-        const button = target.querySelector(".card-main");
-        const passage = target.querySelector(".card-passage");
-        const open = passage.hidden;
-        passage.hidden = !open;
-        button.setAttribute("aria-expanded", String(open));
+        for (const c of list.querySelectorAll(".card.is-open")) c.classList.remove("is-open");
+        target.classList.add("is-open");
         target.scrollIntoView({ block: "nearest", behavior: "smooth" });
       }
       if (map && fly) map.flyTo(articleId); else if (map) map.highlight(articleId);
@@ -348,8 +391,9 @@ export default {
       list.querySelector(".all-weak")?.remove();
       if (vector && !strong && list.querySelector(".card")) {
         list.prepend(el("li", { class: "empty all-weak" }, el("strong", {}, "Nothing close."),
-          `All past the cut-off (${s.cutoff.toFixed(3)}).`));
+          `All past the cut-off (${s.cutoff.toFixed(3)}). Probably not in our data.`));
       }
+      refineCount();
     }
 
     function markCutoff() {
@@ -358,15 +402,21 @@ export default {
       cutoff.el.classList.add("has-mark");
     }
 
-    function updateCounter(bump) {
-      counter.replaceChildren(el("b", {}, String(ctx.progress().discovered.length)), el("span", {}, `/ ${s.total} discovered`));
-      if (bump) { counter.classList.remove("is-bumped"); void counter.offsetWidth; counter.classList.add("is-bumped"); }
+    function updateProgress(bump) {
+      const n = ctx.progress().discovered.length;
+      progress.replaceChildren(el("span", { class: "meter", "aria-hidden": "true" }, el("i", { style: `width:${(n / s.total) * 100}%` })),
+        el("span", {}, el("b", {}, String(n)), ` / ${s.total} articles discovered`));
+      if (bump) { progress.classList.remove("is-bumped"); void progress.offsetWidth; progress.classList.add("is-bumped"); }
     }
 
     // ---------- filters: live preview (F11) ----------
     const previewSoon = debounce(previewFilters, 150);
     const searchSoon = debounce(() => { if (s.q && input.value.trim()) search(); }, 350);
-    function changedSoon() { if (s.data) { drawer.classList.add("is-stale"); resultsStatus.dataset.state = "stale"; resultsStatus.textContent = "Updating…"; } searchSoon(); }
+    function changedSoon() {
+      refineCount();
+      if (s.data) { results.classList.add("is-stale"); resultsStatus.dataset.state = "stale"; resultsStatus.textContent = "Updating…"; }
+      searchSoon();
+    }
     function changed() { changedSoon(); }
 
     function filtersChanged() {
@@ -379,6 +429,7 @@ export default {
     async function previewFilters() {
       const filters = filterValues();
       s.filterController?.abort();
+      refineCount();
       if (!Object.keys(filters).length) {
         filterStatus.dataset.state = "idle";
         filterStatus.textContent = "";
@@ -392,7 +443,7 @@ export default {
         const d = await api(`/api/filter?${new URLSearchParams(filters)}`, { signal: controller.signal });
         if (controller !== s.filterController) return;
         filterStatus.dataset.state = "ok";
-        filterStatus.replaceChildren(el("span", { class: "num" }, `${d.count} / ${s.total}`), " articles");
+        filterStatus.replaceChildren(el("span", { class: "num" }, `${d.count} / ${s.total}`), " articles pass");
         if (map) map.setDim(d.articles);
       } catch (error) {
         if (error.name === "AbortError") return;
@@ -411,28 +462,33 @@ export default {
     }
 
     // ---------- start ----------
+    function pickExample(x) {
+      input.value = x.q;
+      mode.set(x.mode || "vector");
+      category.set(x.category || "");
+      if (x.category) { refine.open(); previewFilters(); }
+      search();
+    }
+
+    function showIntro() {
+      resultsStatus.dataset.state = "idle";
+      resultsStatus.textContent = "";
+      keyLine.textContent = "";
+      further.replaceChildren();
+      list.replaceChildren(el("li", { class: "intro" }, "Answers appear here, closest first."));
+      examples.replaceChildren(el("p", { class: "examples-label" }, "Or try one:"), examplesList(pickExample));
+    }
+
     form.addEventListener("submit", (e) => { e.preventDefault(); searchSoon.cancel(); search(); });
     input.addEventListener("input", () => { input.removeAttribute("aria-invalid"); if (!input.value) note.replaceChildren(); });
     showIntro();
+    refineCount();
     // F10: a question in the address runs once, right away, and never again
     // after the user has started a search of their own.
     if (s.q && !s.started) search();
 
-    function showIntro() {
-      resultsStatus.dataset.state = "idle";
-      resultsStatus.textContent = "No search yet.";
-      const items = el("ul", { class: "examples" });
-      list.replaceChildren(el("li", { class: "intro" }, el("strong", {}, "Ask a question."), items));
-      ctx.data.questions().then((d) => {
-        if (ctx.signal.aborted || s.started) return;
-        for (const id of EXAMPLES) {
-          const q = d.questions.find((x) => x.id === id);
-          if (q) items.append(el("li", {}, el("button", { type: "button", class: "example", onclick: () => { input.value = q.question; search(); } }, q.question)));
-        }
-      }).catch(() => {});
-    }
-
     return {
+      focus: input,
       unmount() {
         searchSoon.cancel();
         previewSoon.cancel();
@@ -448,15 +504,17 @@ export default {
         clearFilters();
         filterStatus.dataset.state = "idle";
         filterStatus.textContent = "";
-        mode.set("vector"); k.set(10); grouped.set(false);
+        mode.set("vector"); k.set(10); grouped.set(true);
         if (s.documented) { s.cutoff = s.documented; cutoff.set(s.documented); }
-        ctx.setParams({ q: undefined, mode: "vector", k: 10, group: false, cutoff: undefined, category: undefined, min_words: undefined, edited_after: undefined, linked_from: undefined });
+        ctx.setParams({ q: undefined, mode: "vector", k: 10, group: true, cutoff: undefined, category: undefined, min_words: undefined, edited_after: undefined, linked_from: undefined });
         ctx.shared.question = "";
         map?.clearSearch(); map?.setDim(null); map?.fitAll(true);
         setPending(false);
-        drawer.classList.remove("is-stale");
+        results.classList.remove("is-stale");
         note.replaceChildren();
         showIntro();
+        refineCount();
+        input.focus();
       },
     };
   },

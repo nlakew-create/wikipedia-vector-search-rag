@@ -37,10 +37,10 @@ function drawing(kind) {
 }
 
 const TILES = [
-  ["explore", "Explore", "The star map"],
-  ["compare", "Compare", "Three methods race"],
-  ["lab", "Index Lab", "Inside the index"],
-  ["expeditions", "Expeditions", "12 challenges"],
+  ["explore", "Explore", "Ask a question and see which articles answer it."],
+  ["compare", "Compare", "Watch three search methods rank the same question."],
+  ["lab", "Index Lab", "Turn the index settings; see speed and recall move."],
+  ["expeditions", "Expeditions", "Twelve challenges that check themselves."],
 ];
 
 export default {
@@ -50,10 +50,11 @@ export default {
     ctx.stage.append(el("div", { class: "home" },
       el("header", {},
         el("h1", {}, "Vector Search Lab"),
-        el("p", { class: "sub" }, done ? `${done} / 12 expeditions done` : "Vector search in MariaDB")),
+        el("p", { class: "sub" }, done ? `${done} / 12 expeditions done` : "Vector search in MariaDB, on 291 Wikipedia articles about space"),
+        el("a", { class: "primary", href: "/explore" }, "Start exploring")),
       el("nav", { class: "tiles", "aria-label": "Screens" },
         ...TILES.map(([id, name, text]) => el("a", { class: "tile", href: `/${id}` },
           drawing(id), el("span", {}, name), el("small", {}, text))))));
-    return { unmount() {}, reset() {} };
+    return { focus: ctx.stage.querySelector(".primary"), unmount() {}, reset() {} };
   },
 };
