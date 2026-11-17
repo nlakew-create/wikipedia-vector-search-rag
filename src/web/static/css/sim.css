@@ -245,3 +245,6 @@ input[type="range"]:disabled { opacity: 0.35; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .status[data-state="pending"]::before { animation: none; border-right-color: var(--fg); }
 }
+
+/* The screen-reader announcer must not add page height (F14). */
+#announcer { position: fixed; top: 0; left: 0; margin: 0; }
