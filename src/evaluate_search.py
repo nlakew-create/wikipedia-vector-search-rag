@@ -49,7 +49,9 @@ import pymysql
 
 from db import PROJECT_ROOT
 from embedding_model import MODEL_NAME, query_text
-from search import (build_hybrid_query, build_keyword_query, build_query,
+from web import version as fingerprint
+from search import (EF_SEARCH, build_hybrid_query, build_keyword_query,
+                    build_query,
                     connect_for_search,
                     get_model, to_vector_bytes)
 
@@ -226,6 +228,9 @@ def environment(cursor, chunk_count, repeats):
         "mhnsw_variables": mhnsw,
         "chunks": chunk_count,
         "embedding_model": MODEL_NAME,
+        # The web app's findings page compares this with the live data.
+        "data_version": fingerprint.compute(cursor, MODEL_NAME,
+                                            EF_SEARCH)["data_version"],
         "k": K,
         "timed_repeats_per_query": repeats,
         "machine": platform.machine(),

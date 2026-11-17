@@ -59,7 +59,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 
 import search  # noqa: E402
-from web import findings, hints, instrument, safety  # noqa: E402
+from web import findings, hints, instrument, safety, version  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 SECURITY_HEADERS = {
@@ -208,6 +208,7 @@ class StarMap:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.articles = data["articles"]
         self.explained_variance = data.get("explained_variance")
+        self.data_version = data.get("data_version")
         self.mean = np.array(data["mean"], dtype="float32")
         self.components = np.array(data["components"], dtype="float32")
 
@@ -321,6 +322,8 @@ def create_app(config=None, connect=None, embed=None):
                   redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.config = config
     app.state.limiter = limiter
+    app.state.star_map = star_map
+    app.state.clear_cache = cache.clear
 
     @app.middleware("http")
     async def security_headers(request, call_next):
@@ -584,6 +587,7 @@ def create_app(config=None, connect=None, embed=None):
                            "The database returned an error.")
 
         response = {
+            "data_version": await live_version_id(),
             "question": question, "mode": mode, "limit": limit,
             "group_by_article": group_by_article,
             "filters": {k: plain(v) for k, v in filters.items()},
@@ -625,6 +629,30 @@ def create_app(config=None, connect=None, embed=None):
             value = load()
             cache[key] = (time.monotonic(), value)
             return value
+
+    def load_version():
+        connection = connect()
+        try:
+            with connection.cursor() as cursor:
+                return version.compute(cursor, search.MODEL_NAME,
+                                       search.EF_SEARCH)
+        finally:
+            connection.close()
+
+    async def live_version():
+        """The live data fingerprint (cached 5 min), or None if the
+        database cannot give it right now."""
+        try:
+            return await asyncio.wait_for(
+                run_in_threadpool(cached, "version", 300, load_version),
+                timeout=config.timeout)
+        except (asyncio.TimeoutError, pymysql.err.MySQLError) as error:
+            log.warning("data_version unavailable: %s", error)
+            return None
+
+    async def live_version_id():
+        live = await live_version()
+        return live["data_version"] if live else None
 
     async def cached_endpoint(key, seconds, load, what):
         try:
@@ -712,7 +740,8 @@ def create_app(config=None, connect=None, embed=None):
                     for a in star_map.articles if a["id"] in words]
         return {"articles": articles,
                 "explained_variance": star_map.explained_variance,
-                "missing": len(star_map.articles) - len(articles)}
+                "missing": len(star_map.articles) - len(articles),
+                "data_version": star_map.data_version}
 
     @app.get("/api/map")
     async def api_map():
@@ -720,7 +749,13 @@ def create_app(config=None, connect=None, embed=None):
         live word counts."""
         if star_map is None:
             raise ApiError(404, "no_map", "Run src/build_star_map.py first.")
-        return await cached_endpoint("map", 300, load_map, "the star map")
+        data = await cached_endpoint("map", 300, load_map, "the star map")
+        live = await live_version_id()
+        built = star_map.data_version
+        # stale: the map was built from other data than the live database
+        # (None when either version is unknown).
+        return {**data, "data_version": built, "live_data_version": live,
+                "stale": None if not (built and live) else built != live}
 
     @app.get("/api/categories")
     async def api_categories():
@@ -729,9 +764,11 @@ def create_app(config=None, connect=None, embed=None):
 
     @app.get("/api/findings")
     async def api_findings():
-        return await cached_endpoint(
+        data = await cached_endpoint(
             "findings", 60, lambda: findings.load(config.results_dir),
             "the findings")
+        return {**data, "data_version": findings.staleness(
+            data.get("environment", {}), await live_version())}
 
     @app.get("/api/live")
     async def api_live():

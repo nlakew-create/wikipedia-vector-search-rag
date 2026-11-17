@@ -149,6 +149,23 @@ def cutoff(results):
         return None
 
 
+def staleness(env, live):
+    """Do the results describe the live database? Exact when the results
+    store a data_version (newer runs of evaluate_search.py); otherwise
+    only the chunk count and the model can be compared."""
+    if not live:
+        return {"live": None, "results": env.get("data_version"),
+                "stale": None, "checked": []}
+    if env.get("data_version"):
+        return {"live": live["data_version"], "results": env["data_version"],
+                "stale": env["data_version"] != live["data_version"],
+                "checked": ["data_version"]}
+    stale = (env.get("chunks") != live["chunks"]
+             or env.get("embedding_model") != live["model"])
+    return {"live": live["data_version"], "results": None, "stale": stale,
+            "checked": ["chunks", "model"]}
+
+
 def load(results):
     """Everything the findings page needs, from the files in results/."""
     results = Path(results)

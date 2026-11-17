@@ -21,9 +21,12 @@ cosine distances.
 import json
 
 import numpy as np
+import pymysql
 
 from db import PROJECT_ROOT, connect
 from embedding_model import DIMENSIONS, MODEL_NAME
+from search import EF_SEARCH
+from web import version
 
 OUT = PROJECT_ROOT / "src" / "web" / "static" / "data" / "star_map.json"
 
@@ -48,6 +51,15 @@ def article_vectors():
     return ids, [titles[i] for i in ids], vectors
 
 
+def data_version():
+    connection = connect(cursorclass=pymysql.cursors.DictCursor)
+    try:
+        with connection.cursor() as cursor:
+            return version.compute(cursor, MODEL_NAME, EF_SEARCH)["data_version"]
+    finally:
+        connection.close()
+
+
 def main():
     ids, titles, vectors = article_vectors()
     assert vectors.shape[1] == DIMENSIONS
@@ -59,6 +71,8 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({
         "model": MODEL_NAME,
+        # The web app marks the map stale when the live data differs.
+        "data_version": data_version(),
         "method": "PCA of each article's mean chunk vector (normalised)",
         "explained_variance": [round(float(v), 4) for v in variance[:2]],
         "mean": [round(float(v), 6) for v in mean],

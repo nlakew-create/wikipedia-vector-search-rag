@@ -453,3 +453,44 @@ def test_f26_unexpected_error_is_json_with_a_correlation_id(monkeypatch, caplog)
     assert body["correlation_id"] in caplog.text
     assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
     assert r.headers["X-Content-Type-Options"] == "nosniff"
+
+
+# ---------- F27: data_version ----------
+
+def test_f27_data_version_is_stable_and_follows_the_data():
+    from web import version
+    from webfakes import FakeConnection
+    db = FakeDB()
+    with FakeConnection(db).cursor() as cur:
+        a = version.compute(cur, "model-x", 40)
+        b = version.compute(cur, "model-x", 40)
+    db.on(lambda s: s.startswith("SELECT id, revision_id FROM articles"),
+          [{"id": 1, "revision_id": 100}, {"id": 2, "revision_id": 201}])
+    with FakeConnection(db).cursor() as cur:
+        changed = version.compute(cur, "model-x", 40)
+        other_model = version.compute(cur, "model-y", 40)
+    assert a["data_version"] == b["data_version"]
+    assert len({a["data_version"], changed["data_version"], other_model["data_version"]}) == 3
+    assert a["index"] == "`M`=16 `DISTANCE`=cosine"
+
+
+def test_f27_search_map_and_findings_carry_the_version():
+    app, _ = make_app()
+    c = TestClient(app, base_url=BASE)
+    live = c.get("/api/search", params={"q": "x"}).json()["data_version"]
+    assert live and len(live) == 12
+    m = c.get("/api/map").json()
+    assert m["live_data_version"] == live
+    assert m["stale"] is True            # the committed map was built from the real DB
+    app.state.star_map.data_version = live
+    app.state.clear_cache()
+    assert c.get("/api/map").json()["stale"] is False
+    f = c.get("/api/findings").json()["data_version"]
+    assert f["live"] == live
+    assert f["stale"] is False and f["checked"] == ["chunks", "model"]
+
+
+def test_f27_findings_stale_when_the_live_corpus_differs():
+    db = FakeDB().on(lambda s: s.startswith("SELECT COUNT(*) AS chunks FROM chunks"), [{"chunks": 999}])
+    c, _ = client(db=db)
+    assert c.get("/api/findings").json()["data_version"]["stale"] is True
