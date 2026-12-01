@@ -1,0 +1,450 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 1.191935873
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.190542159,
+    "r_loops": 1,
+    "r_total_time_ms": 6.933495495,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "r_rows": 10,
+          "filesort": {
+            "sort_key": "f.rrf_score desc, c.`id`",
+            "r_loops": 1,
+            "r_total_time_ms": 0.012054977,
+            "r_used_priority_queue": false,
+            "r_output_rows": 86,
+            "r_buffer_size": "3KiB",
+            "r_sort_mode": "sort_key,rowid",
+            "table": {
+              "table_name": "<derived8>",
+              "access_type": "ALL",
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 52,
+              "r_rows": 86,
+              "cost": 0.012323599,
+              "r_table_time_ms": 0.002762599,
+              "r_other_time_ms": 0.025993545,
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "attached_condition": "f.chunk_id is not null",
+              "r_filtered": 100,
+              "materialized": {
+                "query_block": {
+                  "select_id": 8,
+                  "cost": 0.045758233,
+                  "r_loops": 1,
+                  "r_total_time_ms": 6.894526107,
+                  "filesort": {
+                    "sort_key": "ranked.chunk_id",
+                    "r_loops": 1,
+                    "r_total_time_ms": 0.008831945,
+                    "r_used_priority_queue": false,
+                    "r_output_rows": 86,
+                    "r_buffer_size": "2KiB",
+                    "r_sort_mode": "sort_key,rowid",
+                    "temporary_table": {
+                      "nested_loop": [
+                        {
+                          "table": {
+                            "table_name": "<derived6>",
+                            "access_type": "ALL",
+                            "loops": 1,
+                            "r_loops": 1,
+                            "rows": 52,
+                            "r_rows": 100,
+                            "cost": 0.012323599,
+                            "r_table_time_ms": 0.001758018,
+                            "r_other_time_ms": 0.068646398,
+                            "filtered": 100,
+                            "r_total_filtered": 100,
+                            "r_filtered": 100,
+                            "materialized": {
+                              "query_block": {
+                                "union_result": {
+                                  "query_specifications": [
+                                    {
+                                      "query_block": {
+                                        "select_id": 6,
+                                        "cost": 0.01223423,
+                                        "r_loops": 1,
+                                        "r_total_time_ms": 2.96221765,
+                                        "window_functions_computation": {
+                                          "sorts": [
+                                            {
+                                              "filesort": {
+                                                "sort_key": "vector_hits.distance, vector_hits.chunk_id",
+                                                "r_loops": 1,
+                                                "r_total_time_ms": 0.003683465,
+                                                "r_used_priority_queue": false,
+                                                "r_output_rows": 50,
+                                                "r_buffer_size": "1KiB",
+                                                "r_sort_mode": "sort_key,rowid"
+                                              }
+                                            }
+                                          ],
+                                          "temporary_table": {
+                                            "nested_loop": [
+                                              {
+                                                "table": {
+                                                  "table_name": "<derived2>",
+                                                  "access_type": "ALL",
+                                                  "loops": 1,
+                                                  "r_loops": 1,
+                                                  "rows": 50,
+                                                  "r_rows": 50,
+                                                  "cost": 0.01223423,
+                                                  "r_table_time_ms": 0.001172012,
+                                                  "r_other_time_ms": 0.015529155,
+                                                  "filtered": 100,
+                                                  "r_total_filtered": 100,
+                                                  "r_filtered": 100,
+                                                  "materialized": {
+                                                    "query_block": {
+                                                      "select_id": 2,
+                                                      "cost": 2.495569798,
+                                                      "r_loops": 1,
+                                                      "r_total_time_ms": 2.928480457,
+                                                      "filesort": {
+                                                        "sort_key": "VEC_DISTANCE_COSINE(c.embedding,_binary'`\x12F\xBC\x1D\x1E9=d\xD0\x13\xBDk\x82\x98=\xDD\xF5N=\xB9\xDD\x10\xBD\xDC\xBA\xBC<Z\xAEA=\xAA\x05l\xBD\xED\x04%\xBB6\x95\x7F=\x8A\x1F\x92\xBDm\xA6 \xBDL;\xD2;\xB7N\xF4\xBB\x95\xE1\xA2\xBC'\x1B\x0F\xBD\x0Ee\xBF\xBC<\x9E\x87\xBD,\x7FR<\x02\xC7!\xBC|\x1D\xD7<\xFAO\x1D\xBD\x82\x84\x1D\xBDd\xD1)=\xEB\xC5\x95=\xD3S\x05\xBD\x0C\x8A1\xBC\xD2\xF0]\xBD\x80\xE35\xBE\xB3\x82A=\x9EN8\xBCR\xA5\xC1=\xCA4j\xBD\xCD~\xB8<+\x1EI<\xDD\xE9\x06;\xE0\x1E\x89\xBB\x88x\xEB\xBDY\x0F\x87\xBCs\xE8\x9F=\x94\xCB\x7F\xBD\xBA\xCEO=\xB2')",
+                                                        "r_loops": 1,
+                                                        "r_total_time_ms": 0.096272388,
+                                                        "r_limit": 50,
+                                                        "r_used_priority_queue": true,
+                                                        "r_output_rows": 51,
+                                                        "r_sort_mode": "sort_key,rowid",
+                                                        "temporary_table": {
+                                                          "nested_loop": [
+                                                            {
+                                                              "table": {
+                                                                "table_name": "ac",
+                                                                "access_type": "ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY",
+                                                                  "idx_category"
+                                                                ],
+                                                                "key": "idx_category",
+                                                                "key_length": "1022",
+                                                                "used_key_parts": [
+                                                                  "category"
+                                                                ],
+                                                                "ref": ["const"],
+                                                                "loops": 1,
+                                                                "r_loops": 1,
+                                                                "rows": 33,
+                                                                "r_rows": 33,
+                                                                "cost": 0.009050925,
+                                                                "r_table_time_ms": 0.007911079,
+                                                                "r_other_time_ms": 0.007701791,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 4
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "attached_condition": "ac.category = 'Solar System'",
+                                                                "r_filtered": 100,
+                                                                "using_index": true
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "c",
+                                                                "access_type": "ref",
+                                                                "possible_keys": [
+                                                                  "uq_article_chunk"
+                                                                ],
+                                                                "key": "uq_article_chunk",
+                                                                "key_length": "8",
+                                                                "used_key_parts": [
+                                                                  "article_id"
+                                                                ],
+                                                                "ref": [
+                                                                  "wikipedia.ac.article_id"
+                                                                ],
+                                                                "loops": 33,
+                                                                "r_loops": 33,
+                                                                "rows": 29,
+                                                                "r_rows": 57.96969697,
+                                                                "cost": 1.77426624,
+                                                                "r_table_time_ms": 1.594521883,
+                                                                "r_other_time_ms": 1.164937747,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 5807
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "r_filtered": 100
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "a",
+                                                                "access_type": "eq_ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY"
+                                                                ],
+                                                                "key": "PRIMARY",
+                                                                "key_length": "8",
+                                                                "used_key_parts": [
+                                                                  "id"
+                                                                ],
+                                                                "ref": [
+                                                                  "wikipedia.ac.article_id"
+                                                                ],
+                                                                "loops": 957,
+                                                                "r_loops": 1913,
+                                                                "r_table_loops": 33,
+                                                                "rows": 1,
+                                                                "r_rows": 1,
+                                                                "cost": 0.08611812,
+                                                                "r_table_time_ms": 0.024486672,
+                                                                "r_other_time_ms": 0.020970637,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 67
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "r_filtered": 100
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "query_block": {
+                                        "select_id": 7,
+                                        "operation": "UNION",
+                                        "cost": 0.010089369,
+                                        "r_loops": 1,
+                                        "r_total_time_ms": 3.853072096,
+                                        "window_functions_computation": {
+                                          "sorts": [
+                                            {
+                                              "filesort": {
+                                                "sort_key": "keyword_hits.score desc, keyword_hits.chunk_id",
+                                                "r_loops": 1,
+                                                "r_total_time_ms": 0.006111204,
+                                                "r_used_priority_queue": false,
+                                                "r_output_rows": 50,
+                                                "r_buffer_size": "1KiB",
+                                                "r_sort_mode": "sort_key,rowid"
+                                              }
+                                            }
+                                          ],
+                                          "temporary_table": {
+                                            "nested_loop": [
+                                              {
+                                                "table": {
+                                                  "table_name": "<derived4>",
+                                                  "access_type": "ALL",
+                                                  "loops": 1,
+                                                  "r_loops": 1,
+                                                  "rows": 2,
+                                                  "r_rows": 50,
+                                                  "cost": 0.010089369,
+                                                  "r_table_time_ms": 0.001004581,
+                                                  "r_other_time_ms": 0.061991046,
+                                                  "filtered": 100,
+                                                  "r_total_filtered": 100,
+                                                  "r_filtered": 100,
+                                                  "materialized": {
+                                                    "query_block": {
+                                                      "select_id": 4,
+                                                      "cost": 0.003500115,
+                                                      "r_loops": 1,
+                                                      "r_total_time_ms": 3.714816576,
+                                                      "filesort": {
+                                                        "sort_key": "(match c.content against ('Why does Mars look red?')) desc, c.`id`",
+                                                        "r_loops": 1,
+                                                        "r_total_time_ms": 0.015822158,
+                                                        "r_limit": 50,
+                                                        "r_used_priority_queue": true,
+                                                        "r_output_rows": 51,
+                                                        "r_sort_mode": "sort_key,rowid",
+                                                        "temporary_table": {
+                                                          "nested_loop": [
+                                                            {
+                                                              "table": {
+                                                                "table_name": "c",
+                                                                "access_type": "fulltext",
+                                                                "possible_keys": [
+                                                                  "uq_article_chunk",
+                                                                  "ft_content"
+                                                                ],
+                                                                "key": "ft_content",
+                                                                "key_length": "0",
+                                                                "used_key_parts": [
+                                                                  "content"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 1,
+                                                                "rows": 1,
+                                                                "r_rows": 1420,
+                                                                "cost": 0.00009287,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 7103
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "attached_condition": "(match c.content against ('Why does Mars look red?'))",
+                                                                "r_filtered": 100
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "a",
+                                                                "access_type": "eq_ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY"
+                                                                ],
+                                                                "key": "PRIMARY",
+                                                                "key_length": "8",
+                                                                "used_key_parts": [
+                                                                  "id"
+                                                                ],
+                                                                "ref": [
+                                                                  "wikipedia.c.article_id"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 1420,
+                                                                "r_table_loops": 612,
+                                                                "rows": 1,
+                                                                "r_rows": 1,
+                                                                "cost": 0.00171364,
+                                                                "r_table_time_ms": 0.312968975,
+                                                                "r_other_time_ms": 0.050312787,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 1299
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "r_filtered": 100
+                                                              }
+                                                            },
+                                                            {
+                                                              "table": {
+                                                                "table_name": "ac",
+                                                                "access_type": "eq_ref",
+                                                                "possible_keys": [
+                                                                  "PRIMARY",
+                                                                  "idx_category"
+                                                                ],
+                                                                "key": "idx_category",
+                                                                "key_length": "1030",
+                                                                "used_key_parts": [
+                                                                  "category",
+                                                                  "article_id"
+                                                                ],
+                                                                "ref": [
+                                                                  "const",
+                                                                  "wikipedia.c.article_id"
+                                                                ],
+                                                                "loops": 1,
+                                                                "r_loops": 1420,
+                                                                "r_table_loops": 612,
+                                                                "rows": 1,
+                                                                "r_rows": 0.197887324,
+                                                                "cost": 0.001693605,
+                                                                "r_table_time_ms": 0.395846943,
+                                                                "r_other_time_ms": 2.698012733,
+                                                                "r_engine_stats": {
+                                                                  "pages_accessed": 1226
+                                                                },
+                                                                "filtered": 100,
+                                                                "r_total_filtered": 100,
+                                                                "attached_condition": "ac.category = 'Solar System'",
+                                                                "r_filtered": 100,
+                                                                "using_index": true
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "table": {
+          "table_name": "c",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY", "uq_article_chunk"],
+          "key": "PRIMARY",
+          "key_length": "8",
+          "used_key_parts": ["id"],
+          "ref": ["f.chunk_id"],
+          "loops": 52,
+          "r_loops": 10,
+          "rows": 1,
+          "r_rows": 1,
+          "cost": 0.08910928,
+          "r_table_time_ms": 0.009459809,
+          "r_other_time_ms": 0.00154873,
+          "r_engine_stats": {
+            "pages_accessed": 33
+          },
+          "filtered": 100,
+          "r_total_filtered": 100,
+          "r_filtered": 100
+        }
+      },
+      {
+        "table": {
+          "table_name": "a",
+          "access_type": "eq_ref",
+          "possible_keys": ["PRIMARY"],
+          "key": "PRIMARY",
+          "key_length": "8",
+          "used_key_parts": ["id"],
+          "ref": ["wikipedia.c.article_id"],
+          "loops": 52,
+          "r_loops": 10,
+          "rows": 1,
+          "r_rows": 1,
+          "cost": 0.08910928,
+          "r_table_time_ms": 0.006153061,
+          "r_other_time_ms": 0.003390462,
+          "r_engine_stats": {
+            "pages_accessed": 20
+          },
+          "filtered": 100,
+          "r_total_filtered": 100,
+          "r_filtered": 100
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,211 @@
+/* Black and white. The system font for text, the system monospace for
+   SQL and numbers. Emphasis comes from weight, size, inversion and rules.
+   See docs/ui-design.md. */
+
+:root {
+  --bg: #ffffff;
+  --fg: #000000;
+  --grey-1: #595959;   /* secondary text: 7.0:1 on white */
+  --grey-2: #8c8c8c;   /* graphics and input borders: 3.4:1 */
+  --grey-3: #d9d9d9;   /* hairlines */
+  --grey-4: #f0f0f0;   /* hover and highlight fills */
+  --dim: #e6e6e6;      /* stars a filter excludes */
+
+  /* Colour carries meaning only: the three search methods, and the topic
+     groups of the articles on the star map. All reach 3:1 or more. */
+  --c-vector: #2563eb;
+  --c-keyword: #d9480f;
+  --c-hybrid: #0f9d58;
+  --g-planets: #e03131;
+  --g-moons: #e67700;
+  --g-small: #9c36b5;
+  --g-missions: #1971c2;
+  --g-deep: #0c8599;
+  --g-stars: #ad7f00;
+  --g-concepts: #868e96;
+
+  --sans: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --t-xs: 0.75rem;
+  --t-s: 0.8125rem;
+  --t-m: 0.9375rem;
+  --t-body: 1rem;
+  --t-l: 1.25rem;
+  --t-xl: 1.75rem;
+  --t-xxl: 2.75rem;
+  --t-huge: 4.5rem;
+
+  --thin: 1px solid var(--fg);
+  --hair: 1px solid var(--grey-3);
+  --thick: 4px solid var(--fg);
+  --gutter: 2rem;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000;
+    --fg: #ffffff;
+    --grey-1: #a6a6a6;
+    --grey-2: #767676;
+    --grey-3: #333333;
+    --grey-4: #1a1a1a;
+    --dim: #262626;
+    --c-vector: #6ea8ff;
+    --c-keyword: #ff8a4c;
+    --c-hybrid: #3ddc97;
+    --g-planets: #ff6b6b;
+    --g-moons: #ffa94d;
+    --g-small: #da77f2;
+    --g-missions: #4dabf7;
+    --g-deep: #3bc9db;
+    --g-stars: #ffd43b;
+    --g-concepts: #adb5bd;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000;
+  --fg: #ffffff;
+  --grey-1: #a6a6a6;
+  --grey-2: #767676;
+  --grey-3: #333333;
+  --grey-4: #1a1a1a;
+  --dim: #262626;
+  --c-vector: #6ea8ff;
+  --c-keyword: #ff8a4c;
+  --c-hybrid: #3ddc97;
+  --g-planets: #ff6b6b;
+  --g-moons: #ffa94d;
+  --g-small: #da77f2;
+  --g-missions: #4dabf7;
+  --g-deep: #3bc9db;
+  --g-stars: #ffd43b;
+  --g-concepts: #adb5bd;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { text-decoration-thickness: 2px; }
+
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+.mono, code, pre, kbd, samp { font-family: var(--mono); font-variant-numeric: tabular-nums slashed-zero; }
+
+.label {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--grey-1);
+  letter-spacing: 0.01em;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--gutter);
+  top: -3rem;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 0.4rem 0.8rem;
+  z-index: 20;
+  font-weight: 600;
+}
+.skip-link:focus { top: 0.5rem; }
+
+/* ---------- masthead ---------- */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 2rem;
+  flex-wrap: wrap;
+  padding: 0.9rem var(--gutter);
+  border-bottom: var(--thick);
+}
+.brand { margin: 0; font-size: var(--t-m); font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+.brand a { text-decoration: none; }
+.brand span { font-weight: 400; }
+.masthead-meta { font-family: var(--mono); font-size: var(--t-xs); color: var(--grey-1); margin: 0.15rem 0 0; }
+
+.masthead-nav { display: flex; align-items: center; gap: 1.5rem; font-size: var(--t-m); font-weight: 600; }
+.masthead-nav a { text-decoration: none; padding: 0.15rem 0; border-bottom: 2px solid transparent; }
+.masthead-nav a:hover { border-bottom-color: var(--grey-2); }
+.masthead-nav a[aria-current="page"] { border-bottom-color: var(--fg); }
+
+/* ---------- controls ---------- */
+
+input, select, textarea, button { font: inherit; color: inherit; }
+
+.button {
+  border: 2px solid var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+  border-radius: 0;
+  padding: 0.55rem 1.4rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.button:hover { background: var(--bg); color: var(--fg); }
+.button[disabled] { cursor: progress; opacity: 0.6; }
+
+.ghost {
+  border: 1px solid var(--fg);
+  background: transparent;
+  color: var(--fg);
+  border-radius: 0;
+  padding: 0.25rem 0.7rem;
+  font-size: var(--t-s);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.ghost:hover, .ghost[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+
+.text-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: var(--t-s);
+  color: var(--grey-1);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.text-button:hover { color: var(--fg); }
+
+@media (max-width: 760px) {
+  :root { --gutter: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

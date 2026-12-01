@@ -7,8 +7,10 @@ already has tables. It loads sql/schema.sql, imports the 5-article fixture
 with the project's own import functions, and checks vector search,
 filters and ON DELETE RESTRICT. The tables are dropped at the end.
 
-Local run against a throwaway container:
+Local run against a throwaway container (no waiting needed: the fixture
+retries until MariaDB answers; --tmpfs leaves no volume behind):
     docker run -d --rm --name wikitest -p 127.0.0.1:3399:3306 \\
+      --tmpfs /var/lib/mysql \\
       -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=wikitest \\
       -e MARIADB_USER=test -e MARIADB_PASSWORD=test mariadb:11.8.9
     TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \\
@@ -25,6 +27,7 @@ from pathlib import Path
 import pymysql
 import pytest
 
+from dbwait import connect_when_ready
 from import_articles import store_articles
 from import_chunks import store_chunks
 from search import build_query
@@ -50,13 +53,9 @@ def vector_bytes(values):
 
 @pytest.fixture(scope="module")
 def db():
-    connection = pymysql.connect(
-        host=os.environ["TEST_DB_HOST"],
-        port=int(os.environ.get("TEST_DB_PORT", "3306")),
-        user=os.environ["TEST_DB_USER"],
-        password=os.environ["TEST_DB_PASSWORD"],
-        database=os.environ["TEST_DB_NAME"],
-        charset="utf8mb4", binary_prefix=True)
+    # A fresh container may still be setting up: retry every 0.5 s, up to
+    # 60 s, until a real query works (tests/dbwait.py).
+    connection = connect_when_ready(timeout=60, every=0.5)
     with connection.cursor() as cursor:
         cursor.execute("SHOW TABLES")
         tables = cursor.fetchall()

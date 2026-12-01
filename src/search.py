@@ -17,6 +17,7 @@ Examples:
 import argparse
 from datetime import date
 from functools import lru_cache
+from time import perf_counter
 
 import pymysql
 
@@ -48,10 +49,22 @@ FILTERS = {
 EF_SEARCH = 40
 
 
-def connect_for_search(**options):
-    """A connection with this project's mhnsw_ef_search for the session."""
-    return connect(init_command=f"SET SESSION mhnsw_ef_search = {EF_SEARCH}",
-                   **options)
+def connect_for_search(statement_timeout=None, **options):
+    """A connection with this project's mhnsw_ef_search for the session.
+
+    statement_timeout (seconds) sets MariaDB's max_statement_time, so the
+    server itself stops a statement that runs too long, and gives the
+    client socket read/write timeouts a little longer than that, so a
+    lost connection cannot hang a worker (the web app uses it; the
+    scripts do not).
+    """
+    settings = f"SET SESSION mhnsw_ef_search = {int(EF_SEARCH)}"
+    if statement_timeout:
+        settings += f", max_statement_time = {float(statement_timeout):g}"
+        socket_timeout = int(statement_timeout) + 2
+        options.setdefault("read_timeout", socket_timeout)
+        options.setdefault("write_timeout", socket_timeout)
+    return connect(init_command=settings, **options)
 
 
 @lru_cache(maxsize=1)
@@ -193,7 +206,13 @@ def build_keyword_query(question, limit=5, **filters):
     sql = """
 SELECT
     c.id AS chunk_id,
+    c.article_id,
+    c.chunk_index,
     a.title,
+    a.url,
+    a.word_count,
+    a.last_edited,
+    c.content,
     MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score
 FROM chunks AS c
 JOIN articles AS a ON a.id = c.article_id
@@ -287,6 +306,80 @@ LIMIT %s"""
     return sql, params
 
 
+def build_filter_query(**filters):
+    """Return (sql, params): the ids of the articles that pass the
+    filters, with the same SQL fragments as the search. The web app's
+    star map uses it to dim the articles a filter excludes."""
+    where, params = _where(filters)
+    sql = "SELECT a.id FROM articles AS a"
+    if where:
+        sql += "\nWHERE " + "\n  AND ".join(where)
+    return sql + "\nORDER BY a.id", params
+
+
+MODES = ("vector", "keyword", "hybrid")
+
+
+def build_statement(mode, question, vector, limit, **filters):
+    """Return (sql, params) for one search mode: "vector" (build_query,
+    which picks the fast path when there is no filter), "keyword"
+    (FULLTEXT only; vector may be None) or "hybrid" (RRF of both)."""
+    if mode == "vector":
+        return build_query(vector, limit, **filters)
+    if mode == "keyword":
+        return build_keyword_query(question, limit, **filters)
+    if mode == "hybrid":
+        return build_hybrid_query(question, vector, limit, **filters)
+    raise ValueError(f"Unknown search mode: {mode!r}")
+
+
+def has_filters(filters):
+    return any(v not in (None, "") for v in filters.values())
+
+
+def run_search(cursor, mode, question, vector, limit, before=None,
+               **filters):
+    """Run one search on an open DictCursor.
+
+    Returns (rows, steps). steps lists every statement that ran, in
+    order, as dicts with role ("search" or "fallback"), sql, params, ms
+    and rows. The CLI and the web app both call this, so they always
+    run the same SQL. before(cursor, role), if given, runs before each
+    statement (the web app checks its deadline there).
+    """
+    before = before or (lambda cursor, role: None)
+    sql, params = build_statement(mode, question, vector, limit, **filters)
+    before(cursor, "search")
+    start = perf_counter()
+    cursor.execute(sql, params)
+    rows = cursor.fetchall()
+    steps = [dict(role="search", sql=sql, params=params,
+                  ms=(perf_counter() - start) * 1000, rows=len(rows))]
+
+    # With a filter, the HNSW index can stop before LIMIT rows pass the
+    # WHERE clause (with the index forced, we measured searches up to 3
+    # rows short; see README). An exact scan of the matching rows
+    # cannot, so re-run once without the index.
+    if mode == "vector" and has_filters(filters) and len(rows) < limit:
+        sql, params = build_query(vector, limit, exact=True, **filters)
+        before(cursor, "fallback")
+        start = perf_counter()
+        cursor.execute(sql, params)
+        exact_rows = cursor.fetchall()
+        steps.append(dict(role="fallback", sql=sql, params=params,
+                          ms=(perf_counter() - start) * 1000,
+                          rows=len(exact_rows)))
+        rows = exact_rows
+    return rows, steps
+
+
+def shown_params(params):
+    """Parameters as printable values (the query vector is binary)."""
+    return [p if not isinstance(p, bytes)
+            else f"<{len(p) // 4}-number query vector, binary>"
+            for p in params]
+
+
 def search_articles(question, article_title="", limit=5, *,
                     category=None, min_words=None, edited_after=None,
                     linked_from=None, show_sql=False, explain=False,
@@ -304,18 +397,14 @@ def search_articles(question, article_title="", limit=5, *,
         edited_after=edited_after,
         linked_from=linked_from,
     )
+    mode = "hybrid" if hybrid else "vector"
     vector = embed(question)
-    if hybrid:
-        sql, params = build_hybrid_query(question, vector, limit, **filters)
-    else:
-        sql, params = build_query(vector, limit, **filters)
+    sql, params = build_statement(mode, question, vector, limit, **filters)
 
     if show_sql:
-        shown = [p if not isinstance(p, bytes)
-                 else "<384-number query vector, binary>" for p in params]
         print("--- SQL sent to MariaDB ---")
         print(sql)
-        print("Parameters:", shown, "\n")
+        print("Parameters:", shown_params(params), "\n")
 
     connection = connect_for_search(cursorclass=pymysql.cursors.DictCursor)
     try:
@@ -328,23 +417,12 @@ def search_articles(question, article_title="", limit=5, *,
                           f"key={row['key']}, rows={row['rows']}, "
                           f"extra={row['Extra'] or '-'}")
                 print()
-            cursor.execute(sql, params)
-            rows = cursor.fetchall()
-
-            # With a filter, the HNSW index can stop before LIMIT rows
-            # pass the WHERE clause (with the index forced, we measured
-            # searches up to 3 rows short; see README). An exact scan of
-            # the matching rows cannot, so re-run once without the index.
-            active = any(v not in (None, "") for v in filters.values())
-            if not hybrid and active and len(rows) < limit:
-                cursor.execute(*build_query(vector, limit, exact=True,
-                                            **filters))
-                exact_rows = cursor.fetchall()
-                if len(exact_rows) > len(rows):
-                    print(f"Note: the vector index returned {len(rows)} of "
-                          f"{limit} rows with this filter; re-ran as exact "
-                          f"search: {len(exact_rows)} rows.")
-                rows = exact_rows
+            rows, steps = run_search(cursor, mode, question, vector, limit,
+                                     **filters)
+            if len(steps) > 1 and steps[1]["rows"] > steps[0]["rows"]:
+                print(f"Note: the vector index returned {steps[0]['rows']} "
+                      f"of {limit} rows with this filter; re-ran as exact "
+                      f"search: {steps[1]['rows']} rows.")
             return rows
     finally:
         connection.close()

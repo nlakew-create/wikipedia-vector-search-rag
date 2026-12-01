@@ -41,6 +41,8 @@ We developed and measured everything on MariaDB 11.8.9, Docker image
 ## Contents
 
 - [Quick start](#quick-start)
+  - [Web interface](#web-interface)
+  - [Troubleshooting](#troubleshooting)
 - [Architecture](#architecture)
 - [Data model, and why](#data-model-and-why)
 - [Querying: copy-paste SQL](#querying-copy-paste-sql)
@@ -113,6 +115,83 @@ call a model.
 
 `docker compose stop` stops MariaDB and keeps the data in the Docker volume.
 `docker compose down -v` deletes the volume; `bash scripts/setup.sh` builds it again.
+
+### Web interface
+
+The same search runs as a small interactive app in the browser. There are four screens:
+
+- **Explore:** a star map of the 291 articles.
+- **Compare:** vector, hybrid and keyword search race on the same question.
+- **Index Lab:** `ef_search`, k and the query plan, live.
+- **Expeditions:** twelve challenges.
+
+The design notes are in [`docs/ui-design.md`](docs/ui-design.md).
+
+![The Explore screen: a question on the star map, with results](docs/web-ui.png#gh-light-mode-only)
+![The Explore screen: a question on the star map, with results](docs/web-ui-dark.png#gh-dark-mode-only)
+
+![An example question, the answers with their passages, Go further, and the Compare race](docs/web-ui-demo.gif)
+
+**With Docker (the main way).** Load the data first (`bash scripts/setup.sh`, see Quick
+start), set `WIKIREADER_PASSWORD` in `.env`, then:
+
+```bash
+docker compose up -d       # MariaDB and the app; the first build takes about 7 minutes
+# open http://127.0.0.1:8000  (APP_PORT in .env to change it)
+```
+
+If your database was created before the app existed, run
+`bash sql/migrations/006_reader_user.sh` once: it adds the read-only user.
+
+Measured on an Apple M4 (Docker Desktop, 2026-11-17): the image is 2.14 GB on disk
+(0.48 GB to download; most of it is PyTorch and the embedding model, which is baked in, so
+the container needs no internet). From `docker compose up -d` to a ready app: 3.5 s.
+After 20 searches the app container uses about 383 MiB of memory. Median time of a vector
+search through the API, for questions it has not seen before: 61 ms in Docker,
+22 ms with `serve.py` directly on the Mac (the embedding runs on the CPU in both;
+Linux in Docker Desktop is slower). Docker and `serve.py` return the same passages in the
+same order; the distances can differ in the 7th decimal (float rounding between the two
+PyTorch builds).
+
+**Without Docker (the alternative)**, from the `.venv`:
+
+```bash
+python -m pip install -r requirements-web.txt
+MARIADB_USER=wikireader MARIADB_PASSWORD=<your WIKIREADER_PASSWORD> python src/web/serve.py
+# open http://127.0.0.1:8000
+```
+
+The app connects as `wikireader`, a user that can only read. It refuses to start with an
+account that can write. Start it with `src/web/serve.py`, not plain `uvicorn`: plain
+uvicorn believes the `X-Forwarded-For` header from 127.0.0.1, so anyone could reset their
+rate limit.
+
+The limits are kept in memory, per process:
+- 30 searches per minute per client address (a compare search counts 3);
+- 2 searches at a time, plus 4 waiting;
+- 10 s per search.
+
+With several worker processes, each one counts on its own. All settings are listed at the
+top of [`src/web/app.py`](src/web/app.py). `/api/live` says the process is up; `/api/ready`
+also checks the database. Both services restart on their own after Docker restarts
+(`restart: unless-stopped`); `docker compose stop` stops them.
+
+The browser tests need a running app (with a higher `APP_RATE_LIMIT`, because they search
+a lot) and `playwright-core`:
+`APP_URL=http://127.0.0.1:8012 node --test tests/ui/app.test.mjs`.
+
+### Troubleshooting
+
+- **Docker data on an external drive.** On our demo Mac, Docker Desktop's disk image
+  (Settings → Resources → Advanced → Disk image location) is on an external SanDisk
+  drive. Plug the drive in before you start Docker. Without it, Docker cannot find its
+  data, and MariaDB does not start.
+- **Disk full.** If the Mac's disk fills up, Docker's virtual disk cannot grow, and
+  MariaDB can stop with damaged helper files. On the next start it then says
+  `Bad magic header in tc log`. Back up the volume first. Then rename `tc.log` in the
+  volume (for example to `tc.log.bad`) and start again. Check the tables with
+  `CHECK TABLE`. If they are not OK, run `docker compose down -v` and
+  `bash scripts/setup.sh`.
 
 ## Architecture
 
@@ -722,10 +801,12 @@ with code 1 if any search comes back short.
 ### Tests
 
 pytest is not in `requirements.txt`. Install it with
-`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 23 unit
-tests. They cover chunking and every SQL builder: each filter, combined filters,
+`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 86 unit
+tests. 23 cover chunking and every SQL builder: each filter, combined filters,
 rejected unknown filters, placeholders matching parameters, the fast path and hybrid
-search.
+search. 63 test the web API with a fake database and a fake embedding
+([`tests/webfakes.py`](tests/webfakes.py)): input checks, every mode, rate limits,
+time limits, the read-only account check, error answers and the data version.
 
 With a MariaDB test database, pytest also runs 8 integration tests
 ([`tests/test_integration.py`](tests/test_integration.py)). They load the schema,
@@ -746,7 +827,7 @@ TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
 docker rm -f wikitest
 ```
 
-CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 31 tests on
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 94 tests on
 every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
 
 ## Environment

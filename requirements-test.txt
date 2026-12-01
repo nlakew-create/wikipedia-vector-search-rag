@@ -1,5 +1,11 @@
 # What the tests need (CI installs only this; see .github/workflows/tests.yml).
+# No torch and no embedding model: the web API tests use a fake embedding
+# and a fake database (tests/webfakes.py).
 # The full project needs requirements.txt as well.
 PyMySQL==1.1.1
 python-dotenv==1.0.1
 pytest==8.4.2
+fastapi==0.163.1
+uvicorn==0.54.0
+httpx==0.28.1
+numpy==2.5.4

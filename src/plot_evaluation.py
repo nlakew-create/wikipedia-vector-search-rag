@@ -21,21 +21,35 @@ from db import PROJECT_ROOT  # noqa: E402
 RESULTS = PROJECT_ROOT / "results"
 DOCS = PROJECT_ROOT / "docs"
 
-# Colours 1-3 of a categorical palette (blue, orange, aqua), checked for
-# contrast on the light background.
-SURFACE = "#fcfcfb"
-TEXT = "#0b0b0b"
-TEXT_2 = "#52514e"
-GRID = "#e4e3df"
-VECTOR = "#2a78d6"
-KEYWORD = "#eb6834"
-HYBRID = "#1baf7a"
-BGE = "#eda100"  # colour 4; below 3:1 contrast, so every bar is labelled
+# Black and white (docs/ui-design.md: charts never use colour). Series are
+# told apart by fill, hatching, dash and marker shape, and carry direct
+# labels instead of a legend.
+SURFACE = "#ffffff"
+TEXT = "#000000"
+TEXT_2 = "#595959"
+GRID = "#d9d9d9"
+VECTOR = "#000000"
+KEYWORD = "#ffffff"   # white with a black edge
+HYBRID = "#8c8c8c"
+BGE = "#000000"
+MINILM = "#ffffff"
+EDGE = dict(edgecolor=TEXT, linewidth=0.8)
+HATCH = {KEYWORD: "////"}
 
 GROUPS = ["named", "unnamed", "reworded", "cross_article", "filtered"]
-# A blue ramp (steps 250, 400, 550, 700), checked as an ordered scale:
-# M is ordered, so a darker line means a larger M.
-M_COLORS = {4: "#86b6ef", 8: "#3987e5", 16: "#1c5cab", 32: "#0d366b"}
+# Each M has its own grey and dash; M=16, our setting, is solid black.
+M_COLORS = {4: "#b3b3b3", 8: "#808080", 16: "#000000", 32: "#404040"}
+M_STYLES = {4: ":", 8: "--", 16: "-", 32: "-."}
+M_MARKERS = {4: "v", 8: "s", 16: "o", 32: "^"}
+
+matplotlib.rcParams.update({
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Helvetica Neue", "Helvetica", "Segoe UI", "Arial",
+                        "Liberation Sans", "DejaVu Sans"],
+    "font.weight": "regular",
+    "axes.titleweight": "bold",
+    "hatch.linewidth": 0.6,
+})
 
 
 def read_csv(name):
@@ -87,21 +101,20 @@ def quality_chart(summary, n_by_group):
             for offset, system, color, label in systems:
                 v = value[(system, group)]
                 ax.barh(i + offset, v, height, color=color,
-                        label=label if i == 0 else None)
-                ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
-                        fontsize=7.5, color=TEXT_2)
+                        hatch=HATCH.get(color), **EDGE)
+                top = i == len(GROUPS) - 1
+                ax.text(v + 0.015, i + offset,
+                        f"{v:.2f}  {label}" if top else f"{v:.2f}",
+                        va="center", fontsize=7.5,
+                        color=TEXT if top else TEXT_2)
         ax.set_xlim(0, 1.12)
         ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
         ax.set_title(title, loc="left", color=TEXT, fontsize=11)
     axes[0].set_yticks(range(len(GROUPS)))
     axes[0].set_yticklabels([f"{g.replace('_', ' ')} (n={n_by_group[g]})"
                              for g in reversed(GROUPS)], color=TEXT)
-    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False,
-               loc="upper left", bbox_to_anchor=(0.01, 1.0), ncol=3,
-               labelcolor=TEXT)
-    fig.tight_layout(rect=(0, 0, 1, 0.92))
+    fig.tight_layout()
     DOCS.mkdir(exist_ok=True)
-    # Not save(): its tight_layout() would drop the room kept for the legend.
     fig.savefig(DOCS / "eval_quality.png", facecolor=SURFACE)
     plt.close(fig)
     print(f"Wrote {DOCS / 'eval_quality.png'}")
@@ -114,7 +127,7 @@ def latency_chart(latency, env):
     xmax = max(float(r["p95_ms"]) for r in rows) * 1.45
     for i, row in enumerate(rows):
         median_ms, p95 = float(row["median_ms"]), float(row["p95_ms"])
-        ax.plot([median_ms, p95], [i, i], color=VECTOR, linewidth=2)
+        ax.plot([median_ms, p95], [i, i], color=VECTOR, linewidth=2.5)
         ax.plot(median_ms, i, "o", color=VECTOR, markersize=8,
                 markeredgecolor=SURFACE, markeredgewidth=2)
         ax.text(p95 + xmax * 0.015, i, f"{median_ms:.1f} ms (p95 {p95:.1f})",
@@ -141,10 +154,11 @@ def unanswerable_chart(per_question, env):
     fig, ax = new_figure(7.5, 2.4)
     for i, (key, color) in enumerate((("unanswerable", KEYWORD),
                                       ("answerable", VECTOR))):
+        edge = TEXT if color == KEYWORD else SURFACE
         values = sorted(points[key])
         # Small vertical spread so equal values do not hide each other.
         ys = [i + ((j % 5) - 2) * 0.06 for j in range(len(values))]
-        ax.scatter(values, ys, s=40, color=color, edgecolors=SURFACE,
+        ax.scatter(values, ys, s=40, color=color, edgecolors=edge,
                    linewidths=1.5, zorder=3)
     cut = env["unanswerable"]["cutoff_keeping_all_answerable"]
     ax.axvline(cut, color=TEXT_2, linewidth=1, linestyle="--")
@@ -181,7 +195,7 @@ def model_chart():
     fig.patch.set_facecolor(SURFACE)
     height = 0.38
     step = height / 2 + 0.01
-    models = ((step, "minilm", VECTOR, "all-MiniLM-L6-v2"),
+    models = ((step, "minilm", MINILM, "all-MiniLM-L6-v2"),
               (-step, "bge", BGE, "bge-small-en-v1.5"))
     for ax, metric, title in ((axes[0], "chunk_hit@5", "Chunk hit@5"),
                               (axes[1], "chunk_mrr@10", "Chunk MRR")):
@@ -189,10 +203,12 @@ def model_chart():
         for i, group in enumerate(reversed(groups)):
             for offset, model, color, label in models:
                 v = value[(model, group, metric)]
-                ax.barh(i + offset, v, height, color=color,
-                        label=label if i == 0 else None)
-                ax.text(v + 0.015, i + offset, f"{v:.2f}", va="center",
-                        fontsize=7.5, color=TEXT_2)
+                ax.barh(i + offset, v, height, color=color, **EDGE)
+                top = i == len(groups) - 1
+                ax.text(v + 0.015, i + offset,
+                        f"{v:.2f}  {label}" if top else f"{v:.2f}",
+                        va="center", fontsize=7.5,
+                        color=TEXT if top else TEXT_2)
         ax.set_xlim(0, 1.12)
         ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
         ax.set_title(title, loc="left", color=TEXT, fontsize=11)
@@ -202,9 +218,6 @@ def model_chart():
     speed = ", ".join(
         f"{label}: {timing[(m, 'embed all chunks')]['chunks_per_second']} "
         f"chunks/s" for _, m, _, label in models)
-    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False,
-               loc="upper left", bbox_to_anchor=(0.01, 1.0), ncol=2,
-               labelcolor=TEXT)
     fig.text(0.99, 0.975, f"Embedding speed (CPU) - {speed}", ha="right",
              va="top", fontsize=8, color=TEXT_2)
     fig.tight_layout(rect=(0, 0, 1, 0.92))
@@ -225,6 +238,7 @@ def index_chart():
     for ax, key, title in panels:
         style(ax)
         ax.grid(axis="y", color=GRID, linewidth=0.8)
+        ends = []
         for m, color in M_COLORS.items():
             efs = sorted({int(r["ef_search"]) for r in rows
                           if int(r["M"]) == m})
@@ -239,9 +253,27 @@ def index_chart():
                 highs.append(max(v))
             ax.fill_between(efs, lows, highs, color=color, alpha=0.18,
                             linewidth=0)
-            ax.plot(efs, means, color=color, linewidth=2, marker="o",
+            ax.plot(efs, means, color=color, linewidth=2.2 if m == 16 else 1.6,
+                    linestyle=M_STYLES[m], marker=M_MARKERS[m],
                     markersize=5, markeredgecolor=SURFACE,
-                    markeredgewidth=1.2, label=f"M={m}")
+                    markeredgewidth=1.2)
+            ends.append([means[-1], m, efs[-1]])
+        # Direct labels at the line ends, pushed apart if they would overlap.
+        if key == "median_ms":   # log axis: push upwards by a factor
+            ends.sort()
+            for a, b in zip(ends, ends[1:]):
+                b[0] = max(b[0], a[0] * 1.12)
+        else:                    # recall tops out at 1: push downwards
+            ends.sort(reverse=True)
+            low, high = ax.get_ylim()
+            gap = 0.04 * (high - low)
+            for a, b in zip(ends, ends[1:]):
+                b[0] = min(b[0], a[0] - gap)
+        for y_end, m, ef_end in ends:
+            ax.annotate(f"M={m}", (ef_end, y_end), xytext=(6, 0),
+                        textcoords="offset points", va="center",
+                        fontsize=8, color=TEXT, annotation_clip=False,
+                        fontweight="bold" if m == 16 else "normal")
         ax.set_xscale("log", base=2)
         ax.set_xticks(efs)
         ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
@@ -254,9 +286,6 @@ def index_chart():
     axes[1].set_yticks([0.25, 0.5, 1, 2, 4])
     axes[1].yaxis.set_major_formatter(
         matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g} ms"))
-    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False,
-               loc="upper left", bbox_to_anchor=(0.01, 1.0), ncol=4,
-               labelcolor=TEXT)
     fig.text(0.99, 0.975, "10,417 chunks, bge-small, 102 questions x 5 runs, "
              "chunks-only query", ha="right", va="top", fontsize=8,
              color=TEXT_2)

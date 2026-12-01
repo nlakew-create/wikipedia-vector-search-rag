@@ -23,17 +23,17 @@ stage() {
 if [ ! -f .env ]; then
     cp .env.example .env
     echo "Created .env from .env.example."
-    echo "Open .env, set both passwords, then run this script again."
+    echo "Open .env, set the passwords, then run this script again."
     exit 1
 fi
 
 if grep -q "replace_with_your" .env; then
-    echo "Set both passwords in .env first (they still say replace_with_your...)."
+    echo "Set the passwords in .env first (they still say replace_with_your...)."
     exit 1
 fi
 
 stage "Starting MariaDB and waiting until it is healthy"
-docker compose up -d --wait
+docker compose up -d --wait mariadb
 
 stage "Checking the connection"
 python src/check_connection.py

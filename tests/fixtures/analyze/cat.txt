@@ -1,0 +1,99 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.156840277
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 1.139448443,
+    "r_loops": 1,
+    "r_total_time_ms": 1.379248453,
+    "filesort": {
+      "sort_key": "VEC_DISTANCE_COSINE(c.embedding,_binary'`\x12F\xBC\x1D\x1E9=d\xD0\x13\xBDk\x82\x98=\xDD\xF5N=\xB9\xDD\x10\xBD\xDC\xBA\xBC<Z\xAEA=\xAA\x05l\xBD\xED\x04%\xBB6\x95\x7F=\x8A\x1F\x92\xBDm\xA6 \xBDL;\xD2;\xB7N\xF4\xBB\x95\xE1\xA2\xBC'\x1B\x0F\xBD\x0Ee\xBF\xBC<\x9E\x87\xBD,\x7FR<\x02\xC7!\xBC|\x1D\xD7<\xFAO\x1D\xBD\x82\x84\x1D\xBDd\xD1)=\xEB\xC5\x95=\xD3S\x05\xBD\x0C\x8A1\xBC\xD2\xF0]\xBD\x80\xE35\xBE\xB3\x82A=\x9EN8\xBCR\xA5\xC1=\xCA4j\xBD\xCD~\xB8<+\x1EI<\xDD\xE9\x06;\xE0\x1E\x89\xBB\x88x\xEB\xBDY\x0F\x87\xBCs\xE8\x9F=\x94\xCB\x7F\xBD\xBA\xCEO=\xB2')",
+      "r_loops": 1,
+      "r_total_time_ms": 0.098909414,
+      "r_limit": 10,
+      "r_used_priority_queue": true,
+      "r_output_rows": 11,
+      "r_sort_mode": "sort_key,rowid",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "ac",
+              "access_type": "ref",
+              "possible_keys": ["PRIMARY", "idx_category"],
+              "key": "idx_category",
+              "key_length": "1022",
+              "used_key_parts": ["category"],
+              "ref": ["const"],
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 15,
+              "r_rows": 15,
+              "cost": 0.003846195,
+              "r_table_time_ms": 0.01029696,
+              "r_other_time_ms": 0.008245939,
+              "r_engine_stats": {
+                "pages_accessed": 4
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "attached_condition": "ac.category = 'Moons of Jupiter'",
+              "r_filtered": 100,
+              "using_index": true
+            }
+          },
+          {
+            "table": {
+              "table_name": "c",
+              "access_type": "ref",
+              "possible_keys": ["uq_article_chunk"],
+              "key": "uq_article_chunk",
+              "key_length": "8",
+              "used_key_parts": ["article_id"],
+              "ref": ["wikipedia.ac.article_id"],
+              "loops": 15,
+              "r_loops": 15,
+              "rows": 29,
+              "r_rows": 33.13333333,
+              "cost": 0.8131872,
+              "r_table_time_ms": 0.412129534,
+              "r_other_time_ms": 0.521880056,
+              "r_engine_stats": {
+                "pages_accessed": 1522
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100
+            }
+          },
+          {
+            "table": {
+              "table_name": "a",
+              "access_type": "eq_ref",
+              "possible_keys": ["PRIMARY"],
+              "key": "PRIMARY",
+              "key_length": "8",
+              "used_key_parts": ["id"],
+              "ref": ["wikipedia.ac.article_id"],
+              "loops": 435,
+              "r_loops": 497,
+              "r_table_loops": 15,
+              "rows": 1,
+              "r_rows": 1,
+              "cost": 0.0391446,
+              "r_table_time_ms": 0.013352562,
+              "r_other_time_ms": 0.238336946,
+              "r_engine_stats": {
+                "pages_accessed": 32
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100
+            }
+          }
+        ]
+      }
+    }
+  }
+}
