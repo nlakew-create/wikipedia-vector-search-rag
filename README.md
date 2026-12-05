@@ -20,18 +20,14 @@ appear: the 73 ms text-parsing case and the 6 short searches caused by bug 1.
 
 What we found:
 
+| Finding | Result |
+| --- | --- |
 | Answer chunk in the top 5, 96 answerable questions | 0.77 vector, 0.78 hybrid (vector + FULLTEXT), 0.57 FULLTEXT alone |
-
 | HNSW index vs exact search, recall@10 | 0.996 over all 102 questions (each build differs: a fresh clone gave [0.975](results/fresh_clone_check.txt)) |
-
 | Database time per search, median / p95 | 2.2 / 3.4 ms (exact scan: 7.0 / 7.5 ms) |
-
 | SQL filters, on the 12 filtered questions | answer chunk in the top 5: 0.58 without the filter, 0.75 with it |
-
 | bge-small vs all-MiniLM-L6-v2 (same chunks, same index) | top 5: 0.67 → 0.77; reworded questions 0.24 → 0.59 |
-
 | Vector index cache smaller than the index | lower recall (0.876 vs 0.996) and up to 11x slower p95 |
-
 | Two MariaDB bugs, reproduced on 11.8.9, 12.3.3 and 13.0.2 | [`ON DELETE CASCADE` leaves stale vector index entries](#two-mariadb-bugs-we-found) (MDEV-41227); replacing a foreign key in one `ALTER` on a table with a vector index is not atomic |
 
 We developed and measured everything on MariaDB 11.8.9, Docker image
@@ -68,8 +64,8 @@ with 3.12.10. If `python3 --version` shows another version, use `python3.12` in 
 minutes of setup ([fresh-clone check](results/fresh_clone_check.txt)).
 
 ```bash
-git clone https://github.com/nlakew-create/mariadb-hackathon-2026.git
-cd mariadb-hackathon-2026
+git clone https://github.com/nlakew-create/wikipedia-vector-search-rag.git
+cd wikipedia-vector-search-rag
 python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 cp .env.example .env        # then open .env and set both passwords
@@ -375,17 +371,12 @@ Questions. [`data/evaluation_questions.json`](data/evaluation_questions.json) ho
 102 questions in six groups:
 
 | Group | n | What it tests |
-
+| --- | --- | --- |
 | named | 17 | the article is named in the question |
-
 | unnamed | 37 | the article is not named |
-
 | reworded | 17 | key words replaced by other words |
-
 | cross_article | 13 | the answer is in more than one article |
-
 | filtered | 12 | a SQL filter is part of the question |
-
 | unanswerable | 6 | the answer is not in the collection |
 
 Labels. Each question lists the article(s) that answer it and a few answer phrases. A
@@ -423,27 +414,20 @@ machine and settings are in [`results/environment.json`](results/environment.jso
 Answerable questions (96), [`results/eval_summary.csv`](results/eval_summary.csv):
 
 | Method | Chunk hit@1 | Chunk hit@5 | Chunk hit@10 | Chunk MRR | Article hit@5 | Article MRR |
-
+| --- | --- | --- | --- | --- | --- | --- |
 | Vector (HNSW) | 0.49 | 0.77 | 0.85 | 0.61 | 0.84 | 0.70 |
-
 | Vector (exact) | 0.49 | 0.77 | 0.85 | 0.61 | 0.84 | 0.70 |
-
 | FULLTEXT | 0.24 | 0.57 | 0.67 | 0.37 | 0.79 | 0.54 |
-
 | Hybrid (RRF) | 0.48 | **0.78** | **0.88** | 0.60 | **0.90** | **0.73** |
 
 ![Chunk hit@5 and MRR per question group for vector, FULLTEXT and hybrid search](docs/eval_quality.png)
 
 | Question group (n) | Vector hit@5 | FULLTEXT hit@5 | Hybrid hit@5 |
-
+| --- | --- | --- | --- |
 | named (17) | **0.94** | 0.53 | 0.88 |
-
 | unnamed (37) | 0.73 | 0.68 | **0.84** |
-
 | reworded (17) | **0.59** | 0.35 | 0.53 |
-
 | cross_article (13) | **0.92** | 0.46 | 0.85 |
-
 | filtered (12) | 0.75 | 0.75 | 0.75 |
 
 How sure can we be? We resampled the 96 answerable questions 10,000 times to get 95%
@@ -451,16 +435,12 @@ intervals ([`src/bootstrap_ci.py`](src/bootstrap_ci.py),
 [`results/eval_confidence.csv`](results/eval_confidence.csv)):
 
 | Chunk hit@5 | Value | 95% interval |
-
+| --- | --- | --- |
 | Vector (HNSW) | 0.771 | 0.688 – 0.854 |
-
 | FULLTEXT | 0.573 | 0.469 – 0.667 |
-
 | Hybrid (RRF) | 0.781 | 0.698 – 0.865 |
-
-| Vector − FULLTEXT (paired) | +0.198 | +0.094 – +0.302 |
-
-| Hybrid − vector (paired) | +0.010 | −0.073 – +0.094 |
+| Vector – FULLTEXT (paired) | +0.198 | +0.094 – +0.302 |
+| Hybrid – vector (paired) | +0.010 | −0.073 – +0.094 |
 
 Vector search beats keyword search: the whole interval of that difference is above 0. Hybrid and vector search we cannot tell apart with 96 questions: the interval
 of their difference contains 0.
@@ -479,15 +459,11 @@ index's recall@10 against exact search is 0.996 over all 102 questions.
 Latency, [`results/latency_summary.csv`](results/latency_summary.csv):
 
 | Stage (510 samples) | Median ms | p95 ms |
-
+| --- | --- | --- |
 | Vector (HNSW) | 2.16 | 3.36 |
-
 | Vector (exact) | 6.96 | 7.51 |
-
 | FULLTEXT | 10.45 | 20.97 |
-
 | Hybrid (RRF) | 12.06 | 20.73 |
-
 | Embed the question (CPU, bge-small) | 9.61 | 10.69 |
 
 ![Latency per method, median and p95](docs/eval_latency.png)
@@ -509,13 +485,10 @@ their filters, 1 warm-up + 5 timed runs. Results are in
 [`results/fast_path_explain.txt`](results/fast_path_explain.txt):
 
 | Form (LIMIT 5 / 10) | Median ms | p95 ms | Overlap with exact | Short results |
-
+| --- | --- | --- | --- | --- |
 | fast path: derived table with `LIMIT` (production, no filter) | 1.81 / 2.06 | 2.28 / 2.51 | 0.996 / 0.996 | 0 |
-
 | joined: `chunks STRAIGHT_JOIN articles ... LIMIT` | 6.06 / 6.19 | 7.26 / 6.74 | 1.000 / 1.000 | 0 |
-
 | exact: `IGNORE INDEX` | 6.54 / 6.74 | 7.07 / 7.25 | 1.000 / 1.000 | 0 |
-
 | the 12 filtered questions, production path | 2.38 / 2.45 | 6.41 / 6.70 | 1.000 / 1.000 | 0 |
 
 In the joined form, `EXPLAIN` lists `idx_embedding`. But the results are always the
@@ -535,17 +508,12 @@ query, the same query with the index forced, and an exact scan as ground truth.
 Results: [`results/filter_selectivity_summary.csv`](results/filter_selectivity_summary.csv).
 
 | Chunks matching the filter | Searches | Normal query uses the index | Normal query short of rows | Index forced: short (LIMIT 10 / 50) | Index forced: recall (LIMIT 50) |
-
+| --- | --- | --- | --- | --- | --- |
 | 0–49 | 27,880 | 0% | 0% | 0.3% / 9.4% | 0.996 |
-
 | 50–99 | 11,520 | 0% | 0% | 0% / 0% | 0.998 |
-
 | 100–199 | 4,760 | 0% | 0% | 0% / 0% | 0.999 |
-
 | 200–399 | 2,320 | 0% | 0% | 0% / 0% | 0.998 |
-
 | 400–999 | 1,080 | 0% | 0% | 0% / 0% | 1.000 |
-
 | 1000+ | 160 | 0% | 0% | 0% / 0% | 0.999 |
 
 The optimizer protected us. With a category or title filter, it always started from
@@ -574,13 +542,10 @@ the 3 builds], from [`results/index_builds.csv`](results/index_builds.csv) and
 [`results/index_params.csv`](results/index_params.csv):
 
 | M | Build time | Index on disk | Recall@10, ef 20 | ef 40 | ef 80 | Median ms at ef 40 |
-
+| --- | --- | --- | --- | --- | --- | --- |
 | 4 | 0.40 s | 18 MB | 0.727 [0.705–0.742] | 0.816 [0.812–0.823] | 0.873 | 0.63 |
-
 | 8 | 0.97 s | 18–19 MB | 0.928 [0.922–0.935] | 0.964 [0.960–0.968] | 0.978 | 0.70 |
-
 | 16 (ours) | 3.26 s | 19 MB | 0.973 [0.969–0.978] | 0.987 [0.986–0.987] | 0.993 | 0.82 |
-
 | 32 | 11.88 s | 22 MB | 0.991 [0.987–0.996] | 0.996 [0.994–0.999] | 1.000 | 0.90 |
 
 ![Recall@10 and latency vs mhnsw_ef_search, one line per M, band = min to max over 3 builds](docs/index_params.png)
@@ -605,12 +570,10 @@ We ran the same procedure with a 16 MB and a 64 MB cache, 1 build each
 ([`results/index_params_cache16.csv`](results/index_params_cache16.csv),
 [`results/index_params_cache64.csv`](results/index_params_cache64.csv)):
 
-| | 16 MB cache | 64 MB cache |
-
+| Setting and timing | 16 MB cache | 64 MB cache |
+| --- | --- | --- |
 | M=32, ef 160: median / p95 | 1.66 / 11.37 ms | 1.15 / 1.43 ms |
-
 | M=32, ef 320: median / p95 | 3.40 / 18.07 ms | 1.30 / 1.65 ms |
-
 | M=16, ef 320: p95 | 5.51 ms | 1.35 ms |
 
 On the main index (M=16, ef 40), with the 16 MB cache and other queries running
@@ -631,25 +594,18 @@ vectors in its own temporary table. Chunk-level results,
 [`results/model_comparison.csv`](results/model_comparison.csv):
 
 | Question group (n) | MiniLM hit@5 | bge hit@5 | MiniLM MRR | bge MRR |
-
+| --- | --- | --- | --- | --- |
 | all answerable (96) | 0.67 | **0.77** | 0.46 | **0.61** |
-
 | named (17) | 0.82 | **0.94** | 0.65 | **0.82** |
-
 | unnamed (37) | 0.68 | **0.73** | 0.40 | **0.60** |
-
 | reworded (17) | 0.24 | **0.59** | 0.16 | **0.40** |
-
 | cross_article (13) | **1.00** | 0.92 | **0.68** | 0.67 |
-
 | filtered (12) | 0.67 | **0.75** | 0.54 | **0.62** |
 
 | Cost (CPU, Apple M4), [`results/model_comparison_timing.csv`](results/model_comparison_timing.csv) | MiniLM | bge |
-
+| --- | --- | --- |
 | Embed all 10,417 chunks | 82.7 s (126 chunks/s) | 165.9 s (63 chunks/s) |
-
 | Embed one question, median / p95 | 6.10 / 6.84 ms | 11.53 / 12.73 ms |
-
 | Database search, median / p95 | 1.97 / 5.64 ms | 2.85 / 5.82 ms |
 
 ![Chunk hit@5 and MRR per question group, MiniLM vs bge-small](docs/model_comparison.png)
@@ -732,15 +688,11 @@ now uses two statements. We found no existing report. A related one is
 Keeping the vectors in MariaDB gave us things a separate vector database would not:
 
 | What | How it showed up here |
-
+| --- | --- |
 | Filters and joins in the same statement | Category, length, edit date and "linked from" are plain SQL over plain tables (`EXISTS`, `IN (SELECT ...)`, joins). We did not copy metadata into a vector store and keep it in sync. The optimizer even switched to an exact scan for selective filters, so filtered searches never came back short ([above](#filters-and-the-vector-index)). |
-
 | One transaction for text, metadata and vector | A chunk and its vector commit or roll back together. Search never sees a vector without its text, and there is no sync job to fail. |
-
 | Referential integrity | A foreign key stops an article from being deleted while it still has chunks. |
-
 | Hybrid search without a second system | `FULLTEXT` and the vector index are fused in one SQL statement. |
-
 | One system to run and inspect | `EXPLAIN`, `ANALYZE TABLE` and `SHOW CREATE TABLE` work on the vectors too. One container, one backup. |
 
 There are also cases where we would not use it:
@@ -801,10 +753,10 @@ with code 1 if any search comes back short.
 ### Tests
 
 pytest is not in `requirements.txt`. Install it with
-`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 86 unit
+`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 112 unit
 tests. 23 cover chunking and every SQL builder: each filter, combined filters,
 rejected unknown filters, placeholders matching parameters, the fast path and hybrid
-search. 63 test the web API with a fake database and a fake embedding
+search. 89 test the web API with a fake database and a fake embedding
 ([`tests/webfakes.py`](tests/webfakes.py)): input checks, every mode, rate limits,
 time limits, the read-only account check, error answers and the data version.
 
@@ -827,7 +779,7 @@ TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
 docker rm -f wikitest
 ```
 
-CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 94 tests on
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 120 tests on
 every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
 
 ## Environment
@@ -872,12 +824,13 @@ docs/                       charts, MariaDB Jira drafts
 ```
 
 ## Team
-Nathan Lakew
+Hillary Ssemanda
 
 Kelly Ndungu
 
 Nahom tesfaye
 
-Hillary Ssemanda
+Nathan Lakew
 
-We built this with help from Claude an AI assistant. Under our direction it drafted the evaluation questions, questions and answers based on the extracted articles for testing purposes and running the tests as an external user. we also used claude to draft the CSV files after the runs done as well as creating the CSV diagrams
+
+We built this with help from Claude, an AI assistant. Under our direction it drafted the evaluation questions, questions and answers based on the extracted articles for testing purposes and running the tests as an external user. we also used claude to draft the CSV files after the runs done as well as creating the CSV diagrams
