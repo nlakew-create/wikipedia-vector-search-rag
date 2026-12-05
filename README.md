@@ -834,3 +834,10 @@ Nathan Lakew
 
 
 We built this with help from Claude, an AI assistant. Under our direction it drafted the evaluation questions, questions and answers based on the extracted articles for testing purposes and running the tests as an external user. we also used claude to draft the CSV files after the runs done as well as creating the CSV diagrams
+
+
+## License
+
+The project's original code is licensed under the [MIT License](LICENSE).
+Wikipedia content retains its original licenses and attribution requirements;
+it is not relicensed under MIT.
