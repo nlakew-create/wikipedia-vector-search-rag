@@ -799,6 +799,13 @@ From [`results/environment.json`](results/environment.json):
   
 - Corpus: 291 articles, 10,417 chunks; revisions pinned in `data/articles.json`.
 
+Fresh-clone verification on 5 December 2026 (Nathan Lakew, Apple M2):
+`bash scripts/setup.sh` populated a separate database with 10,417 chunks
+and 384-dimensional embeddings in 316 seconds. CLI and web searches worked.
+Across 102 questions at k=10, no searches returned fewer than 10 rows;
+mean overlap with exact search was 0.980. This check reused the installed
+Python environment, cached model, and previously built Docker app image.
+
 ## Repository layout
 
 ```text
