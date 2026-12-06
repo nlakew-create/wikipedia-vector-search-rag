@@ -7,6 +7,7 @@ another embedding model or for articles that do not match the database.
 
 import json
 
+from hashlib import sha256
 from db import PROJECT_ROOT, connect
 from embedding_model import DIMENSIONS, MODEL_NAME
 
@@ -24,19 +25,35 @@ def store_chunks(connection, chunks):
 
     try:
         with connection.cursor() as cursor:
+            sources = {}
             for chunk in chunks:
-                # Check that this chunk belongs to the expected article.
-                cursor.execute(
-                    "SELECT title FROM articles WHERE id = %s",
-                    (chunk["article_id"],),
-                )
-                article = cursor.fetchone()
-
-                if article is None or article[0] != chunk["title"]:
-                    raise ValueError(
-                        "Article mismatch. Regenerate chunks and embeddings "
-                        "from this database."
+                article_id = chunk["article_id"]
+                if article_id not in sources:
+                    cursor.execute(
+                        "SELECT title, content FROM articles "
+                        "WHERE id = %s FOR UPDATE",
+                        (article_id,),
                     )
+                    article = cursor.fetchone()
+                    if article is None:
+                        raise ValueError(f"Article {article_id} does not exist.")
+
+                    title, content = article
+                    sources[article_id] = (
+                        title,
+                        sha256(content.encode("utf-8")).hexdigest(),
+                    )
+
+                if sources[article_id] != (
+                    chunk["title"],
+                    chunk.get("source_sha256"),
+                ):
+                    raise ValueError(
+                        f"Article {article_id}: chunk source is missing or "
+                        "no longer matches. Run chunk_articles.py and "
+                        "embed_chunks.py again before importing."
+                    )
+
 
                 cursor.execute(
                     """

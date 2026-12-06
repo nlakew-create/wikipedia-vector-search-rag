@@ -13,6 +13,7 @@ from pathlib import Path
 import pymysql
 import pytest
 
+from hashlib import sha256
 from dbwait import connect_when_ready
 from import_articles import store_articles
 from import_chunks import store_chunks
@@ -42,19 +43,29 @@ def vector_bytes(values):
     return struct.pack(f"<{len(values)}f", *values)
 
 
-def restore_corpus(connection):
-    """Restore the fixture's articles and chunks."""
-    store_articles(connection, FIXTURE["articles"], log=lambda _: None)
-
+def fixture_chunks(connection):
     with connection.cursor() as cursor:
         cursor.execute("SELECT title, id FROM articles")
         ids = dict(cursor.fetchall())
 
-    chunks = [
-        {**chunk, "article_id": ids[chunk["title"]]}
+    fingerprints = {
+        article["title"]: sha256(article["content"].encode("utf-8")).hexdigest()
+        for article in FIXTURE["articles"]
+    }
+    return [
+        {
+            **chunk,
+            "article_id": ids[chunk["title"]],
+            "source_sha256": fingerprints[chunk["title"]],
+        }
         for chunk in FIXTURE["chunks"]
     ]
-    store_chunks(connection, chunks)
+
+
+def restore_corpus(connection):
+    """Restore the fixture's articles and chunks."""
+    store_articles(connection, FIXTURE["articles"], log=lambda _: None)
+    store_chunks(connection, fixture_chunks(connection))
 
 
 @pytest.fixture(scope="module")
@@ -314,5 +325,28 @@ def test_failed_refresh_restores_article_and_chunks(refresh_db):
 
     with pytest.raises(RuntimeError, match="Simulated import failure"):
         store_articles(refresh_db, articles, log=fail_after_update)
+
+    assert refresh_snapshot(refresh_db) == before
+
+@pytest.mark.parametrize("has_fingerprint", [True, False])
+def test_rejects_old_chunks_after_article_refresh(refresh_db, has_fingerprint):
+    articles = [dict(article) for article in FIXTURE["articles"]]
+    target = articles[0]
+    old_chunks = [
+        chunk for chunk in fixture_chunks(refresh_db)
+        if chunk["title"] == target["title"]
+    ]
+    assert old_chunks
+
+    if not has_fingerprint:
+        for chunk in old_chunks:
+            del chunk["source_sha256"]
+
+    target["content"] += " Updated article text."
+    store_articles(refresh_db, articles, log=lambda _: None)
+    before = refresh_snapshot(refresh_db)
+
+    with pytest.raises(ValueError, match="chunk source is missing"):
+        store_chunks(refresh_db, old_chunks)
 
     assert refresh_snapshot(refresh_db) == before

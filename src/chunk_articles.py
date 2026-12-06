@@ -9,6 +9,7 @@ Writes data/chunks.json.
 
 import json
 from functools import lru_cache
+from hashlib import sha256
 
 from db import PROJECT_ROOT, connect
 from embedding_model import MODEL_NAME
@@ -77,12 +78,14 @@ def main():
     all_chunks = []
 
     for article_id, title, content in articles:
+        source_sha256 = sha256(content.encode("utf-8")).hexdigest()
         pieces = split_text(content)
 
         for index, piece in enumerate(pieces):
             all_chunks.append({
                 "article_id": article_id,
                 "title": title,
+                "source_sha256": source_sha256,
                 "chunk_index": index,
                 "content": piece,
             })
