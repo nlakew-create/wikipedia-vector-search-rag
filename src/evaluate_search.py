@@ -173,7 +173,7 @@ def score(q, rows, exact_ids=None):
             result[f"article_recall@{k}"] = (
                 len(expected & set(titles[:k])) / len(expected))
         result[f"chunk_recall@{K}"] = (
-            len(relevant & set(ids)) / min(len(relevant), K))
+            len(relevant & set(ids)) / len(relevant))
     if exact_ids is not None:
         # Share of the exact top-K that the index also returned.
         result[f"ann_recall@{K}"] = (

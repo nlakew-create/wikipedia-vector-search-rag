@@ -413,6 +413,25 @@ The script is [`src/evaluate_search.py`](src/evaluate_search.py). Every per-ques
 result is in [`results/eval_per_question.csv`](results/eval_per_question.csv), and the
 machine and settings are in [`results/environment.json`](results/environment.json).
 
+**Chunk Recall@10 correction (6 December 2026).** The archived
+`eval_per_question.csv` and `eval_summary.csv` use a denominator capped at 10
+for their `chunk_recall@10` column. The evaluator now divides by the total
+number of labeled relevant chunks. Of the 102 benchmark questions, 22 had
+more than 10 labeled relevant chunks.
+
+In a separate Apple M2 run on a rebuilt index, mean standard chunk Recall@10
+over the 96 answerable questions was:
+
+| Search method | Chunk Recall@10 |
+| --- | ---: |
+| HNSW vector search | 0.4159 |
+| Exact vector search | 0.4159 |
+| Full-text search | 0.3048 |
+| Hybrid search (RRF) | 0.4488 |
+
+Chunk hit rates and HNSW overlap with exact search use separate formulas.
+The archived CSVs and timing results are preserved.
+
 ### Results
 
 Answerable questions (96), [`results/eval_summary.csv`](results/eval_summary.csv):
