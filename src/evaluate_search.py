@@ -377,7 +377,7 @@ def main():
             key = ("unanswerable" if r["type"] == "unanswerable"
                    else "answerable")
             top1[key].append(r["top1_value"])
-    # Loosest cut-off that still answers every answerable question:
+    # Smallest cut-off that retains all unfiltered answerable questions:
     # how many unanswerable questions does it reject? (Accuracy would
     # hide the answer: there are far more answerable questions.)
     cut = max(top1["answerable"])
@@ -431,10 +431,10 @@ def print_report(env, summary, latency, per_question):
     print(f"\nHNSW index vs exact search, recall@{K} over all "
           f"questions: {env[f'ann_recall@{K}_all_questions']:.3f}")
     u = env["unanswerable"]
-    print(f"\nTop-1 cosine distance, median: answerable "
+    print(f"\nTop-1 cosine distance, median: unfiltered answerable "
           f"{u['top1_distance_median_answerable']:.3f}, unanswerable "
           f"{u['top1_distance_median_unanswerable']:.3f}. A cut-off at "
-          f"{u['cutoff_keeping_all_answerable']:.3f} keeps every answerable "
+          f"{u['cutoff_keeping_all_answerable']:.3f} keeps all unfiltered answerable "
           f"question and rejects {u['unanswerable_rejected']}"
           f"/{len(u['unanswerable_not_rejected']) + u['unanswerable_rejected']}"
           f" unanswerable ones (not rejected: "

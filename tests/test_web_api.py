@@ -305,6 +305,7 @@ def test_f18_weak_match_when_the_best_distance_is_past_the_cutoff():
     assert rel["best_distance"] == pytest.approx(0.45)
     assert 0.3 < rel["cutoff"] < 0.4          # results/environment.json
     assert "not a reliable" in rel["note"]
+    assert "unfiltered answerable questions" in rel["note"]
 
 
 def test_f18_close_match_is_not_weak():

@@ -165,13 +165,13 @@ def unanswerable_chart(per_question, env):
     # Label on the side of the line with more room, so it is not cut off.
     left, right = ax.get_xlim()
     on_left = cut - left > right - cut
-    label = f"loosest cut-off that keeps all answerable: {cut:.2f}"
+    label = f"cut-off keeping all unfiltered answerable: {cut:.3f}"
     ax.text(cut, 1.45, f"{label} " if on_left else f" {label}",
             color=TEXT_2, fontsize=8, va="bottom",
             ha="right" if on_left else "left")
     ax.set_yticks([0, 1])
     ax.set_yticklabels([f"unanswerable (n={len(points['unanswerable'])})",
-                        f"answerable (n={len(points['answerable'])})"],
+                        f"unfiltered answerable (n={len(points['answerable'])})"],
                        color=TEXT)
     ax.set_ylim(-0.5, 1.7)
     ax.set_xlabel("Cosine distance of the best chunk (lower = closer)",

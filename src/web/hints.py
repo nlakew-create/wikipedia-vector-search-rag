@@ -2,8 +2,8 @@
 classifiers.
 
 weak_match: the best passage is farther than the distance cut-off from
-our evaluation (results/environment.json: the loosest cut-off that keeps
-every answerable test question). In that evaluation it also let some
+our evaluation (results/environment.json: the smallest cut-off that keeps
+all unfiltered answerable test questions). In that evaluation it also let some
 unanswerable questions through (the note in the response says how
 many), so a passage below the cut-off can still be wrong.
 
@@ -49,7 +49,7 @@ def relevance(runs, evaluation):
     cutoff = evaluation["value"] if evaluation else None
     note = "No cut-off measured." if not evaluation else (
         "A hint, not a reliable classifier: in our evaluation this cut-off "
-        "kept every answerable question but also let through "
+        "kept all unfiltered answerable questions but also let through "
         f"{evaluation['passed']} of {evaluation['of']} unanswerable ones.")
     run = runs.get("vector")
     if run is None or not run["results"] or cutoff is None:

@@ -384,7 +384,7 @@ function build(d) {
   if (d.unanswerable) {
     const u = d.unanswerable;
     sections.push(["unanswerable", "Fig. 3", "Can a distance say “not in the collection”?",
-      `Cosine distance of the best passage, exact search. The dashed line is the loosest cut-off that keeps every answerable question; it rejects ${u.rejected} of ${u.points.unanswerable.length} unanswerable ones.`,
+      `Cosine distance of the best passage, exact search. The dashed line is the smallest cut-off that keeps all ${u.points.answerable.length} unfiltered answerable questions; it rejects ${u.rejected} of ${u.points.unanswerable.length} unanswerable ones.`,
       chartSlot((w) => stripChart(u, w)), source("results/eval_per_question.csv", "results/environment.json")]);
   }
   if (d.fast_path) {

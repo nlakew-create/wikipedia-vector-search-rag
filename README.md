@@ -140,8 +140,9 @@ docker compose up -d       # MariaDB and the app; the first build takes about 7 
 # open http://127.0.0.1:8000  (APP_PORT in .env to change it)
 ```
 
-If your database was created before the app existed, run
-`bash sql/migrations/006_reader_user.sh` once: it adds the read-only user.
+If your database was created before the app existed, or you change the reader
+password in `.env`, run `bash sql/migrations/006_reader_user.sh` from the project
+folder. Then run `docker compose up -d app` to apply the password to the web app.
 
 Measured on an Apple M4 (Docker Desktop, 2026-11-17): the image is 2.14 GB on disk
 (0.48 GB to download; most of it is PyTorch and the embedding model, which is baked in, so
@@ -500,13 +501,16 @@ Latency, [`results/latency_summary.csv`](results/latency_summary.csv):
 ![Latency per method, median and p95](docs/eval_latency.png)
 
 Can a distance cut-off say "this is not in the collection"? Only partly. The best
-chunk's median distance is 0.255 for answerable questions and 0.364 for unanswerable
-ones. The loosest cut-off that keeps every answerable question (0.372) rejects 3 of
-the 6 unanswerable ones ([`results/environment.json`](results/environment.json)). The
-other 3 are close to the collection's topic: the Mimas "Death Star" crater, the
-discoverer of 433 Eros, and a walk on Mars. FULLTEXT returned rows for all 6.
+chunk's median distance is 0.255 for the 84 unfiltered answerable questions and
+0.364 for the six unanswerable questions. The smallest cut-off that keeps all 84
+(0.372, rounded) rejects three of the six unanswerable ones
+([`results/environment.json`](results/environment.json)). The 12 filtered questions
+were left out because their filters change which passages can match. The other three
+unanswerable questions are close to the collection's topic: the Mimas "Death Star"
+crater, the discoverer of 433 Eros, and a walk on Mars. FULLTEXT returned rows for
+all six.
 
-![Best-chunk distance for answerable and unanswerable questions](docs/eval_unanswerable.png)
+![Best-chunk distance for unfiltered answerable and unanswerable questions](docs/eval_unanswerable.png)
 
 ## The fast path: HNSW vs exact
 

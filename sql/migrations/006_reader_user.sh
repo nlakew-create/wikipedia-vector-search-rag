@@ -1,20 +1,28 @@
 #!/bin/bash
-# Adds the read-only user `wikireader` (SELECT only) to a database created
-# before the web app existed. New databases get it from
-# sql/init/reader_user.sh when the volume is first created.
-#
-# 1. Add WIKIREADER_PASSWORD=... to .env (see .env.example).
-# 2. bash sql/migrations/006_reader_user.sh
-#
-# It runs the same script inside the running MariaDB container, with the
-# password passed in for this one command; the container is not recreated.
-# Safe to run again (CREATE USER IF NOT EXISTS, then ALTER USER and GRANT).
+# Add or update the web app's read-only database account on an existing volume.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-password=$(grep -E '^WIKIREADER_PASSWORD=' .env | head -n 1 | cut -d= -f2-)
-if [ -z "$password" ]; then
-    echo "Add WIKIREADER_PASSWORD=... to .env first (see .env.example)." >&2
-    exit 1
-fi
-WIKIREADER_PASSWORD="$password" docker compose exec -T -e WIKIREADER_PASSWORD \
-    mariadb bash -s < sql/init/reader_user.sh
+
+# Use the same resolved password as a new Compose container. Keep it out of
+# command-line arguments and do not print the resolved configuration.
+python3 - <<'PY'
+import json
+import os
+import subprocess
+
+compose = ["docker", "compose"]
+config = json.loads(subprocess.check_output(compose + ["config", "--format", "json"]))
+password = config["services"]["mariadb"]["environment"]["WIKIREADER_PASSWORD"]
+# Compose doubles dollar signs when rendering reusable configuration.
+password = password.replace("$$", "$")
+if not password:
+    raise SystemExit("Set WIKIREADER_PASSWORD in .env first (see .env.example).")
+
+with open("sql/init/reader_user.sh", "rb") as script:
+    result = subprocess.run(
+        compose + ["exec", "-T", "-e", "WIKIREADER_PASSWORD", "mariadb", "bash", "-s"],
+        env={**os.environ, "WIKIREADER_PASSWORD": password},
+        stdin=script,
+    )
+raise SystemExit(result.returncode)
+PY
