@@ -1,7 +1,9 @@
 """Load data/articles.json into MariaDB: articles, their categories and
 their outgoing links. Safe to run again: an article already stored is
-updated in place, and its categories and links are replaced. Articles
-that are no longer in the file are deleted in the same transaction.
+updated in place, and its categories and links are replaced. Old chunks
+are removed when an article's revision or content changes, so search
+cannot serve stale passages while new embeddings are being generated.
+Articles that are no longer in the file are deleted in the same transaction.
 
     python src/import_articles.py
 """
@@ -21,8 +23,9 @@ def parse_timestamp(value):
 
 def store_articles(connection, articles, log=print):
     """Store articles with their categories and links in one transaction.
-    Articles in the database but not in `articles` are deleted, chunks
-    first (see below). Rolls back everything on any error."""
+    Remove old chunks for changed articles. Articles in the database but
+    not in `articles` are deleted, chunks first (see below).
+    Rolls back everything on any error."""
     missing = [a["title"] for a in articles
                if "categories" not in a or "links" not in a]
     if missing:
@@ -35,6 +38,26 @@ def store_articles(connection, articles, log=print):
     try:
         with connection.cursor() as cursor:
             for article in articles:
+                # Lock the existing article while checking whether its
+                # stored chunks still match the incoming revision.
+                cursor.execute(
+                    "SELECT id, revision_id, content FROM articles "
+                    "WHERE page_id = %s FOR UPDATE",
+                    (article["page_id"],),
+                )
+                previous = cursor.fetchone()
+
+                if previous is not None and (
+                    previous[1] != article["revision_id"]
+                    or previous[2] != article["content"]
+                ):
+                    # Delete directly so MariaDB updates the vector index.
+                    # This deletion and the article update commit together.
+                    cursor.execute(
+                        "DELETE FROM chunks WHERE article_id = %s",
+                        (previous[0],),
+                    )
+
                 cursor.execute(
                     """
                     INSERT INTO articles

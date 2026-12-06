@@ -760,7 +760,7 @@ search. 89 test the web API with a fake database and a fake embedding
 ([`tests/webfakes.py`](tests/webfakes.py)): input checks, every mode, rate limits,
 time limits, the read-only account check, error answers and the data version.
 
-With a MariaDB test database, pytest also runs 8 integration tests
+With a MariaDB test database, pytest also runs 12 integration tests
 ([`tests/test_integration.py`](tests/test_integration.py)). They load the schema,
 import a 5-article fixture with precomputed vectors, and check that vector search
 returns k rows and the right article, that the category and linked-from filters work,
@@ -779,7 +779,7 @@ TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
 docker rm -f wikitest
 ```
 
-CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 120 tests on
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 124 tests on
 every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
 
 ## Environment
@@ -793,7 +793,7 @@ From [`results/environment.json`](results/environment.json):
   cosine.
   
 - Apple M4, 16 GB RAM, macOS 26.1; Docker VM with 10 CPUs and 7.7 GB of memory.
-- Additional development and testing: MacBook Air (2022), Apple M2, 8 GB RAM, macOS Sonoma 14.8.7; Python 3.13. All 120 tests passed against the pinned MariaDB 11.8.9 test container on 5 December 2026.
+- Additional development and testing: MacBook Air (2022), Apple M2, 8 GB RAM, macOS Sonoma 14.8.7; Python 3.13. All 124 tests passed against the pinned MariaDB 11.8.9 test container on 5 December 2026.
 - Python 3.12.10; BAAI/bge-small-en-v1.5 on the CPU; packages pinned in
   [`requirements.txt`](requirements.txt).
   
