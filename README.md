@@ -34,6 +34,19 @@ We developed and measured everything on MariaDB 11.8.9, Docker image
 `mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443`
 (pinned in [`compose.yaml`](compose.yaml) and in CI).
 
+## Try one search
+
+After the [quick start](#quick-start) loads the corpus, run:
+
+```bash
+python src/search.py "Which moons may have liquid water under the ice?" --category "Moons of Jupiter" --limit 3
+```
+
+Look for passages from **Galilean moons** and **Europa (moon)** among the top
+results. The category is applied in MariaDB in the same SQL statement that
+ranks the chunks by cosine distance. Add `--show-sql --explain` to see the
+statement and the plan MariaDB chose.
+
 ## Contents
 
 - [Quick start](#quick-start)
@@ -58,15 +71,18 @@ We developed and measured everything on MariaDB 11.8.9, Docker image
 
 ## Quick start
 
-You need Git, Docker (Docker Desktop on macOS/Windows) and Python 3.12. We tested
-with 3.12.10. If `python3 --version` shows another version, use `python3.12` in the
-`venv` line. Plan for about 1.4 GB of disk (Python packages and the model) and 4
-minutes of setup ([fresh-clone check](results/fresh_clone_check.txt)).
+You need Git, Docker with Compose, and Python 3.12. Run the commands in Bash
+on Linux or macOS. On Windows, use Bash inside WSL 2 with Docker Desktop
+integration enabled for your distribution. Install Python and create the
+virtual environment inside WSL rather than reusing a Windows virtual
+environment. If `python3 --version` does not show 3.12, use `python3.12` to
+create the virtual environment. The first run downloads the embedding model
+and can take several minutes ([fresh-clone check](results/fresh_clone_check.txt)).
 
 ```bash
 git clone https://github.com/nlakew-create/wikipedia-vector-search-rag.git
 cd wikipedia-vector-search-rag
-python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
+python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements.txt
 cp .env.example .env        # then replace all three password placeholders
 bash scripts/setup.sh       # one command: MariaDB -> import -> chunk -> embed -> store
@@ -401,10 +417,11 @@ Metrics. hit@k is 1 if a relevant chunk is in the top k. MRR is 1 / the rank of 
 first relevant chunk. We report both at chunk level and at article level, plus the
 index's recall@10 against exact search.
 
-Latency. Every query runs once untimed as a warm-up, then 5 timed runs, with the
-methods taking turns. We time only the database call (execute + fetch). Model loading
-is not included, and embedding the question is timed on its own. We report the median
-and p95 over 510 samples.
+Latency. Each query has one untimed warm-up and five timed runs. The archived
+run used a fixed method order; fresh runs rotate which method starts for each
+question and repeat. We time the database call (execute + fetch), report the
+median and p95 over 510 samples per method, and time query embedding
+separately. Model loading is excluded.
 
 The script is [`src/evaluate_search.py`](src/evaluate_search.py). Every per-question
 result is in [`results/eval_per_question.csv`](results/eval_per_question.csv), and the
@@ -416,18 +433,27 @@ for their `chunk_recall@10` column. The evaluator now divides by the total
 number of labeled relevant chunks. Of the 102 benchmark questions, 22 had
 more than 10 labeled relevant chunks.
 
-In a separate Apple M2 run on a rebuilt index, mean standard chunk Recall@10
-over the 96 answerable questions was:
+The following corrected values use the **same archived search results**. We
+recovered each original top-10 hit count from the archived ratio, then divided
+by all labeled chunks for that question. The per-question calculations are in
+[`results/eval_archived_standard_recall.csv`](results/eval_archived_standard_recall.csv),
+with all 96 answerable questions for each method:
 
-| Search method | Chunk Recall@10 |
+| Search method | Archived chunk Recall@10, corrected |
 | --- | ---: |
 | HNSW vector search | 0.4159 |
 | Exact vector search | 0.4159 |
-| Full-text search | 0.3048 |
-| Hybrid search (RRF) | 0.4488 |
+| Full-text search | 0.2996 |
+| Hybrid search (RRF) | 0.4424 |
 
+After Quick start, regenerate this derived CSV with
+`python src/reconstruct_archived_recall.py --output /tmp/archived-recall.csv`.
+This uses the generated chunk text and the committed archive. It does not rerun
+searches. The archived timings and CSVs remain unchanged.
+
+A separate rerun on Apple M2 reported 0.4159, 0.4159, 0.3048, and 0.4488,
+respectively. Those are from a different run, whose raw output is not included.
 Chunk hit rates and HNSW overlap with exact search use separate formulas.
-The archived CSVs and timing results are preserved.
 
 To save a fresh evaluation alongside the archived results, choose a new
 output directory after completing Quick start:
@@ -791,10 +817,11 @@ with code 1 if any search comes back short.
 ### Tests
 
 pytest is not in `requirements.txt`. Install it with
-`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 112 unit
+`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 114 unit
 tests. 23 cover chunking and every SQL builder: each filter, combined filters,
 rejected unknown filters, placeholders matching parameters, the fast path and hybrid
-search. 89 test the web API with a fake database and a fake embedding
+search. Two check the benchmark timing order and archived recall calculation.
+89 test the web API with a fake database and a fake embedding
 ([`tests/webfakes.py`](tests/webfakes.py)): input checks, every mode, rate limits,
 time limits, the read-only account check, error answers and the data version.
 
@@ -817,7 +844,7 @@ TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
 docker rm -f wikitest
 ```
 
-CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 126 tests on
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 128 tests on
 every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
 
 ## Environment
@@ -863,7 +890,7 @@ src/evaluate_search.py, measure_fast_path.py, experiment_*.py, compare_models.py
     check_vector_index.py, demo_transactions.py   measurements and demos
 src/plot_evaluation.py      the charts in docs/
 data/                       article titles, pinned articles, evaluation questions
-results/                    every measured number (CSV and TXT)
+results/                    archived measurements and derived recall evidence
 tests/                      unit and integration tests, fixture
 docs/                       charts, MariaDB Jira drafts
 ```

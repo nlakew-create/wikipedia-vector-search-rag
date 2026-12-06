@@ -64,6 +64,12 @@ QUESTION_TYPES = ["named", "unnamed", "reworded", "cross_article", "filtered",
 RESULTS_DIR = PROJECT_ROOT / "results"
 
 
+def timed_system_order(question_index, repeat_index):
+    """Rotate which method runs first across questions and timed repeats."""
+    start = (question_index + repeat_index) % len(SYSTEMS)
+    return SYSTEMS[start:] + SYSTEMS[:start]
+
+
 def load_questions():
     path = PROJECT_ROOT / "data" / "evaluation_questions.json"
     questions = json.loads(path.read_text(encoding="utf-8"))
@@ -235,6 +241,7 @@ def environment(cursor, chunk_count, repeats):
                                             EF_SEARCH)["data_version"],
         "k": K,
         "timed_repeats_per_query": repeats,
+        "timed_method_order": "rotated_by_question_and_repeat",
         "machine": platform.machine(),
         "cpu": (shell(["sysctl", "-n", "machdep.cpu.brand_string"])
                 or platform.processor()),
@@ -331,8 +338,8 @@ def main():
             # first on a warm cache.
             samples = []
             for repeat in range(1, args.repeats + 1):
-                for q in questions:
-                    for system in SYSTEMS:
+                for question_index, q in enumerate(questions):
+                    for system in timed_system_order(question_index, repeat - 1):
                         sql, params = query_for(system, q, vectors[q["id"]])
                         _, ms = run_query(cursor, sql, params)
                         samples.append({"system": system, "id": q["id"],
