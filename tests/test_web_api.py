@@ -487,9 +487,6 @@ def test_f27_search_map_and_findings_carry_the_version():
     m = c.get("/api/map").json()
     assert m["live_data_version"] == live
     assert m["stale"] is True            # the committed map was built from the real DB
-    app.state.star_map.data_version = live
-    app.state.clear_cache()
-    assert c.get("/api/map").json()["stale"] is False
     f = c.get("/api/findings").json()["data_version"]
     assert f["live"] == live
     assert f["stale"] is False and f["checked"] == ["chunks", "model"]

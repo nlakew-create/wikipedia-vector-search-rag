@@ -220,6 +220,8 @@ class StarMap:
     def __init__(self, path=STAR_MAP):
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         self.articles = data["articles"]
+        self.model = data.get("model")
+        self.chunks = data.get("chunks")
         self.explained_variance = data.get("explained_variance")
         self.data_version = data.get("data_version")
         self.mean = np.array(data["mean"], dtype="float32")
@@ -915,20 +917,31 @@ def create_app(config=None, connect=None, embed=None):
         try:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT a.id, a.word_count, GROUP_CONCAT(ac.category "
-                    "SEPARATOR '|') AS categories FROM articles AS a "
+                    "SELECT a.id, a.page_id, a.revision_id, a.title, a.word_count, "
+                    "GROUP_CONCAT(ac.category SEPARATOR '|') AS categories "
+                    "FROM articles AS a "
                     "LEFT JOIN article_categories AS ac ON ac.article_id = a.id "
                     "GROUP BY a.id")
-                live = {r["id"]: r for r in cursor.fetchall()}
+                live = {r["page_id"]: r for r in cursor.fetchall()}
         finally:
             connection.close()
-        articles = [{**a, "word_count": live[a["id"]]["word_count"],
-                     "group": groups.topic((live[a["id"]]["categories"] or "").split("|")
-                                           if live[a["id"]]["categories"] else [])}
-                    for a in star_map.articles if a["id"] in live]
+        articles = []
+        changed = len(star_map.articles) != len(live)
+        for saved in star_map.articles:
+            row = live.get(saved["page_id"])
+            if row is None:
+                changed = True
+                continue
+            changed = changed or saved["revision_id"] != row["revision_id"]
+            articles.append({
+                **saved, "id": row["id"], "title": row["title"],
+                "word_count": row["word_count"],
+                "group": groups.topic((row["categories"] or "").split("|")),
+            })
         return {"articles": articles,
                 "explained_variance": star_map.explained_variance,
                 "missing": len(star_map.articles) - len(articles),
+                "corpus_changed": changed,
                 "groups": groups.legend(),
                 "data_version": star_map.data_version}
 
@@ -939,12 +952,16 @@ def create_app(config=None, connect=None, embed=None):
         if star_map is None:
             raise ApiError(404, "no_map", "Run src/build_star_map.py first.")
         data = await cached_endpoint("map", 300, load_map, "the star map")
-        live = await live_version_id()
-        built = star_map.data_version
-        # stale: the map was built from other data than the live database
-        # (None when either version is unknown).
-        return {**data, "data_version": built, "live_data_version": live,
-                "stale": None if not (built and live) else built != live}
+        live = await live_version()
+        # Row IDs and index settings can change without altering the map.
+        # Compare Wikipedia revisions, embedding model and vector count instead.
+        changed = data["corpus_changed"]
+        model_changed = live is not None and star_map.model != live["model"]
+        count_changed = live is not None and star_map.chunks != live["chunks"]
+        return {k: v for k, v in data.items() if k != "corpus_changed"} | {
+            "live_data_version": live["data_version"] if live else None,
+            "stale": changed or model_changed or count_changed,
+        }
 
     @app.get("/api/categories")
     async def api_categories():

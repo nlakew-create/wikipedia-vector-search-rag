@@ -111,26 +111,24 @@ def store_articles(connection, articles, log=print):
                     f"({len(article['categories'])} categories, "
                     f"{len(article['links'])} links)")
 
-            page_ids = [a["page_id"] for a in articles]
-            # Only "%s" placeholders are joined into the SQL text; the
-            # page ids themselves are passed as parameters.
-            not_in_file = ("SELECT id FROM articles WHERE page_id NOT IN ("
-                           + ", ".join(["%s"] * len(page_ids)) + ")")
-            # Delete the chunks explicitly first. A row removed by
-            # ON DELETE CASCADE is removed inside InnoDB, and MariaDB's
-            # vector index is not updated: it keeps entries for rows that
-            # no longer exist, and searches then return fewer than LIMIT
-            # rows (measured: 77 of 102 questions after a cascade delete
-            # of 20 articles; 0 after a direct delete of the same chunks).
-            # The chunks foreign key is ON DELETE RESTRICT, so forgetting
-            # this step fails loudly instead.
+            page_ids = (json.dumps([a["page_id"] for a in articles]),)
+            # Delete chunks explicitly so MariaDB updates the vector index.
+            # The RESTRICT foreign key also fails loudly if this step is missed.
             cursor.execute(
-                f"DELETE FROM chunks WHERE article_id IN ({not_in_file})",
-                page_ids,
+                """DELETE FROM chunks WHERE article_id IN (
+                       SELECT id FROM articles WHERE page_id NOT IN (
+                           SELECT incoming.page_id FROM JSON_TABLE(
+                               %s, '$[*]' COLUMNS (page_id BIGINT UNSIGNED PATH '$')
+                           ) AS incoming
+                       )
+                   )""", page_ids,
             )
             cursor.execute(
-                f"DELETE FROM articles WHERE id IN ({not_in_file})",
-                page_ids,
+                """DELETE FROM articles WHERE page_id NOT IN (
+                       SELECT incoming.page_id FROM JSON_TABLE(
+                           %s, '$[*]' COLUMNS (page_id BIGINT UNSIGNED PATH '$')
+                       ) AS incoming
+                   )""", page_ids,
             )
             if cursor.rowcount:
                 log(f"Removed {cursor.rowcount} articles that are no "

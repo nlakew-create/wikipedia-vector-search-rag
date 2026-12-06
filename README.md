@@ -159,6 +159,11 @@ docker compose up -d       # MariaDB and the app; the first build takes about 7 
 If your database was created before the app existed, or you change the reader
 password in `.env`, run `bash sql/migrations/006_reader_user.sh` from the project
 folder. Then run `docker compose up -d app` to apply the password to the web app.
+Search and import bind query values. Reader provisioning is a separate admin
+operation: MariaDB 11.8 requires a literal authentication hash in `ALTER USER`.
+The script sends the password as data over the local connection, builds the
+statement from the server-computed hash, and grants only `SELECT` in the
+configured database.
 
 Measured on an Apple M4 (Docker Desktop, 2026-11-17): the image is 2.14 GB on disk
 (0.48 GB to download; most of it is PyTorch and the embedding model, which is baked in, so
@@ -595,12 +600,18 @@ runs it once more as an exact scan and says so.
 
 `M` (graph links per node) is fixed when the index is built. `mhnsw_ef_search`
 (candidates kept during a search) can be set per session.
-[`src/experiment_index_params.py`](src/experiment_index_params.py) copies the 10,417
-vectors into its own tables (dropped at the end) and builds the index 3 times per M.
-It measures every build at every `ef_search`: 102 questions, 1 warm-up + 5 timed
-runs, using the fast path's inner query. The table shows the mean and [min–max over
-the 3 builds], from [`results/index_builds.csv`](results/index_builds.csv) and
-[`results/index_params.csv`](results/index_params.csv):
+The archived run copied the 10,417 vectors into 12 tables (3 graphs per M),
+then measured each index at each `ef_search`: 102 questions, 1 warm-up and 5
+timed runs, using the fast path's inner query. The table shows the mean and
+[min–max over the 3 builds], from [`results/index_builds.csv`](results/index_builds.csv)
+and [`results/index_params.csv`](results/index_params.csv).
+
+The [current runner](src/experiment_index_params.py) uses one scratch graph at a
+time to avoid pressure from the other graphs on the shared index cache. It
+measures recall immediately at ef 20 and again during that graph's sweep.
+Use `python src/experiment_index_params.py --output-dir results/local-index`
+to keep a new run separate. To reproduce the archived multi-graph timing
+protocol, use the [runner at cbb6e81](https://github.com/nlakew-create/wikipedia-vector-search-rag/blob/cbb6e81e1d8314dab8b5b501936b81766c7c8cc0/src/experiment_index_params.py).
 
 | M | Build time | Index on disk | Recall@10, ef 20 | ef 40 | ef 80 | Median ms at ef 40 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -620,7 +631,7 @@ settings.
 
 The index is mostly the vectors: 18 MB at M=4 and 22 MB at M=32.
 
-Recall also rises after the build, with no writes in between. We measured each build
+In the archived experiment, recall rose after the build, with no writes in between. We measured each build
 right after building it and again after all 12 builds. All 12 were higher the second
 time (M=8: 0.887 → 0.928 mean). It happens with the larger cache too. We have not
 found the cause.
@@ -817,11 +828,11 @@ with code 1 if any search comes back short.
 ### Tests
 
 pytest is not in `requirements.txt`. Install it with
-`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 114 unit
+`python -m pip install -r requirements-test.txt`. Then `python -m pytest` runs 115 unit
 tests. 23 cover chunking and every SQL builder: each filter, combined filters,
 rejected unknown filters, placeholders matching parameters, the fast path and hybrid
 search. Two check the benchmark timing order and archived recall calculation.
-89 test the web API with a fake database and a fake embedding
+90 test the web API with a fake database and a fake embedding
 ([`tests/webfakes.py`](tests/webfakes.py)): input checks, every mode, rate limits,
 time limits, the read-only account check, error answers and the data version.
 

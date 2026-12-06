@@ -1,18 +1,14 @@
 """HNSW index settings: M (graph links per node) and mhnsw_ef_search.
 
 Works on copies of the chunk vectors, so the main table is untouched.
-For each M in --m (default 4, 8, 16, 32) and each of --builds builds
-(default 3), it creates its own table exp_hnsw_m{M}_b{build}, copies
-chunks.id and chunks.embedding into it, and then adds the vector index
-with ALTER TABLE (timed: the index build time). The on-disk size of the
-index is read from information_schema.INNODB_SYS_TABLESPACES (the hidden
-table <name>#i#NN), as root inside the container like scripts/db_size.sh.
-
-Each build is measured twice, to see whether recall depends on when it is
-measured (on 2026-10-30 the same chunks index gave overlap 0.883 right
-after a rebuild and 0.963 an hour later, with no writes in between):
-  fresh  right after its own build, at mhnsw_ef_search = 20
-  later  after all builds are done, for every --ef value
+For each M in --m and each of --builds builds, load a scratch table
+with the same chunk IDs and vectors and time the cosine index build.
+Measure it immediately at ef_search=20, then sweep --ef on that build.
+The older archived runs held all indexes open and measured them after
+all builds; this runner isolates one graph at a time to avoid mixing
+cache pressure from multiple experimental indexes.
+The on-disk size comes from information_schema.INNODB_SYS_TABLESPACES,
+as root inside the container like scripts/db_size.sh.
 The query is the fast path's inner search (chunks only):
   SELECT id FROM t ORDER BY VEC_DISTANCE_COSINE(embedding, ?) LIMIT 10
 Recall@10 = share of the exact top 10 (chunks, IGNORE INDEX) that the
@@ -24,8 +20,8 @@ untimed warm-up and --repeats timed runs per question (execute + fetch).
 
 Writes results/index_builds.csv (one row per build) and
 results/index_params.csv (one row per build and ef_search value). The
-exp_hnsw_* tables are dropped at the end (and at the start, if a run
-was interrupted).
+scratch table is dropped after each build. If the process is killed,
+first check that no experiment is running before removing that table.
 """
 
 import argparse
@@ -33,6 +29,7 @@ import csv
 import json
 import re
 import subprocess
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
@@ -41,9 +38,20 @@ from db import PROJECT_ROOT, connect
 from search import embed
 
 K = 10
-PREFIX = "exp_hnsw_"
 RESULTS_DIR = PROJECT_ROOT / "results"
-SEARCH = "SELECT id FROM {table} ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s"
+SCRATCH = "SELECT id FROM exp_hnsw_scratch ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s"
+MAIN = "SELECT id FROM chunks ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s"
+EXACT = ("SELECT id FROM chunks IGNORE INDEX (idx_embedding) "
+         "ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s")
+# M is an index definition option, not a bindable query value. Keep the
+# documented experiment configurations as complete, fixed statements.
+BUILD = {
+    4: "ALTER TABLE exp_hnsw_scratch ADD VECTOR INDEX idx (embedding) M=4 DISTANCE=cosine",
+    8: "ALTER TABLE exp_hnsw_scratch ADD VECTOR INDEX idx (embedding) M=8 DISTANCE=cosine",
+    16: "ALTER TABLE exp_hnsw_scratch ADD VECTOR INDEX idx (embedding) M=16 DISTANCE=cosine",
+    32: "ALTER TABLE exp_hnsw_scratch ADD VECTOR INDEX idx (embedding) M=32 DISTANCE=cosine",
+}
+
 
 
 def main_counts(cursor):
@@ -52,43 +60,32 @@ def main_counts(cursor):
     return dict(zip(("articles", "chunks"), cursor.fetchone()))
 
 
-def own_tables(cursor):
-    cursor.execute("SELECT TABLE_NAME FROM information_schema.TABLES "
-                   "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s",
-                   (PREFIX.replace("_", "\\_") + "%",))
-    return [row[0] for row in cursor.fetchall()]
-
-
-def drop_own_tables(cursor):
-    for table in own_tables(cursor):
-        assert table.startswith(PREFIX)
-        cursor.execute(f"DROP TABLE {table}")
-
-
-def index_size_mb(table):
-    """On-disk size of the table's hidden vector index table(s)."""
-    sql = ("SELECT COALESCE(SUM(FILE_SIZE), 0) FROM "
-           "information_schema.INNODB_SYS_TABLESPACES "
-           f"WHERE NAME LIKE CONCAT(DATABASE(), '/{table}#i#%')")
+def index_size_mb():
+    """On-disk size of the scratch table's hidden vector index."""
     out = subprocess.run(
         ["docker", "compose", "exec", "-T", "mariadb", "sh", "-c",
-         'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" "$MARIADB_DATABASE" '
-         f'-N -e "{sql}"'],
+         'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" '
+         'exec mariadb -uroot "$MARIADB_DATABASE" -N'],
+        input="""SELECT COALESCE(SUM(FILE_SIZE), 0)
+          FROM information_schema.INNODB_SYS_TABLESPACES
+         WHERE LEFT(NAME, CHAR_LENGTH(CONCAT(DATABASE(), '/exp_hnsw_scratch#i#')))
+               = CONCAT(DATABASE(), '/exp_hnsw_scratch#i#');
+        """,
         cwd=PROJECT_ROOT, capture_output=True, text=True, check=True)
     return round(int(out.stdout.strip()) / 2**20, 1)
 
 
-def measure(cursor, table, vectors, exact, ef, repeats):
+def measure(cursor, query, vectors, exact, ef, repeats):
     cursor.execute("SET SESSION mhnsw_ef_search = %s", (ef,))
     recall, short, ms = [], 0, []
     for qid, vector in vectors.items():
-        cursor.execute(SEARCH.format(table=table), (vector, K))  # warm-up
+        cursor.execute(query, (vector, K))  # warm-up
         found = {row[0] for row in cursor.fetchall()}
         recall.append(len(found & exact[qid]) / len(exact[qid]))
         short += len(found) < len(exact[qid])
         for _ in range(repeats):
             start = perf_counter()
-            cursor.execute(SEARCH.format(table=table), (vector, K))
+            cursor.execute(query, (vector, K))
             cursor.fetchall()
             ms.append((perf_counter() - start) * 1000)
     result = {"ef_search": ef,
@@ -101,8 +98,8 @@ def measure(cursor, table, vectors, exact, ef, repeats):
     return result
 
 
-def write_csv(name, rows):
-    with open(RESULTS_DIR / name, "w", newline="", encoding="utf-8") as f:
+def write_csv(directory, name, rows):
+    with open(directory / name, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
@@ -110,7 +107,7 @@ def write_csv(name, rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--m", type=int, nargs="+", default=[4, 8, 16, 32])
+    parser.add_argument("--m", type=int, nargs="+", choices=BUILD, default=list(BUILD))
     parser.add_argument("--builds", type=int, default=3)
     parser.add_argument("--ef", type=int, nargs="+",
                         default=[10, 20, 40, 80, 160, 320])
@@ -118,7 +115,13 @@ def main():
     parser.add_argument("--tag", default="",
                         help="suffix for the CSV names, e.g. cache64 writes "
                              "index_builds_cache64.csv")
+    parser.add_argument("--output-dir", type=Path, default=RESULTS_DIR,
+                        help="directory for generated CSVs")
     args = parser.parse_args()
+    if args.builds < 1 or args.repeats < 1 or 20 not in args.ef:
+        parser.error("--builds and --repeats must be positive and --ef must include 20")
+    if len(set(args.m)) != len(args.m) or len(set(args.ef)) != len(args.ef):
+        parser.error("--m and --ef must not contain duplicate values")
     suffix = f"_{args.tag}" if args.tag else ""
 
     questions = json.loads((PROJECT_ROOT / "data" /
@@ -133,57 +136,57 @@ def main():
             print(f"Main tables before: {before}")
             cursor.execute("SELECT @@mhnsw_max_cache_size")
             print(f"mhnsw_max_cache_size: {cursor.fetchone()[0]:,} bytes")
-            drop_own_tables(cursor)
-
             exact = {}
             for qid, vector in vectors.items():
-                cursor.execute(SEARCH.format(
-                    table="chunks IGNORE INDEX (idx_embedding)"), (vector, K))
+                cursor.execute(EXACT, (vector, K))
                 exact[qid] = {row[0] for row in cursor.fetchall()}
+                if not exact[qid]:
+                    raise RuntimeError("Import the chunk vectors before running the benchmark.")
 
-            # 1. Build every index; measure each one right away.
             for m in args.m:
                 for build in range(1, args.builds + 1):
-                    table = f"{PREFIX}m{m}_b{build}"
+                    table = f"exp_hnsw_m{m}_b{build}"  # CSV label, not a SQL name
+                    # CREATE fails if another run already owns the scratch table.
                     cursor.execute(
-                        f"CREATE TABLE {table} (id BIGINT UNSIGNED PRIMARY "
+                        "CREATE TABLE exp_hnsw_scratch (id BIGINT UNSIGNED PRIMARY "
                         "KEY, embedding VECTOR(384) NOT NULL) ENGINE=InnoDB")
-                    cursor.execute(f"INSERT INTO {table} "
-                                   "SELECT id, embedding FROM chunks")
-                    start = perf_counter()
-                    cursor.execute(f"ALTER TABLE {table} ADD VECTOR INDEX "
-                                   f"idx (embedding) M={m} DISTANCE=cosine")
-                    seconds = perf_counter() - start
-                    cursor.execute(f"ANALYZE TABLE {table}")
-                    cursor.fetchall()
-                    fresh = measure(cursor, table, vectors, exact, 20, 0)
-                    builds.append({"table": table, "M": m, "build": build,
-                                   "build_seconds": round(seconds, 2),
-                                   "index_mb": index_size_mb(table),
-                                   "fresh_recall_ef20":
-                                       fresh["recall_at_10"]})
-                    print(builds[-1])
+                    try:
+                        cursor.execute("INSERT INTO exp_hnsw_scratch "
+                                       "SELECT id, embedding FROM chunks")
+                        start = perf_counter()
+                        cursor.execute(BUILD[m])
+                        seconds = perf_counter() - start
+                        cursor.execute("SHOW CREATE TABLE exp_hnsw_scratch")
+                        if f"`M`='{m}'" not in cursor.fetchone()[1]:
+                            raise RuntimeError(f"MariaDB did not build the requested M={m} index")
+                        cursor.execute("ANALYZE TABLE exp_hnsw_scratch")
+                        cursor.fetchall()
+                        fresh = measure(cursor, SCRATCH, vectors, exact, 20, 0)
+                        build_row = {"table": table, "M": m, "build": build,
+                                     "build_seconds": round(seconds, 2),
+                                     "index_mb": index_size_mb(),
+                                     "fresh_recall_ef20": fresh["recall_at_10"]}
+                        for ef in args.ef:
+                            row = {"table": table, "M": m, "build": build,
+                                   **measure(cursor, SCRATCH, vectors, exact, ef,
+                                             args.repeats)}
+                            rows.append(row)
+                            if ef == 20:
+                                build_row["later_recall_ef20"] = row["recall_at_10"]
+                            print(row)
+                        builds.append(build_row)
+                        print(build_row)
+                    finally:
+                        cursor.execute("DROP TABLE exp_hnsw_scratch")
 
-            # 2. After all builds: every index at every ef_search value.
-            # The main index is measured too, as a reference.
-            targets = [(b["table"], b["M"], b["build"]) for b in builds]
             cursor.execute("SHOW CREATE TABLE chunks")
             main_m = int(re.search(r"`M`='(\d+)'",
                                    cursor.fetchone()[1]).group(1))
-            targets.append(("chunks", main_m, "main"))
-            for table, m, build in targets:
-                for ef in args.ef:
-                    row = {"table": table, "M": m, "build": build,
-                           **measure(cursor, table, vectors, exact, ef,
-                                     args.repeats)}
-                    rows.append(row)
-                    print(row)
-            for b in builds:
-                b["later_recall_ef20"] = next(
-                    r["recall_at_10"] for r in rows
-                    if r["table"] == b["table"] and r["ef_search"] == 20)
-
-            drop_own_tables(cursor)
+            for ef in args.ef:
+                row = {"table": "chunks", "M": main_m, "build": "main",
+                       **measure(cursor, MAIN, vectors, exact, ef, args.repeats)}
+                rows.append(row)
+                print(row)
             after = main_counts(cursor)
             print(f"Main tables after: {after}")
             if after != before:
@@ -191,9 +194,9 @@ def main():
     finally:
         connection.close()
 
-    RESULTS_DIR.mkdir(exist_ok=True)
-    write_csv(f"index_builds{suffix}.csv", builds)
-    write_csv(f"index_params{suffix}.csv", rows)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    write_csv(args.output_dir, f"index_builds{suffix}.csv", builds)
+    write_csv(args.output_dir, f"index_params{suffix}.csv", rows)
 
     print(f"\n{'M':>3} {'build s':>16} {'index MB':>16} "
           f"{'fresh ef20':>18} {'later ef20':>18}")

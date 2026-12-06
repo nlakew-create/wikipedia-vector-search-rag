@@ -35,8 +35,8 @@ def article_vectors():
     connection = connect()
     try:
         with connection.cursor() as cursor:
-            cursor.execute("SELECT id, title FROM articles ORDER BY id")
-            titles = dict(cursor.fetchall())
+            cursor.execute("SELECT id, page_id, revision_id, title FROM articles ORDER BY id")
+            articles = {i: (page, revision, title) for i, page, revision, title in cursor.fetchall()}
             cursor.execute("SELECT article_id, embedding FROM chunks")
             sums, counts = {}, {}
             for article_id, blob in cursor.fetchall():
@@ -48,40 +48,43 @@ def article_vectors():
     ids = sorted(sums)
     vectors = np.stack([sums[i] / counts[i] for i in ids])
     vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
-    return ids, [titles[i] for i in ids], vectors
+    return [articles[i] for i in ids], vectors
 
 
-def data_version():
+def dataset():
     connection = connect(cursorclass=pymysql.cursors.DictCursor)
     try:
         with connection.cursor() as cursor:
-            return version.compute(cursor, MODEL_NAME, EF_SEARCH)["data_version"]
+            return version.compute(cursor, MODEL_NAME, EF_SEARCH)
     finally:
         connection.close()
 
 
 def main():
-    ids, titles, vectors = article_vectors()
+    articles, vectors = article_vectors()
     assert vectors.shape[1] == DIMENSIONS
     mean = vectors.mean(axis=0)
     _, singular, components = np.linalg.svd(vectors - mean, full_matrices=False)
     components = components[:2]
     variance = singular ** 2 / np.sum(singular ** 2)
     points = (vectors - mean) @ components.T
+    provenance = dataset()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps({
         "model": MODEL_NAME,
         # The web app marks the map stale when the live data differs.
-        "data_version": data_version(),
+        "data_version": provenance["data_version"],
+        "chunks": provenance["chunks"],
         "method": "PCA of each article's mean chunk vector (normalised)",
         "explained_variance": [round(float(v), 4) for v in variance[:2]],
         "mean": [round(float(v), 6) for v in mean],
         "components": [[round(float(v), 6) for v in c] for c in components],
-        "articles": [{"id": i, "title": t, "x": round(float(x), 5),
+        "articles": [{"page_id": page, "revision_id": revision, "title": title,
+                      "x": round(float(x), 5),
                       "y": round(float(y), 5)}
-                     for i, t, (x, y) in zip(ids, titles, points)],
+                     for (page, revision, title), (x, y) in zip(articles, points)],
     }, separators=(",", ":")), encoding="utf-8")
-    print(f"Wrote {OUT}: {len(ids)} articles, PCA explains "
+    print(f"Wrote {OUT}: {len(articles)} articles, PCA explains "
           f"{variance[0]:.1%} + {variance[1]:.1%} of the variance.")
 
 

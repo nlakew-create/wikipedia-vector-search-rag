@@ -22,8 +22,10 @@ from db import PROJECT_ROOT
 from search import connect_for_search, embed
 
 K = 10
-SQL = ("SELECT id FROM chunks {hint} "
-       "ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s")
+INDEXED = ("SELECT id FROM chunks "
+           "ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s")
+EXACT = ("SELECT id FROM chunks IGNORE INDEX (idx_embedding) "
+         "ORDER BY VEC_DISTANCE_COSINE(embedding, %s) LIMIT %s")
 
 
 def main():
@@ -35,10 +37,9 @@ def main():
         with connection.cursor() as cursor:
             for q in questions:
                 vector = embed(q["question"])
-                cursor.execute(SQL.format(hint=""), (vector, K))
+                cursor.execute(INDEXED, (vector, K))
                 hnsw = {row[0] for row in cursor.fetchall()}
-                cursor.execute(SQL.format(hint="IGNORE INDEX (idx_embedding)"),
-                               (vector, K))
+                cursor.execute(EXACT, (vector, K))
                 exact = {row[0] for row in cursor.fetchall()}
                 if len(hnsw) < len(exact):
                     short.append((q["id"], len(hnsw)))

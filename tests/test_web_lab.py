@@ -146,11 +146,21 @@ def test_topic_group_from_categories(categories, group):
     assert topic(categories) == group
 
 
-def test_map_articles_carry_their_topic_group():
-    db = FakeDB().on(lambda s: "GROUP_CONCAT(ac.category" in s,
-                     [{"id": 1, "word_count": 1000, "categories": "Moons of Jupiter|Galilean moons"}])
-    c, _ = client(db=db)
-    m = c.get("/api/map").json()
-    first = next(a for a in m["articles"] if a["id"] == 1)
+@pytest.mark.parametrize("changed", [False, True])
+def test_map_resolves_coordinates_to_live_article_ids(changed):
+    app, db = make_app()
+    # Two databases can assign different row IDs to the same Wikipedia pages.
+    saved = app.state.star_map.articles[0]
+    app.state.star_map.articles = [saved]
+    db.on(lambda s: "GROUP_CONCAT(ac.category" in s,
+          [{"id": 42, "page_id": saved["page_id"],
+            "revision_id": saved["revision_id"] + int(changed),
+            "title": saved["title"], "word_count": 1000,
+            "categories": "Moons of Jupiter|Galilean moons"}])
+    m = TestClient(app, base_url=BASE).get("/api/map").json()
+    assert len(m["articles"]) == 1
+    first = m["articles"][0]
+    assert (first["id"], first["x"], first["y"]) == (42, saved["x"], saved["y"])
     assert first["group"] == "moons"
+    assert m["stale"] is changed
     assert [g["id"] for g in m["groups"]][:2] == ["planets", "moons"]
