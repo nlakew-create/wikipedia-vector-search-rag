@@ -9,10 +9,10 @@ text chunks. Everything lives in MariaDB 11.8. Each chunk row holds its text and
 them with ordinary SQL (category, length, edit date, links from another article) and
 joins back to the articles.
 
-Then we measured how well it works and where it breaks. Every table, chart and
-headline number comes from a file in [`results/`](results/).
-[`scripts/run_experiments.sh`](scripts/run_experiments.sh) regenerates all of those
-files except two records we kept on purpose:
+Then we measured how well it works and where it breaks. The headline results
+below are backed by files in [`results/`](results/).
+[`scripts/run_experiments.sh`](scripts/run_experiments.sh) reruns the main
+experiments with the current evaluator. Two older records are kept for reference:
 [`fast_path_cache16.csv`](results/fast_path_cache16.csv) (measured before we raised
 the index cache) and [`fresh_clone_check.txt`](results/fresh_clone_check.txt). Two
 small numbers in the text come from earlier in the project, and we say so where they
@@ -68,7 +68,7 @@ git clone https://github.com/nlakew-create/wikipedia-vector-search-rag.git
 cd wikipedia-vector-search-rag
 python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-cp .env.example .env        # then open .env and set both passwords
+cp .env.example .env        # then replace all three password placeholders
 bash scripts/setup.sh       # one command: MariaDB -> import -> chunk -> embed -> store
 python src/search.py "Which moons may have liquid water under the ice?" --category "Moons of Jupiter"
 ```
@@ -78,7 +78,7 @@ python src/search.py "Which moons may have liquid water under the ice?" --catego
 1. It starts MariaDB with `docker compose up -d --wait`. On the first start, the tables
    are created from [`sql/schema.sql`](sql/schema.sql).
 2. It imports the articles from the committed [`data/articles.json`](data/articles.json).
-   Nothing is downloaded. (`--refetch` downloads the latest revisions instead.)
+   The pinned articles need no download. (`--refetch` fetches the latest revisions.)
 3. It splits the articles into chunks.
 4. It embeds the chunks on the CPU. On an Apple M4 this took 166 s for 10,417 chunks
    ([`results/model_comparison_timing.csv`](results/model_comparison_timing.csv)). The
@@ -153,11 +153,16 @@ Linux in Docker Desktop is slower). Docker and `serve.py` return the same passag
 same order; the distances can differ in the 7th decimal (float rounding between the two
 PyTorch builds).
 
-**Without Docker (the alternative)**, from the `.venv`:
+**Run the web process outside Docker (the database still runs in Docker).**
+After Quick start, from the active `.venv`:
 
 ```bash
 python -m pip install -r requirements-web.txt
-MARIADB_USER=wikireader MARIADB_PASSWORD=<your WIKIREADER_PASSWORD> python src/web/serve.py
+# In Bash, enter the same value as WIKIREADER_PASSWORD in .env when prompted.
+read -rsp 'Reader password: ' reader_password
+printf '\n'
+MARIADB_USER=wikireader MARIADB_PASSWORD="$reader_password" python src/web/serve.py
+unset reader_password
 # open http://127.0.0.1:8000
 ```
 
@@ -253,27 +258,17 @@ CREATE TABLE chunks (
 ```
 
 | Choice | Why |
-
+| --- | --- |
 | Chunks get their own table, and the vector sits in the same row as its text | An article is too long for one embedding, so we split it. With text and vector in one row, one `INSERT` writes both and one transaction keeps them together. A search gets the passage back without a second lookup. |
-
 | Categories and links are tables, not columns | An article has many categories and many links. As indexed tables they work as filters inside the vector search (`EXISTS`, `IN (SELECT ...)`). A link stores the target title, because most linked pages are not in our collection. A join on `articles.title` finds the ones that are. |
-
 | `chunks` → `articles` is `ON DELETE RESTRICT`, not `CASCADE` | Rows removed by an InnoDB cascade stay in MariaDB's vector index ([bug 1](#two-mariadb-bugs-we-found)). Searches then return too few rows, and the deleted ids cannot be inserted again. With `RESTRICT`, a forgotten chunk delete fails with error 1451 and the index stays intact. `import_articles.py` deletes the chunks first. Categories and links keep `CASCADE` because they have no vector index. |
-
 | `VECTOR(384)`, `DISTANCE=cosine` | bge-small-en-v1.5 gives 384 numbers. We normalize the vectors, and the model was trained for cosine similarity. |
-
 | `M=16` (graph links per node), `mhnsw_ef_search=40` | We measured 3 builds per setting ([index settings](#index-settings-m-ef_search-cache)): recall@10 0.987 at 0.82 ms. M=8 has lower recall and varies more between builds. M=32 takes 3.6x longer to build for +0.009 recall. `search.py` sets `ef_search` for every session. |
-
 | `mhnsw_max_cache_size` = 64 MB (server option in `compose.yaml`) | Our index is 19 MB, and MariaDB's default cache is 16 MB. With the smaller cache we measured lower recall and much slower worst cases. |
-
 | Embedding model BAAI/bge-small-en-v1.5 | It is the same size class as all-MiniLM-L6-v2 (384 numbers, runs on a CPU) but did better on our questions. The gap is largest when a question uses different words from the article ([comparison](#embedding-model-bge-small-vs-minilm)). Questions get bge's query prefix ([`src/embedding_model.py`](src/embedding_model.py)); passages do not. |
-
 | Chunks of 120 words, 25 words overlap, at most 256 tokens | 120 words is about one paragraph. That is small enough for a chunk to be about one thing and large enough to hold an answer with some context. The overlap means a sentence that crosses a chunk boundary is whole in at least one chunk. 256 tokens was the limit of our first model. We kept it so the chunks are identical in every measurement (both models use the same tokenizer; bge reads up to 512). We picked these sizes and did not compare others. |
-
 | `FULLTEXT` on `chunks.content` | This is the keyword baseline in the evaluation and the keyword half of hybrid search, in the same table and the same SQL. |
-
 | `data/articles.json` committed, revisions pinned | Wikipedia changes every day. With the exact revisions in the repository, every reader gets the same 291 articles and 10,417 chunks, so the evaluation labels and these numbers still apply. |
-
 | InnoDB, `utf8mb4` | We need transactions and foreign keys, and the article text contains many scripts and symbols. |
 
 On disk ([`results/db_size.txt`](results/db_size.txt)) the database takes 109.5 MB.
@@ -388,9 +383,10 @@ chunk counts as relevant if it comes from an expected article and contains an an
 phrase. Every run matches the labels against the live chunks, and a label that matches
 no chunk stops the evaluation. So a label cannot go stale without us noticing.
 
-The test questions and answers were drafted with AI help. Read the absolute numbers
-with that in mind. The comparisons between methods use the same labels for every
-method.
+The questions and answers were drafted with AI help. Some answer phrases were
+added after inspecting retrieved passages, as recorded in the question file.
+All methods use the same labels, but the benchmark is not an independent holdout;
+treat the scores as results on this corpus and question set.
 
 Methods. We ran four methods on the same chunks:
 
@@ -431,6 +427,17 @@ over the 96 answerable questions was:
 
 Chunk hit rates and HNSW overlap with exact search use separate formulas.
 The archived CSVs and timing results are preserved.
+
+To save a fresh evaluation alongside the archived results, choose a new
+output directory after completing Quick start:
+
+```bash
+python src/evaluate_search.py --output-dir results/local-evaluation
+```
+
+This writes the per-question results, summaries, latency samples and run
+metadata to that directory. The default still writes to `results/`, which
+the plotting scripts read.
 
 ### Results
 
@@ -476,8 +483,9 @@ top 5), but at chunk level it is about equal to vector search alone.
 The SQL filter pays off. On the 12 filtered questions, vector search puts the answer
 chunk in the top 5 for 0.58 of them without the filter and for 0.75 with it.
 
-The index costs no quality here. HNSW and the exact scan scored the same, and the
-index's recall@10 against exact search is 0.996 over all 102 questions.
+HNSW and the exact scan tied on chunk hit@10 in this run. Their ranked results
+were not identical: HNSW recovered 0.996 of the exact top 10 on average across
+all 102 questions.
 
 Latency, [`results/latency_summary.csv`](results/latency_summary.csv):
 
@@ -763,12 +771,15 @@ There are also cases where we would not use it:
 
 ```bash
 bash scripts/setup.sh                     # the database, as in the quick start
-bash scripts/run_experiments.sh           # every CSV in results/ and chart in docs/ (26 min)
+bash scripts/run_experiments.sh           # regenerate experiment outputs (about 26 min)
 bash scripts/run_experiments.sh --quick   # without the 17-minute filter experiment
                                           # and the other MariaDB versions
 ```
 
-Each experiment creates and drops its own tables and only reads the main tables. The
+Run the suite in a separate checkout if you want to keep the archived CSVs and
+charts: the scripts overwrite their outputs, and a rebuilt vector index can
+produce different results. Temporary tables created by the experiments are
+dropped afterward; the main tables are read-only during measurement. The
 one exception is the transaction demo, which adds one temporary article and removes
 it. To check only the index's health, run `python src/check_vector_index.py`; it exits
 with code 1 if any search comes back short.

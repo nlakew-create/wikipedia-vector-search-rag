@@ -179,9 +179,13 @@ def test_f03_forwarded_header_cannot_reset_the_limit():
     app, _ = make_app(APP_RATE_LIMIT=3)
     server, thread, url = _serve(app)
     try:
-        codes = [httpx.get(f"{url}/api/search", params={"q": "x", "mode": "keyword"},
+        # Talk directly to the loopback server, even on machines with a proxy.
+        with httpx.Client(trust_env=False) as client:
+            codes = [
+                client.get(f"{url}/api/search", params={"q": "x", "mode": "keyword"},
                            headers={"X-Forwarded-For": f"10.0.0.{i}"}).status_code
-                 for i in range(5)]
+                for i in range(5)
+            ]
     finally:
         server.should_exit = True
         thread.join(5)

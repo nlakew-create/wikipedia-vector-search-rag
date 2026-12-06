@@ -33,6 +33,7 @@ results/environment.json. Run src/plot_evaluation.py for the charts.
 
     python src/evaluate_search.py            # 5 timed repeats
     python src/evaluate_search.py --repeats 10
+    python src/evaluate_search.py --output-dir /tmp/wiki-benchmark
 """
 
 import argparse
@@ -41,6 +42,7 @@ import json
 import platform
 import subprocess
 from datetime import datetime, timezone
+from pathlib import Path
 from statistics import mean, median
 from time import perf_counter
 
@@ -245,13 +247,22 @@ def environment(cursor, chunk_count, repeats):
     }
 
 
-def write_csv(name, rows):
-    RESULTS_DIR.mkdir(exist_ok=True)
+def write_csv(path, rows):
     fields = list(dict.fromkeys(key for row in rows for key in row))
-    with open(RESULTS_DIR / name, "w", newline="", encoding="utf-8") as f:
+    with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+
+
+def write_results(output_dir, per_question, summary, samples, latency, env):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    write_csv(output_dir / "eval_per_question.csv", per_question)
+    write_csv(output_dir / "eval_summary.csv", summary)
+    write_csv(output_dir / "latency_samples.csv", samples)
+    write_csv(output_dir / "latency_summary.csv", latency)
+    (output_dir / "environment.json").write_text(
+        json.dumps(env, indent=2) + "\n", encoding="utf-8")
 
 
 def percentile(values, p):
@@ -262,6 +273,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--repeats", type=int, default=5,
                         help="timed runs per query after the warm-up run")
+    parser.add_argument("--output-dir", type=Path, default=RESULTS_DIR,
+                        help="directory for CSV and JSON output (default: results/)")
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
@@ -389,14 +402,10 @@ def main():
            if r["system"] == "vector_hnsw"]
     env[f"ann_recall@{K}_all_questions"] = mean(ann)
 
-    write_csv("eval_per_question.csv", per_question)
-    write_csv("eval_summary.csv", summary)
-    write_csv("latency_samples.csv", samples)
-    write_csv("latency_summary.csv", latency)
-    (RESULTS_DIR / "environment.json").write_text(
-        json.dumps(env, indent=2) + "\n", encoding="utf-8")
-
+    env["chunk_recall_denominator"] = "all_labelled_relevant_chunks"
+    write_results(args.output_dir, per_question, summary, samples, latency, env)
     print_report(env, summary, latency, per_question)
+    print(f"\nWrote CSV files and environment.json to {args.output_dir}")
 
 
 def print_report(env, summary, latency, per_question):
@@ -439,7 +448,6 @@ def print_report(env, summary, latency, per_question):
         print("\nvector_hnsw: no relevant chunk in the top 10 for:")
         for r in misses:
             print(f"  {r['id']:28} top: {r['top_titles']}")
-    print(f"\nWrote CSV files and environment.json to {RESULTS_DIR}")
 
 
 if __name__ == "__main__":
