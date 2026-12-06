@@ -46,7 +46,7 @@ BUCKETS = [(0, 50), (50, 100), (100, 200), (200, 400), (400, 1000),
 def matching_chunks(cursor, name, value):
     cursor.execute("SELECT COUNT(*) AS n FROM chunks AS c "
                    "JOIN articles AS a ON a.id = c.article_id "
-                   f"WHERE {FILTERS[name]}", (value,))
+                   "WHERE " + FILTERS[name], (value,))
     return cursor.fetchone()["n"]
 
 

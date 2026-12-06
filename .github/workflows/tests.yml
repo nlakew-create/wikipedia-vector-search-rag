@@ -47,3 +47,17 @@ jobs:
           python tests/dbwait.py
       - name: Unit and integration tests
         run: python -m pytest -v
+      - name: Verify the Compose reader setup on a fresh volume
+        env:
+          COMPOSE_PROJECT_NAME: reader-smoke
+          MARIADB_DATABASE: wiki_data
+          DB_PORT: "3398"
+        run: |
+          set -euo pipefail
+          export MARIADB_ROOT_PASSWORD=$(openssl rand -hex 24)
+          export MARIADB_PASSWORD=$(openssl rand -hex 24)
+          export WIKIREADER_PASSWORD=$(openssl rand -hex 24)
+          trap 'docker compose down --volumes' EXIT
+          docker compose up -d --wait mariadb
+          docker compose run --rm --build reader-init
+          python tests/reader_smoke.py

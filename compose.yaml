@@ -6,24 +6,21 @@ services:
     image: mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
     # The vector index cache must hold the whole index (19 MB at M=16;
     # the default is 16 MB). See README, "Index settings".
-    command: ["--mhnsw-max-cache-size=67108864"]
+    command: ["--mhnsw-max-cache-size=67108864", "--socket=/run/mysqld/mysqld.sock"]
     environment:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set in .env}
+      MARIADB_ROOT_HOST: localhost
       MARIADB_DATABASE: ${MARIADB_DATABASE:-wikipedia}
       MARIADB_USER: ${MARIADB_USER:-wikiuser}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set in .env}
-      # Password of the read-only user for the web app (sql/init/reader_user.sh).
-      WIKIREADER_PASSWORD: ${WIKIREADER_PASSWORD:-}
     ports:
       # Local only. Set DB_PORT in .env if 3306 is already in use.
       - "127.0.0.1:${DB_PORT:-3306}:3306"
     volumes:
       - mariadb_data:/var/lib/mysql
-      # Run once, the first time the database is created: the tables, then
-      # the read-only user. Only these two: other files in sql/ (migrations,
-      # repro) must not run.
+      - mariadb_socket:/run/mysqld
+      # Initialize the schema on the first start of a new database volume.
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./sql/init/reader_user.sh:/docker-entrypoint-initdb.d/02-reader-user.sh:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -32,6 +29,23 @@ services:
       start_period: 30s
     # Start again after Docker Desktop restarts; `docker compose stop` still stops it.
     restart: unless-stopped
+
+  # One-shot setup: root talks over the shared socket, with no network.
+  # The app has neither the socket volume nor the root password.
+  reader-init:
+    build:
+      context: .
+      target: reader-init
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    network_mode: none
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Set in .env}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-wikipedia}
+      WIKIREADER_PASSWORD: ${WIKIREADER_PASSWORD:-}
+    volumes:
+      - mariadb_socket:/run/mysqld:ro
 
   # The web interface (Dockerfile, src/web/). It connects as the read-only
   # user wikireader and starts once MariaDB is healthy. Open
@@ -42,6 +56,8 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      reader-init:
+        condition: service_completed_successfully
     environment:
       DB_HOST: mariadb
       DB_PORT: "3306"
@@ -57,3 +73,4 @@ services:
 
 volumes:
   mariadb_data:
+  mariadb_socket:

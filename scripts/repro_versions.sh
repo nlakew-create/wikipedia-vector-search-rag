@@ -20,15 +20,21 @@ mkdir -p results/repro
 for image in "${images[@]}"; do
     name="mdev-repro-$$"
     echo "==> $image"
-    docker run -d --rm --name "$name" -e MARIADB_ROOT_PASSWORD=repro "$image" >/dev/null
+    MARIADB_ROOT_PASSWORD=$(openssl rand -hex 24)
+    MARIADB_ROOT_PASSWORD="$MARIADB_ROOT_PASSWORD" \
+        docker run -d --rm --name "$name" -e MARIADB_ROOT_PASSWORD "$image" >/dev/null
     trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
     until docker exec "$name" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; do
         sleep 1
     done
-    version=$(docker exec "$name" mariadb -uroot -prepro -N -e "SELECT VERSION()" | cut -d- -f1)
+    root_sql() {
+        docker exec -i "$name" sh -c \
+            'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot "$@"' sh "$@"
+    }
+    version=$(root_sql -N -e 'SELECT VERSION()' | cut -d- -f1)
     for script in repro_cascade_vector_index repro_alter_fk_vector_index; do
         # --force: some steps are expected to fail; errors go into the file.
-        docker exec -i "$name" mariadb -uroot -prepro -t --force \
+        root_sql -t --force \
             < "sql/$script.sql" > "results/repro/$version-$script.txt" 2>&1 || true
         echo "    wrote results/repro/$version-$script.txt"
     done

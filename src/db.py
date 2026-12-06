@@ -27,7 +27,7 @@ def settings():
         "host": os.environ.get("DB_HOST", "127.0.0.1"),
         "port": int(os.environ.get("DB_PORT", "3306")),
         "user": os.environ.get("MARIADB_USER", "wikiuser"),
-        "password": password,
+        "password": password.encode("utf-8"),
         "database": os.environ.get("MARIADB_DATABASE", "wikipedia"),
     }
 

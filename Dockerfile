@@ -1,7 +1,16 @@
+# Small image for the one-shot database reader setup. No ML packages.
+FROM python:3.12.14-slim-bookworm AS reader-init
+WORKDIR /app
+COPY requirements.txt ./
+RUN grep -E '^PyMySQL==' requirements.txt > reader-requirements.txt \
+    && pip install --no-cache-dir -r reader-requirements.txt
+COPY src/provision_reader.py ./
+CMD ["python", "provision_reader.py"]
+
 # The web interface (src/web/). Built by `docker compose up -d`.
 # CPU-only PyTorch, and the embedding model is downloaded at build time,
 # so the container starts without internet access.
-FROM python:3.12.14-slim-bookworm
+FROM python:3.12.14-slim-bookworm AS web
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

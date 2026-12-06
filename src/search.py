@@ -108,6 +108,18 @@ def _where(filters):
     return where, params
 
 
+# Only the production table and the isolated model comparison table are
+# valid query sources. User-provided search values are bound separately.
+_SEARCH_TABLES = {"chunks": "chunks", "exp_minilm": "exp_minilm"}
+
+
+def _search_table(table):
+    try:
+        return _SEARCH_TABLES[table]
+    except KeyError:
+        raise ValueError(f"Invalid table name: {table!r}") from None
+
+
 def build_query(vector, limit=5, exact=False, fast=True, table="chunks",
                 **filters):
     """Return (sql, params) for a vector search, with optional filters.
@@ -134,14 +146,13 @@ def build_query(vector, limit=5, exact=False, fast=True, table="chunks",
     every chunk. The evaluation uses it as the ground truth for the
     approximate (HNSW) index.
     """
-    if not table.isidentifier():
-        raise ValueError(f"Invalid table name: {table!r}")
+    source = _search_table(table)
     where, filter_params = _where(filters)
     if fast and not where and not exact:
         return build_fast_query(vector, limit, table)
     params = [vector] + filter_params
 
-    sql = f"""
+    sql = """
 SELECT
     c.id AS chunk_id,
     c.article_id,
@@ -152,7 +163,7 @@ SELECT
     a.last_edited,
     c.content,
     VEC_DISTANCE_COSINE(c.embedding, %s) AS distance
-FROM {table} AS c"""
+FROM """ + source + " AS c"
     if exact:
         sql += " IGNORE INDEX (idx_embedding)"
     sql += "\nSTRAIGHT_JOIN articles AS a ON a.id = c.article_id"
@@ -174,7 +185,7 @@ def build_fast_query(vector, limit=5, table="chunks"):
     an exact scan: we measured 6.2 ms against 2.1 ms for this form at
     k=10 on 10,417 chunks (see README, "The fast path").
     """
-    sql = f"""
+    sql = """
 SELECT
     v.chunk_id,
     v.article_id,
@@ -188,7 +199,7 @@ SELECT
 FROM (
     SELECT id AS chunk_id, article_id, chunk_index, content,
            VEC_DISTANCE_COSINE(embedding, %s) AS distance
-    FROM {table}
+    FROM """ + _search_table(table) + """
     ORDER BY VEC_DISTANCE_COSINE(embedding, %s)
     LIMIT %s
 ) AS v
@@ -247,11 +258,11 @@ def build_hybrid_query(question, vector, limit=5, depth=HYBRID_DEPTH,
     vector_from = ("FROM chunks AS c\n    STRAIGHT_JOIN articles AS a "
                    "ON a.id = c.article_id\n    WHERE TRUE" + filter_sql
                    if where else "FROM chunks AS c")
-    sql = f"""
+    sql = """
 WITH vector_hits AS (
     SELECT c.id AS chunk_id,
            VEC_DISTANCE_COSINE(c.embedding, %s) AS distance
-    {vector_from}
+    """ + vector_from + """
     ORDER BY VEC_DISTANCE_COSINE(c.embedding, %s)
     LIMIT %s
 ),
@@ -260,7 +271,7 @@ keyword_hits AS (
            MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score
     FROM chunks AS c
     JOIN articles AS a ON a.id = c.article_id
-    WHERE MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE){filter_sql}
+    WHERE MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE)""" + filter_sql + """
     ORDER BY score DESC, c.id
     LIMIT %s
 ),

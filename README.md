@@ -156,18 +156,16 @@ docker compose up -d       # MariaDB and the app; the first build takes about 7 
 # open http://127.0.0.1:8000  (APP_PORT in .env to change it)
 ```
 
-If your database was created before the app existed, or you change the reader
-password in `.env`, run `bash sql/migrations/006_reader_user.sh` from the project
-folder. Then run `docker compose up -d app` to apply the password to the web app.
-Search and import bind query values. Reader provisioning is a separate admin
-operation: MariaDB 11.8 requires a literal authentication hash in `ALTER USER`.
-The script sends the password as data over the local connection, builds the
-statement from the server-computed hash, and grants only `SELECT` in the
-configured database.
+Compose runs a small setup container before starting the web app. It uses the
+local MariaDB socket, with networking disabled. It binds the reader's password
+hash through the database driver and grants `SELECT` on the four project tables.
+The web app sees only the reader password. To rotate it, update `.env`, run
+`bash sql/migrations/006_reader_user.sh`, then run `docker compose up -d app`
+to restart the app with the new password.
 
 Measured on an Apple M4 (Docker Desktop, 2026-11-17): the image is 2.14 GB on disk
 (0.48 GB to download; most of it is PyTorch and the embedding model, which is baked in, so
-the container needs no internet). From `docker compose up -d` to a ready app: 3.5 s.
+the container needs no internet). From `docker compose up -d` to a ready app: 3.5 s in the original setup, before the reader setup container was added.
 After 20 searches the app container uses about 383 MiB of memory. Median time of a vector
 search through the API, for questions it has not seen before: 61 ms in Docker,
 22 ms with `serve.py` directly on the Mac (the embedding runs on the CPU in both;
@@ -179,6 +177,7 @@ PyTorch builds).
 After Quick start, from the active `.venv`:
 
 ```bash
+bash sql/migrations/006_reader_user.sh  # create or update the reader
 python -m pip install -r requirements-web.txt
 # In Bash, enter the same value as WIKIREADER_PASSWORD in .env when prompted.
 read -rsp 'Reader password: ' reader_password

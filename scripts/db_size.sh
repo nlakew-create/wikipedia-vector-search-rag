@@ -8,13 +8,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-docker compose exec -T mariadb sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -t -e "
+docker compose exec -T mariadb sh -c     'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot "$MARIADB_DATABASE" -t' <<'SQL'
 SELECT CASE
-         WHEN NAME LIKE \"%chunks#i#%\" THEN \"chunks: vector index (HNSW)\"
-         WHEN NAME LIKE \"%/FTS\\_%\" THEN \"chunks: FULLTEXT index\"
-         ELSE CONCAT(SUBSTRING_INDEX(NAME, \"/\", -1), \": table + B-tree indexes\")
+         WHEN LOCATE('chunks#i#', NAME) > 0 THEN 'chunks: vector index (HNSW)'
+         WHEN LOCATE('/FTS_', NAME) > 0 THEN 'chunks: FULLTEXT index'
+         ELSE CONCAT(SUBSTRING_INDEX(NAME, '/', -1), ': table + B-tree indexes')
        END AS part,
        ROUND(SUM(FILE_SIZE) / 1048576, 1) AS size_mb
 FROM information_schema.INNODB_SYS_TABLESPACES
-WHERE NAME LIKE CONCAT(\"$MARIADB_DATABASE\", \"/%\")
-GROUP BY part WITH ROLLUP;"'
+WHERE SUBSTRING_INDEX(NAME, '/', 1) = DATABASE()
+GROUP BY part WITH ROLLUP;
+SQL

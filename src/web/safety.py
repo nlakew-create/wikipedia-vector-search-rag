@@ -1,6 +1,6 @@
 """Checks that the web app's database account can only read.
 
-The app connects as `wikireader` (SELECT only; sql/init/reader_user.sh).
+The app connects as `wikireader` (SELECT only; src/provision_reader.py).
 At startup it reads SHOW GRANTS FOR CURRENT_USER() and refuses to start
 if the account can do more than read, unless APP_ALLOW_WRITE_ACCOUNT=1
 (for a quick local try with the main account).
