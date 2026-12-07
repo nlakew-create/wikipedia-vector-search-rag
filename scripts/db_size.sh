@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 docker compose exec -T mariadb sh -c     'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot "$MARIADB_DATABASE" -t' <<'SQL'
+SELECT IFNULL(part, 'total') AS part, size_mb FROM (
 SELECT CASE
          WHEN LOCATE('chunks#i#', NAME) > 0 THEN 'chunks: vector index (HNSW)'
          WHEN LOCATE('/FTS_', NAME) > 0 THEN 'chunks: FULLTEXT index'
@@ -17,5 +18,6 @@ SELECT CASE
        ROUND(SUM(FILE_SIZE) / 1048576, 1) AS size_mb
 FROM information_schema.INNODB_SYS_TABLESPACES
 WHERE SUBSTRING_INDEX(NAME, '/', 1) = DATABASE()
-GROUP BY part WITH ROLLUP;
+GROUP BY part WITH ROLLUP
+) AS sizes;
 SQL

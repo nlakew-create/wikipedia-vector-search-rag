@@ -7,5 +7,5 @@
 | chunks: FULLTEXT index                     |    24.2 |
 | chunks: table + B-tree indexes             |    36.0 |
 | chunks: vector index (HNSW)                |    19.0 |
-| NULL                                       |   109.5 |
+| total                                      |   109.5 |
 +--------------------------------------------+---------+

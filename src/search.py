@@ -211,7 +211,11 @@ ORDER BY v.distance, v.chunk_id"""
 def build_keyword_query(question, limit=5, **filters):
     """Return (sql, params) for a keyword-only baseline: InnoDB FULLTEXT
     (MATCH ... AGAINST in natural language mode) with the same filters.
-    Used by the evaluation to compare against vector search."""
+    Used by the evaluation to compare against vector search.
+
+    Ties in the FULLTEXT score are common, so c.id breaks them: without
+    it, two runs returned tied chunks in a different order (FULLTEXT
+    chunk hit@5 0.573 on one machine, 0.583 on another)."""
     where, filter_params = _where(filters)
     where.insert(0, "MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE)")
     sql = """
@@ -228,7 +232,7 @@ SELECT
 FROM chunks AS c
 JOIN articles AS a ON a.id = c.article_id
 WHERE """ + "\n  AND ".join(where) + """
-ORDER BY score DESC
+ORDER BY score DESC, c.id
 LIMIT %s"""
     return sql, [question, question] + filter_params + [limit]
 

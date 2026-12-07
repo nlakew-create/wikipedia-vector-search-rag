@@ -1,0 +1,6 @@
+# Shell scripts must keep LF endings to run in Git Bash on Windows.
+*.sh text eol=lf
+# CSV results are written by Python with CRLF rows: keep them byte-for-byte.
+*.csv -text
+*.png binary
+*.gif binary

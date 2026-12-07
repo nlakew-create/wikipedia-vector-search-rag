@@ -14,7 +14,9 @@ below are backed by files in [`results/`](results/).
 [`scripts/run_experiments.sh`](scripts/run_experiments.sh) reruns the main
 experiments with the current evaluator. Two older records are kept for reference:
 [`fast_path_cache16.csv`](results/fast_path_cache16.csv) (measured before we raised
-the index cache) and [`fresh_clone_check.txt`](results/fresh_clone_check.txt). Two
+the index cache) and [`fresh_clone_check.txt`](results/fresh_clone_check.txt). A
+fresh clone on a second machine (Windows 11, x86_64) reproduced the main findings;
+see [Reproduced on a second machine](#reproduced-on-a-second-machine). Two
 small numbers in the text come from earlier in the project, and we say so where they
 appear: the 73 ms text-parsing case and the 6 short searches caused by bug 1.
 
@@ -23,7 +25,7 @@ What we found:
 | Finding | Result |
 | --- | --- |
 | Answer chunk in the top 5, 96 answerable questions | 0.77 vector, 0.78 hybrid (vector + FULLTEXT), 0.57 FULLTEXT alone |
-| HNSW index vs exact search, recall@10 | 0.996 over all 102 questions (each build differs: a fresh clone gave [0.975](results/fresh_clone_check.txt)) |
+| HNSW index vs exact search, recall@10 | 0.996 over all 102 questions (each build differs: fresh clones gave [0.975](results/fresh_clone_check.txt) and [0.980](results/second_machine/windows_check_2026-12-07.txt)) |
 | Database time per search, median / p95 | 2.2 / 3.4 ms (exact scan: 7.0 / 7.5 ms) |
 | SQL filters, on the 12 filtered questions | answer chunk in the top 5: 0.58 without the filter, 0.75 with it |
 | bge-small vs all-MiniLM-L6-v2 (same chunks, same index) | top 5: 0.67 → 0.77; reworded questions 0.24 → 0.59 |
@@ -65,6 +67,7 @@ statement and the plan MariaDB chose.
 - [Native vectors vs a separate vector store](#native-vectors-vs-a-separate-vector-store)
 - [What these measurements do not show](#what-these-measurements-do-not-show)
 - [Reproduce every number](#reproduce-every-number)
+- [Reproduced on a second machine](#reproduced-on-a-second-machine)
 - [Environment](#environment)
 - [Repository layout](#repository-layout)
 - [Team](#team)
@@ -123,7 +126,10 @@ bash scripts/setup.sh
 
 Run `bash scripts/setup.sh` in Git Bash, not in PowerShell: PowerShell's `bash`
 starts WSL, and fails with `execvpe(/bin/bash) failed` if no WSL Linux distribution
-is installed.
+is installed. Run `export PYTHONUTF8=1` first, so titles with dashes (such as
+Cassini–Huygens) print correctly. Hugging Face also warns that the cache "uses
+symlinks" that Windows does not allow; the warning is harmless. We ran this whole
+path on Windows 11 ([second machine](#reproduced-on-a-second-machine)).
 
 If port 3306 is in use on your machine, set `DB_PORT` in `.env`. To run a second copy
 next to an existing one, also set `COMPOSE_PROJECT_NAME=<another name>` in `.env`. The
@@ -173,62 +179,17 @@ docker compose up -d       # MariaDB and the app; the first build takes about 7 
 # open http://127.0.0.1:8000  (APP_PORT in .env to change it)
 ```
 
-Compose runs a small setup container before starting the web app. It uses the
-local MariaDB socket, with networking disabled. It binds the reader's password
-hash through the database driver and grants `SELECT` on the four project tables.
-The web app sees only the reader password. To rotate it, update `.env`, run
-`bash sql/migrations/006_reader_user.sh`, then run `docker compose up -d app`
-to restart the app with the new password.
-
-Measured on an Apple M4 (Docker Desktop, 2026-11-17): the image is 2.14 GB on disk
-(0.48 GB to download; most of it is PyTorch and the embedding model, which is baked in, so
-the container needs no internet). From `docker compose up -d` to a ready app: 3.5 s in the original setup, before the reader setup container was added.
-After 20 searches the app container uses about 383 MiB of memory. Median time of a vector
-search through the API, for questions it has not seen before: 61 ms in Docker,
-22 ms with `serve.py` directly on the Mac (the embedding runs on the CPU in both;
-Linux in Docker Desktop is slower). Docker and `serve.py` return the same passages in the
-same order; the distances can differ in the 7th decimal (float rounding between the two
-PyTorch builds).
-
-**Run the web process outside Docker (the database still runs in Docker).**
-After Quick start, from the active `.venv`:
-
-```bash
-bash sql/migrations/006_reader_user.sh  # create or update the reader
-python -m pip install -r requirements-web.txt
-# In Bash, enter the same value as WIKIREADER_PASSWORD in .env when prompted.
-read -rsp 'Reader password: ' reader_password
-printf '\n'
-MARIADB_USER=wikireader MARIADB_PASSWORD="$reader_password" python src/web/serve.py
-unset reader_password
-# open http://127.0.0.1:8000
-```
-
-The app connects as `wikireader`, a user that can only read. It refuses to start with an
-account that can write. Start it with `src/web/serve.py`, not plain `uvicorn`: plain
-uvicorn believes the `X-Forwarded-For` header from 127.0.0.1, so anyone could reset their
-rate limit.
-
-The limits are kept in memory, per process:
-- 30 searches per minute per client address (a compare search counts 3);
-- 2 searches at a time, plus 4 waiting;
-- 10 s per search.
-
-With several worker processes, each one counts on its own. All settings are listed at the
-top of [`src/web/app.py`](src/web/app.py). `/api/live` says the process is up; `/api/ready`
-also checks the database. Both services restart on their own after Docker restarts
-(`restart: unless-stopped`); `docker compose stop` stops them.
-
-The browser tests need a running app (with a higher `APP_RATE_LIMIT`, because they search
-a lot) and `playwright-core`:
-`APP_URL=http://127.0.0.1:8012 node --test tests/ui/app.test.mjs`.
+The app connects as a read-only user (`wikireader`, `SELECT` only), refuses to start
+with an account that can write, and limits searches per client. How the reader is
+set up, the limits, running it outside Docker and its measured speed:
+[`docs/web-app.md`](docs/web-app.md).
 
 ### Troubleshooting
 
-- **Docker data on an external drive.** On our demo Mac, Docker Desktop's disk image
-  (Settings → Resources → Advanced → Disk image location) is on an external SanDisk
-  drive. Plug the drive in before you start Docker. Without it, Docker cannot find its
-  data, and MariaDB does not start.
+- **Docker data on an external drive.** If Docker Desktop's disk image (Settings →
+  Resources → Advanced → Disk image location) is on an external drive, connect it
+  before you start Docker. Without it, Docker cannot find its data, and MariaDB does
+  not start.
 - **Disk full.** If the Mac's disk fills up, Docker's virtual disk cannot grow, and
   MariaDB can stop with damaged helper files. On the next start it then says
   `Bad magic header in tc log`. Back up the volume first. Then rename `tc.log` in the
@@ -435,7 +396,8 @@ treat the scores as results on this corpus and question set.
 
 Methods. We ran four methods on the same chunks:
 
-- `vector_hnsw`: the production query of `search.py`
+- `vector_hnsw`: the production query of `search.py` (without its exact-search
+  fallback for short filtered results, which no evaluation query needed)
 - `vector_exact`: `IGNORE INDEX`, so every distance is computed; this is the ground
   truth for the index
 - `fulltext`: `MATCH ... AGAINST`, a keyword baseline
@@ -455,44 +417,12 @@ The script is [`src/evaluate_search.py`](src/evaluate_search.py). Every per-ques
 result is in [`results/eval_per_question.csv`](results/eval_per_question.csv), and the
 machine and settings are in [`results/environment.json`](results/environment.json).
 
-**Chunk Recall@10 correction (6 December 2026).** The archived
-`eval_per_question.csv` and `eval_summary.csv` use a denominator capped at 10
-for their `chunk_recall@10` column. The evaluator now divides by the total
-number of labeled relevant chunks. Of the 102 benchmark questions, 22 had
-more than 10 labeled relevant chunks.
-
-The following corrected values use the **same archived search results**. We
-recovered each original top-10 hit count from the archived ratio, then divided
-by all labeled chunks for that question. The per-question calculations are in
-[`results/eval_archived_standard_recall.csv`](results/eval_archived_standard_recall.csv),
-with all 96 answerable questions for each method:
-
-| Search method | Archived chunk Recall@10, corrected |
-| --- | ---: |
-| HNSW vector search | 0.4159 |
-| Exact vector search | 0.4159 |
-| Full-text search | 0.2996 |
-| Hybrid search (RRF) | 0.4424 |
-
-After Quick start, regenerate this derived CSV with
-`python src/reconstruct_archived_recall.py --output /tmp/archived-recall.csv`.
-This uses the generated chunk text and the committed archive. It does not rerun
-searches. The archived timings and CSVs remain unchanged.
-
-A separate rerun on Apple M2 reported 0.4159, 0.4159, 0.3048, and 0.4488,
-respectively. Those are from a different run, whose raw output is not included.
-Chunk hit rates and HNSW overlap with exact search use separate formulas.
-
-To save a fresh evaluation alongside the archived results, choose a new
-output directory after completing Quick start:
-
-```bash
-python src/evaluate_search.py --output-dir results/local-evaluation
-```
-
-This writes the per-question results, summaries, latency samples and run
-metadata to that directory. The default still writes to `results/`, which
-the plotting scripts read.
+**Chunk recall@10 correction (6 December 2026).** The archived CSVs divided by at
+most 10 relevant chunks; the evaluator now divides by all labelled relevant chunks.
+Recomputed from the same archived results: vector 0.416, FULLTEXT 0.300, hybrid
+0.442 ([details](docs/measurements.md#chunk-recall10-correction-6-december-2026)). To
+save a fresh evaluation next to the archive:
+`python src/evaluate_search.py --output-dir results/local-evaluation`.
 
 ### Results
 
@@ -568,146 +498,74 @@ all six.
 
 ## The fast path: HNSW vs exact
 
-[`src/measure_fast_path.py`](src/measure_fast_path.py) runs all 102 questions without
-their filters, 1 warm-up + 5 timed runs. Results are in
-[`results/fast_path.csv`](results/fast_path.csv), plans in
-[`results/fast_path_explain.txt`](results/fast_path_explain.txt):
-
-| Form (LIMIT 5 / 10) | Median ms | p95 ms | Overlap with exact | Short results |
-| --- | --- | --- | --- | --- |
-| fast path: derived table with `LIMIT` (production, no filter) | 1.81 / 2.06 | 2.28 / 2.51 | 0.996 / 0.996 | 0 |
-| joined: `chunks STRAIGHT_JOIN articles ... LIMIT` | 6.06 / 6.19 | 7.26 / 6.74 | 1.000 / 1.000 | 0 |
-| exact: `IGNORE INDEX` | 6.54 / 6.74 | 7.07 / 7.25 | 1.000 / 1.000 | 0 |
-| the 12 filtered questions, production path | 2.38 / 2.45 | 6.41 / 6.70 | 1.000 / 1.000 | 0 |
-
-In the joined form, `EXPLAIN` lists `idx_embedding`. But the results are always the
-exact top rows, and the time is close to the exact scan. The index gives the order,
-not a shortcut. In a derived table, MariaDB runs the real approximate search and joins
-only the few rows it returns. That is 3.3x faster and costs 0.4% of recall.
+Without filters, `search.py` runs the vector search alone in a derived table with its
+own `LIMIT`, and joins only those rows to `articles`. Over the 102 questions at k=10
+that took 2.06 ms median against 6.74 ms for an exact scan (3.3x faster), and it
+returned 0.996 of the exact top 10. In a plain join, `EXPLAIN` still names
+`idx_embedding`, but MariaDB returns the exact top rows at almost the cost of an exact
+scan: the index gives the order, not a shortcut. All forms, k=5 and plans:
+[`docs/measurements.md`](docs/measurements.md#the-fast-path-hnsw-vs-exact).
 
 ## Filters and the vector index
 
-HNSW finds the nearest vectors first, and a `WHERE` filter is applied to what it
-finds. With a selective filter, few of the nearest chunks pass, so in theory the
-search can stop before `LIMIT` rows pass. We tested this.
-[`src/experiment_filter_selectivity.py`](src/experiment_filter_selectivity.py) uses
-every category and every article title as a filter (1,193 filters), with 20 questions
-at `LIMIT` 10 and 50. That is 47,720 searches. Each one runs three ways: the normal
-query, the same query with the index forced, and an exact scan as ground truth.
-Results: [`results/filter_selectivity_summary.csv`](results/filter_selectivity_summary.csv).
+HNSW finds the nearest vectors first and applies `WHERE` afterwards, so in theory a
+selective filter can leave fewer than `LIMIT` rows. We tested every category and every
+article title as a filter: 1,193 filters, 47,720 searches, each run normally, with the
+index forced, and as an exact scan
+([`src/experiment_filter_selectivity.py`](src/experiment_filter_selectivity.py)).
 
-| Chunks matching the filter | Searches | Normal query uses the index | Normal query short of rows | Index forced: short (LIMIT 10 / 50) | Index forced: recall (LIMIT 50) |
-| --- | --- | --- | --- | --- | --- |
-| 0–49 | 27,880 | 0% | 0% | 0.3% / 9.4% | 0.996 |
-| 50–99 | 11,520 | 0% | 0% | 0% / 0% | 0.998 |
-| 100–199 | 4,760 | 0% | 0% | 0% / 0% | 0.999 |
-| 200–399 | 2,320 | 0% | 0% | 0% / 0% | 0.998 |
-| 400–999 | 1,080 | 0% | 0% | 0% / 0% | 1.000 |
-| 1000+ | 160 | 0% | 0% | 0% / 0% | 0.999 |
-
-The optimizer protected us. With a category or title filter, it always started from
-the filter side and computed the distance for every matching chunk. That is an exact
-search, so the normal query never came back short and always matched the exact
-result.
-
-Forced onto the index, small filters do break. 938 of 41,900 forced searches came back
-short, almost all of them at `LIMIT 50` with fewer than 50 matching chunks. Forcing
-the index took `FORCE INDEX` plus `optimizer_switch='semijoin=off'` and
-`join_cache_level=0`. Even then the optimizer avoided the index in 5,820 searches; we
-left those out of the forced columns.
-
-As a safety net, when a filtered search returns fewer rows than asked for, `search.py`
-runs it once more as an exact scan and says so.
+The optimizer protected us: with a filter it always started from the filter side and
+computed exact distances for the matching chunks, so the normal query never came back
+short. Forced onto the index, small filters did break: 938 of 41,900 forced searches
+came back short, almost all at `LIMIT 50` with fewer than 50 matching chunks. As a
+safety net, `search.py` re-runs a short filtered search once as an exact scan. Table
+by filter size: [`docs/measurements.md`](docs/measurements.md#filters-and-the-vector-index).
 
 ## Index settings: M, ef_search, cache
 
-`M` (graph links per node) is fixed when the index is built. `mhnsw_ef_search`
-(candidates kept during a search) can be set per session.
-The archived run copied the 10,417 vectors into 12 tables (3 graphs per M),
-then measured each index at each `ef_search`: 102 questions, 1 warm-up and 5
-timed runs, using the fast path's inner query. The table shows the mean and
-[min–max over the 3 builds], from [`results/index_builds.csv`](results/index_builds.csv)
-and [`results/index_params.csv`](results/index_params.csv).
+`M` (graph links per node) is fixed when the index is built; `mhnsw_ef_search`
+(candidates kept during a search) is set per session. We built each M three times and
+measured recall@10 against exact search (102 questions, 1 warm-up and 5 timed runs;
+mean and [min–max over the 3 builds]):
 
-The [current runner](src/experiment_index_params.py) uses one scratch graph at a
-time to avoid pressure from the other graphs on the shared index cache. It
-measures recall immediately at ef 20 and again during that graph's sweep.
-Use `python src/experiment_index_params.py --output-dir results/local-index`
-to keep a new run separate. To reproduce the archived multi-graph timing
-protocol, use the [runner at cbb6e81](https://github.com/nlakew-create/wikipedia-vector-search-rag/blob/cbb6e81e1d8314dab8b5b501936b81766c7c8cc0/src/experiment_index_params.py).
-
-| M | Build time | Index on disk | Recall@10, ef 20 | ef 40 | ef 80 | Median ms at ef 40 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 4 | 0.40 s | 18 MB | 0.727 [0.705–0.742] | 0.816 [0.812–0.823] | 0.873 | 0.63 |
-| 8 | 0.97 s | 18–19 MB | 0.928 [0.922–0.935] | 0.964 [0.960–0.968] | 0.978 | 0.70 |
-| 16 (ours) | 3.26 s | 19 MB | 0.973 [0.969–0.978] | 0.987 [0.986–0.987] | 0.993 | 0.82 |
-| 32 | 11.88 s | 22 MB | 0.991 [0.987–0.996] | 0.996 [0.994–0.999] | 1.000 | 0.90 |
+| M | Build time | Recall@10, ef 20 | ef 40 | ef 80 | Median ms at ef 40 |
+| --- | --- | --- | --- | --- | --- |
+| 4 | 0.40 s | 0.727 [0.705–0.742] | 0.816 [0.812–0.823] | 0.873 | 0.63 |
+| 8 | 0.97 s | 0.928 [0.922–0.935] | 0.964 [0.960–0.968] | 0.978 | 0.70 |
+| 16 (ours) | 3.26 s | 0.973 [0.969–0.978] | 0.987 [0.986–0.987] | 0.993 | 0.82 |
+| 32 | 11.88 s | 0.991 [0.987–0.996] | 0.996 [0.994–0.999] | 1.000 | 0.90 |
 
 ![Recall@10 and latency vs mhnsw_ef_search, one line per M, band = min to max over 3 builds](docs/index_params.png)
 
-We use M=16 with `ef_search` 40: recall 0.987 at 0.82 ms. At this size, a larger M or
-`ef_search` buys recall for little search time, but M=32 takes 3.6x longer to build.
+We use M=16 with `ef_search` 40: recall 0.987 at 0.82 ms; M=32 takes 3.6x longer to
+build for +0.009 recall. Three things we found that the documentation does not say:
 
-Builds differ. The same vectors and settings give a different graph each time; at
-M=4 and ef 20, recall ranged from 0.705 to 0.742. One build is not enough to compare
-settings.
+- **Builds differ.** The same vectors and settings give a different graph each time
+  (M=4, ef 20: 0.705 to 0.742). One build is not enough to compare settings.
+- **Recall rose on a second measurement of the same build**, with no writes in
+  between, for all 12 builds, and again on a [second machine](#reproduced-on-a-second-machine).
+  We have not found the cause.
+- **The cache size changes recall, not only speed.** Our M=16 index is 19 MB and
+  MariaDB's default `mhnsw_max_cache_size` is 16 MB. With the default, the fast path
+  returned 0.876 of the exact top 10 instead of 0.996, and p95 latency rose up to 11x.
+  That is why `compose.yaml` starts MariaDB with a 64 MB cache. Our advice: make this
+  cache larger than the index.
 
-The index is mostly the vectors: 18 MB at M=4 and 22 MB at M=32.
-
-In the archived experiment, recall rose after the build, with no writes in between. We measured each build
-right after building it and again after all 12 builds. All 12 were higher the second
-time (M=8: 0.887 → 0.928 mean). It happens with the larger cache too. We have not
-found the cause.
-
-The cache size changes recall, not only speed. MariaDB keeps the index graph in a
-cache of `mhnsw_max_cache_size` bytes, 16 MB by default, and our M=16 index is 19 MB.
-We ran the same procedure with a 16 MB and a 64 MB cache, 1 build each
-([`results/index_params_cache16.csv`](results/index_params_cache16.csv),
-[`results/index_params_cache64.csv`](results/index_params_cache64.csv)):
-
-| Setting and timing | 16 MB cache | 64 MB cache |
-| --- | --- | --- |
-| M=32, ef 160: median / p95 | 1.66 / 11.37 ms | 1.15 / 1.43 ms |
-| M=32, ef 320: median / p95 | 3.40 / 18.07 ms | 1.30 / 1.65 ms |
-| M=16, ef 320: p95 | 5.51 ms | 1.35 ms |
-
-On the main index (M=16, ef 40), with the 16 MB cache and other queries running
-between the searches, the fast path's overlap with exact search was 0.876 at 3.0 ms
-([`results/fast_path_cache16.csv`](results/fast_path_cache16.csv), kept from before
-the change). With the cache at 64 MB it is 0.996 at 2.1 ms
-([`results/fast_path.csv`](results/fast_path.csv)). That is why `compose.yaml` starts
-MariaDB with `--mhnsw-max-cache-size=67108864`. Our advice: make this cache larger
-than the index.
+Protocol, sources and the cache tables:
+[`docs/measurements.md`](docs/measurements.md#index-settings-m-ef_search-cache).
 
 ## Embedding model: bge-small vs MiniLM
 
-We started with sentence-transformers/all-MiniLM-L6-v2 and switched to
-BAAI/bge-small-en-v1.5 after this comparison. Both give 384 numbers and use the same
-tokenizer, so we compared them on the same 10,417 chunks, with the same index options
-and the same queries. [`src/compare_models.py`](src/compare_models.py) keeps MiniLM's
-vectors in its own temporary table. Chunk-level results,
-[`results/model_comparison.csv`](results/model_comparison.csv):
-
-| Question group (n) | MiniLM hit@5 | bge hit@5 | MiniLM MRR | bge MRR |
-| --- | --- | --- | --- | --- |
-| all answerable (96) | 0.67 | **0.77** | 0.46 | **0.61** |
-| named (17) | 0.82 | **0.94** | 0.65 | **0.82** |
-| unnamed (37) | 0.68 | **0.73** | 0.40 | **0.60** |
-| reworded (17) | 0.24 | **0.59** | 0.16 | **0.40** |
-| cross_article (13) | **1.00** | 0.92 | **0.68** | 0.67 |
-| filtered (12) | 0.67 | **0.75** | 0.54 | **0.62** |
-
-| Cost (CPU, Apple M4), [`results/model_comparison_timing.csv`](results/model_comparison_timing.csv) | MiniLM | bge |
-| --- | --- | --- |
-| Embed all 10,417 chunks | 82.7 s (126 chunks/s) | 165.9 s (63 chunks/s) |
-| Embed one question, median / p95 | 6.10 / 6.84 ms | 11.53 / 12.73 ms |
-| Database search, median / p95 | 1.97 / 5.64 ms | 2.85 / 5.82 ms |
+We started with all-MiniLM-L6-v2 and switched to BAAI/bge-small-en-v1.5. Both give 384
+numbers and use the same tokenizer, so we compared them on the same 10,417 chunks,
+index options and questions ([`src/compare_models.py`](src/compare_models.py)). bge
+put the answer chunk in the top 5 for 0.77 of the answerable questions against 0.67
+(MRR 0.61 vs 0.46). The gap is largest when the question uses other words than the
+article (reworded: 0.59 vs 0.24). It costs about 5 ms more per question on the CPU.
 
 ![Chunk hit@5 and MRR per question group, MiniLM vs bge-small](docs/model_comparison.png)
 
-bge is much better when the question uses different words from the article (reworded:
-0.24 → 0.59). It costs about 5 ms more per question. There are only 13 cross-article
-questions, too few to call the small drop there a real difference.
+Per group and costs: [`docs/measurements.md`](docs/measurements.md#embedding-model-bge-small-vs-minilm).
 
 ## Transactions and foreign keys
 
@@ -801,7 +659,10 @@ There are also cases where we would not use it:
   not measure that.
   
 - If the index cache cannot hold the index. Recall and worst-case latency then suffer,
-  and for much larger collections that is a real memory cost.
+  and for much larger collections that is a real memory cost. We measured this
+  ([cache size](#index-settings-m-ef_search-cache)): with a 16 MB cache, recall fell to
+  0.876 instead of 0.996 and p95 latency rose up to 11x; the
+  [second machine](#reproduced-on-a-second-machine) showed the same latency effect.
   
 - If search must scale separately from the transactional database, for very large
   collections or high query rates. We measured 10,417 vectors on one machine and
@@ -867,19 +728,54 @@ and that `RESTRICT` blocks the delete. The integration test never reads `.env`, 
 refuses a database that already has tables:
 
 ```bash
+TEST_DB_PASSWORD=$(openssl rand -hex 16)   # throwaway, for this container only
 docker run -d --rm --name wikitest -p 127.0.0.1:3399:3306 \
-  -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=wikitest \
-  -e MARIADB_USER=test -e MARIADB_PASSWORD=test \
+  -e MARIADB_ROOT_PASSWORD="$(openssl rand -hex 16)" -e MARIADB_DATABASE=wikitest \
+  -e MARIADB_USER=test -e MARIADB_PASSWORD="$TEST_DB_PASSWORD" \
   mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
 # wait until MariaDB accepts connections (about 10 s)
 until docker exec wikitest healthcheck.sh --connect --innodb_initialized; do sleep 2; done
 TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=3399 TEST_DB_USER=test \
-  TEST_DB_PASSWORD=test TEST_DB_NAME=wikitest python -m pytest
+  TEST_DB_PASSWORD="$TEST_DB_PASSWORD" TEST_DB_NAME=wikitest python -m pytest
+# 129 passed: 115 unit tests and 14 integration tests
 docker rm -f wikitest
 ```
 
-CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 128 tests on
+CI ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) runs all 129 tests on
 every push, against the pinned `mariadb:11.8.9` image and without the embedding model.
+
+## Reproduced on a second machine
+
+On 7 December 2026 we ran the whole README path on a different machine, from a fresh
+clone: Windows 11 in Git Bash, AMD x86_64, 16 GB RAM, Docker Desktop 29.10.1, Python
+3.12.10. The run followed the quick start, then ran all 129 tests (with the throwaway
+test database), `bash scripts/run_experiments.sh --quick` and the web app in Docker.
+Every step exited 0. Log, shortened:
+[`results/second_machine/windows_check_2026-12-07.txt`](results/second_machine/windows_check_2026-12-07.txt).
+The archived CSVs in `results/` are still the Apple M4 run.
+
+| Measurement | Apple M4 (archived) | Windows 11, x86_64 |
+| --- | --- | --- |
+| `setup.sh`, fresh clone | 220 s (model cached) | 487 s (model downloaded) |
+| README example search, top 3 distances | 0.3111, 0.3161, 0.3171 | 0.3111, 0.3161, 0.3171 |
+| Chunk hit@5, vector / hybrid / FULLTEXT | 0.771 / 0.781 / 0.573 | 0.771 / 0.781 / 0.583 |
+| HNSW vs exact, recall@10 (this build) | 0.996 | 0.983 |
+| Database time, HNSW median / p95 | 2.16 / 3.36 ms | 2.76 / 4.22 ms |
+| Fast path vs exact scan, k=10, median | 2.06 vs 6.74 ms (3.3x) | 2.56 vs 8.69 ms (3.4x) |
+| M=16, ef 40, recall@10 over 3 builds | 0.987 [0.986–0.987] | 0.985 [0.981–0.989] |
+| Recall higher on the second measurement | 12 of 12 builds | 12 of 12 builds |
+| 16 MB vs 64 MB cache, M=32 ef 320, p95 | 18.07 vs 1.65 ms | 28.41 vs 3.06 ms |
+| bge-small vs MiniLM, chunk hit@5 | 0.77 vs 0.67 | 0.77 vs 0.67 |
+| Distance cut-off rejects unanswerable | 3 of 6 at 0.372 | 3 of 6 at 0.372 |
+
+Exact search and both embedding models gave the same hit rates and MRR to the last
+digit. HNSW recall differs because every build is a different graph. The Windows
+machine was slower in absolute terms, but the conclusions held.
+
+One difference taught us something: FULLTEXT hit@5 was 0.583 instead of 0.573 (one
+question of 96). The keyword query sorted by score only, so chunks with tied FULLTEXT
+scores could come back in any order; that is the most likely cause. `search.py` now
+breaks ties by chunk id. The archived FULLTEXT numbers are from before that change.
 
 ## Environment
 
@@ -892,7 +788,7 @@ From [`results/environment.json`](results/environment.json):
   cosine.
   
 - Apple M4, 16 GB RAM, macOS 26.1; Docker VM with 10 CPUs and 7.7 GB of memory.
-- Additional development and testing: MacBook Air (2022), Apple M2, 8 GB RAM, macOS Sonoma 14.8.7; Python 3.13. All 124 tests passed against the pinned MariaDB 11.8.9 test container on 5 December 2026.
+- Additional development and testing: MacBook Air (2022), Apple M2, 8 GB RAM, macOS Sonoma 14.8.7; Python 3.13 (the quick start asks for 3.12; the tests also pass on 3.13). The full test suite at that time passed against the pinned MariaDB 11.8.9 test container on 5 December 2026.
 - Python 3.12.10; BAAI/bge-small-en-v1.5 on the CPU; packages pinned in
   [`requirements.txt`](requirements.txt).
   
@@ -926,7 +822,9 @@ src/plot_evaluation.py      the charts in docs/
 data/                       article titles, pinned articles, evaluation questions
 results/                    archived measurements and derived recall evidence
 tests/                      unit and integration tests, fixture
-docs/                       charts, MariaDB Jira drafts
+docs/measurements.md        full tables and protocols behind the README summaries
+docs/web-app.md             web app: reader account, limits, running outside Docker
+docs/                       charts, UI design notes, MariaDB Jira drafts
 ```
 
 ## Team

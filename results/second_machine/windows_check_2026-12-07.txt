@@ -1,0 +1,715 @@
+Second-machine check, 7 December 2026: a fresh clone on Windows 11 (Git Bash),
+AMD Ryzen (x86_64), 16 GB RAM, Docker Desktop 29.10.1, Python 3.12.10, following
+only the README quick start, then the integration tests, scripts/run_experiments.sh
+--quick and the web app in Docker. Every step exited 0.
+Shortened from the full log: Docker/pip download progress, per-article import lines,
+progress bars and Hugging Face cache warnings removed; throwaway passwords redacted.
+
+=================== Environment  (21:33:10)
+MINGW64_NT-10.0-26300 abena 3.5.4-395fda67.x86_64 2024-11-25 09:49 UTC x86_64 Msys
+Total Physical Memory:         15,629 MB
+Docker 29.10.1
+Docker Compose version v5.8.1
+Python 3.12.10
+git version 2.47.1.windows.2
+=================== Fresh clone  (21:33:14)
+$ git clone https://github.com/nlakew-create/wikipedia-vector-search-rag.git ~/Desktop/mariadb-full-check/repo
+Cloning into '~/Desktop/mariadb-full-check/repo'...
+--> exit 0, 10 s
+commit c41803d, 2026-12-07 15:55:54 +0100, Merge pull request #18 from nlakew-create/readme-windows
+=================== Create .env with random passwords on separate ports  (21:33:24)
+DB_HOST=127.0.0.1
+DB_PORT=3317
+MARIADB_USER=wikiuser
+MARIADB_DATABASE=wikipedia
+COMPOSE_PROJECT_NAME=fullcheck
+APP_PORT=8017
+APP_RATE_LIMIT=1000
+=================== Python virtual environment and packages  (21:33:24)
+$ py -3.12 -m venv .venv
+--> exit 0, 6 s
+$ python -m pip install -q -r requirements.txt -r requirements-test.txt -r requirements-web.txt
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: python.exe -m pip install --upgrade pip
+--> exit 0, 330 s
+=================== Unit tests (no database)  (21:39:00)
+$ python -m pytest -q
+........ssssssssssssss.................................................. [ 55%]
+.........................................................                [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  ~\Desktop\mariadb-full-check\repo\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  ~\Desktop\mariadb-full-check\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+115 passed, 14 skipped, 2 warnings in 5.34s
+--> exit 0, 8 s
+=================== One-command setup (README quick start)  (21:39:08)
+$ bash scripts/setup.sh
+==> Starting MariaDB and waiting until it is healthy
+ Image mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443 Pulling
+ Image mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443 Pulled
+ Volume fullcheck_mariadb_data Creating
+ Network fullcheck_default Creating
+ Volume fullcheck_mariadb_socket Creating
+ Volume fullcheck_mariadb_data Created
+ Volume fullcheck_mariadb_socket Created
+ Network fullcheck_default Created
+ Container fullcheck-mariadb-1 Creating
+ Container fullcheck-mariadb-1 Created
+ Container fullcheck-mariadb-1 Starting
+ Container fullcheck-mariadb-1 Started
+ Container fullcheck-mariadb-1 Waiting
+ Container fullcheck-mariadb-1 Healthy
+    (Starting MariaDB and waiting until it is healthy: 91 s)
+==> Checking the connection
+Connected successfully!
+MariaDB version: 11.8.9-MariaDB-ubu2404
+Database: wikipedia
+User: wikiuser@%
+    (Checking the connection: 0 s)
+==> Downloading articles not yet in data/articles.json (none on a fresh clone)
+Kept 291 pinned articles, downloaded 0.
+Saved 291 articles to articles.json
+    (Downloading articles not yet in data/articles.json (none on a fresh clone): 1 s)
+==> Importing articles, categories and links
+Imported 291 articles.
+    (Importing articles, categories and links: 2 s)
+==> Splitting articles into chunks
+Saved 10417 chunks to chunks.json
+    (Splitting articles into chunks: 13 s)
+==> Creating embeddings with bge-small (first run downloads the model)
+Created embeddings for 10417 chunks with BAAI/bge-small-en-v1.5.
+Each embedding contains 384 numbers.
+Saved to embedded_chunks.json
+    (Creating embeddings with bge-small (first run downloads the model): 361 s)
+==> Storing chunks and vectors in MariaDB
+Saved 10417 chunks with their embeddings.
+    (Storing chunks and vectors in MariaDB: 19 s)
+Total: 487 s
+Done. Try:
+  python src/search.py "What are Saturn's rings made of?" --show-sql
+--> exit 0, 487 s
+=================== README example search  (21:47:15)
+$ python src/search.py Which moons may have liquid water under the ice? --category Moons of Jupiter --limit 3
+1. Galilean moons  (distance 0.3111, lower is closer)
+   https://en.wikipedia.org/wiki/Galilean_moons
+   and smoothness of the surface have led to the hypothesis that a water ocean exists beneath it, which could conceivably serve as an abode for extraterrestrial life. Heat energy from tidal flexing ensures that the ocean remains liquid and drives geological activity. Life may exist in Europa's under-ic...
+2. Europa (moon)  (distance 0.3161, lower is closer)
+   https://en.wikipedia.org/wiki/Europa_(moon)
+   surface striated by light tan cracks and streaks; the surface lacks large-scale features such as mountains or craters, making the moon the smoothest known solid object in the Solar System. The apparent youth and smoothness of the surface is due to a water ocean beneath the surface, which could conce...
+3. Europa (moon)  (distance 0.3171, lower is closer)
+   https://en.wikipedia.org/wiki/Europa_(moon)
+   icebergs in a frozen sea. An alternative hypothesis suggests that lenticulae are actually small areas of chaos and that the claimed pits, spots and domes are artifacts resulting from the over-interpretation of early, low-resolution Galileo images. The implication is that the ice is too thin to suppo...
+--> exit 0, 12 s
+$ python src/search.py Which moons may have liquid water under the ice? --category Moons of Jupiter --limit 3 --show-sql --explain
+--- SQL sent to MariaDB ---
+SELECT
+    c.id AS chunk_id,
+    c.article_id,
+    c.chunk_index,
+    a.title,
+    a.url,
+    a.word_count,
+    a.last_edited,
+    c.content,
+    VEC_DISTANCE_COSINE(c.embedding, %s) AS distance
+FROM chunks AS c
+STRAIGHT_JOIN articles AS a ON a.id = c.article_id
+WHERE EXISTS (SELECT 1 FROM article_categories AS ac WHERE ac.article_id = a.id AND ac.category = %s)
+ORDER BY VEC_DISTANCE_COSINE(c.embedding, %s)
+LIMIT %s
+Parameters: ['<384-number query vector, binary>', 'Moons of Jupiter', '<384-number query vector, binary>', 3]
+--- Query plan (EXPLAIN) ---
+  ac: type=ref, key=idx_category, rows=15, extra=Using where; Using index; Using temporary; Using filesort
+   c: type=ref, key=uq_article_chunk, rows=29, extra=-
+   a: type=eq_ref, key=PRIMARY, rows=1, extra=-
+1. Galilean moons  (distance 0.3111, lower is closer)
+   https://en.wikipedia.org/wiki/Galilean_moons
+   and smoothness of the surface have led to the hypothesis that a water ocean exists beneath it, which could conceivably serve as an abode for extraterrestrial life. Heat energy from tidal flexing ensures that the ocean remains liquid and drives geological activity. Life may exist in Europa's under-ic...
+2. Europa (moon)  (distance 0.3161, lower is closer)
+   https://en.wikipedia.org/wiki/Europa_(moon)
+   surface striated by light tan cracks and streaks; the surface lacks large-scale features such as mountains or craters, making the moon the smoothest known solid object in the Solar System. The apparent youth and smoothness of the surface is due to a water ocean beneath the surface, which could conce...
+3. Europa (moon)  (distance 0.3171, lower is closer)
+   https://en.wikipedia.org/wiki/Europa_(moon)
+   icebergs in a frozen sea. An alternative hypothesis suggests that lenticulae are actually small areas of chaos and that the claimed pits, spots and domes are artifacts resulting from the over-interpretation of early, low-resolution Galileo images. The implication is that the ice is too thin to suppo...
+--> exit 0, 11 s
+$ python src/search.py What are Saturn's rings made of? --hybrid --limit 3
+1. Saturn  (RRF score 0.0315; vector rank #1, keyword rank #6)
+   https://en.wikipedia.org/wiki/Saturn
+   within the A Ring, which was imaged by Cassini on 15 April 2013. == Planetary rings == Saturn is probably best known for the system of planetary rings that makes it visually unique. The rings extend from 6,630 to 120,700 kilometers (4,120 to 75,000 mi) outward from Saturn's equator and average appro...
+2. Cassini�Huygens  (RRF score 0.0305; vector rank #11, keyword rank #1)
+   https://en.wikipedia.org/wiki/Cassini%E2%80%93Huygens
+   organic synthesis leading to the origin of life". === Radio occultations of Saturn's rings === In May 2005, Cassini began a series of radio occultation experiments, to measure the size-distribution of particles in Saturn's rings, and measure the atmosphere of Saturn itself. For over four months, the...
+3. Saturn  (RRF score 0.0287; vector rank #6, keyword rank #14)
+   https://en.wikipedia.org/wiki/Saturn
+   to 10 m. While the other gas giants also have ring systems, Saturn's is the largest and most visible. There is a debate on the age of the rings. One side supports that they are ancient, and were created simultaneously with Saturn from the original nebular material (around 4.6 billion years ago), or ...
+--> exit 0, 11 s
+$ python src/search.py ice --linked-from Kuiper belt --limit 3
+1. Saturn  (distance 0.3513, lower is closer)
+   https://en.wikipedia.org/wiki/Saturn
+   the point where regular observations can be made. The composition of the clouds varies with depth and increasing pressure. In the upper cloud layers, with temperatures in the range of 100�160 K and pressures extending between 0.5�2 bar, the clouds consist of ammonia ice. Water ice clouds begin at a ...
+2. Comet  (distance 0.3529, lower is closer)
+   https://en.wikipedia.org/wiki/Comet
+   snowballs" after Fred Whipple's model. However after observation of Comet 9P/Tempel 1 collision with an "impactor" probe sent by NASA Deep Impact mission in July 2005, "icy dirtballs" may be more appropriate. Research conducted in 2014 suggests that comets are like "deep fried ice cream", in that th...
+3. Orcus (dwarf planet)  (distance 0.3703, lower is closer)
+   https://en.wikipedia.org/wiki/Orcus_(dwarf_planet)
+   and methane ices can cover no more than 50 percent and 30 percent of the surface, respectively. This means the proportion of ice on the surface is less than on Charon, but similar to that on Triton. Later in 2008�2010 new infrared spectroscopic observations with a higher signal-to-noise ratio reveal...
+--> exit 0, 12 s
+$ python src/search.py volcanoes --min-words 5000 --edited-after 2026-01-01 --limit 3
+1. Io (moon)  (distance 0.2749, lower is closer)
+   https://en.wikipedia.org/wiki/Io_(moon)
+   volcanoes, mountains, plateaus, and large albedo features. The approved feature categories used for Io for different types of volcanic features include patera ('saucer'; volcanic depression), fluctus ('flow'; lava flow), vallis ('valley'; lava channel), and active eruptive center (location where plu...
+2. Moon  (distance 0.2852, lower is closer)
+   https://en.wikipedia.org/wiki/Moon
+   shelters. ==== Volcanic features ==== The main features visible from Earth by the naked eye are dark and relatively featureless lunar plains called maria (sing. mare; from Latin meaning 'seas', as they were once believed to be filled with water) which are vast solidified pools of ancient basaltic la...
+3. Venus  (distance 0.2895, lower is closer)
+   https://en.wikipedia.org/wiki/Venus
+   and 2009, the first direct evidence for ongoing volcanism was observed by Venus Express, in the form of four transient localized infrared hot spots within the rift zone Ganis Chasma, near the shield volcano Maat Mons. Three of the spots were observed in more than one successive orbit. These spots ar...
+--> exit 0, 11 s
+=================== Copy-paste SQL examples, compared with the committed output
+sql/examples/queries.sql through the mariadb client: same rows and values as
+results/example_queries.txt (diff reported only Windows CRLF line endings).
+
+=================== Index health  (21:48:12)
+$ python src/check_vector_index.py
+102 searches, k=10: 0 returned fewer than 10 rows; mean overlap with exact search 0.980
+--> exit 0, 13 s
+=================== Integration tests against a throwaway MariaDB  (21:48:25)
+$ docker run -d --rm --name wikitest-fullcheck -p 127.0.0.1:3399:3306 -e MARIADB_ROOT_PASSWORD=<random> -e MARIADB_DATABASE=wikitest -e MARIADB_USER=test -e MARIADB_PASSWORD=<random> mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
+e3356f02aa2fa5dd7193cf724b9194ddd05aeb9befa3f3ea9b891a9547e4faab
+--> exit 0, 0 s
+$ python -m pytest -q
+........................................................................ [ 55%]
+.........................................................                [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  ~\Desktop\mariadb-full-check\repo\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  ~\Desktop\mariadb-full-check\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+129 passed, 2 warnings in 5.18s
+--> exit 0, 6 s
+=================== Rerun the experiments (quick mode) and compare with the committed results  (21:48:40)
+$ bash scripts/run_experiments.sh --quick
+==> Vector index health (index vs exact)  (at 0 s)
+102 searches, k=10: 0 returned fewer than 10 rows; mean overlap with exact search 0.980
+==> Evaluation: 4 search methods, 102 questions  (at 13 s)
+MariaDB 11.8.9-MariaDB-ubu2404, 10417 chunks, AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD, None GB RAM, k=10
+system                  group             n  art@1  art@5 art@10 artMRR  chk@1  chk@5 chk@10 chkMRR   ANN
+vector_hnsw             answerable       96   0.57   0.84   0.93   0.70   0.49   0.77   0.85   0.62  0.99
+vector_hnsw             named            17   0.88   1.00   1.00   0.93   0.76   0.94   0.94   0.82  1.00
+vector_hnsw             unnamed          37   0.57   0.84   0.97   0.71   0.46   0.73   0.89   0.60  0.98
+vector_hnsw             reworded         17   0.29   0.59   0.71   0.41   0.29   0.59   0.59   0.40  0.98
+vector_hnsw             cross_article    13   0.54   1.00   1.00   0.76   0.46   0.92   0.92   0.67  1.00
+vector_hnsw             filtered         12   0.58   0.83   0.92   0.68   0.50   0.75   0.92   0.62  1.00
+vector_exact            answerable       96   0.57   0.84   0.93   0.70   0.49   0.77   0.85   0.61
+vector_exact            named            17   0.88   1.00   1.00   0.93   0.76   0.94   0.94   0.82
+vector_exact            unnamed          37   0.57   0.84   0.97   0.71   0.46   0.73   0.89   0.60
+vector_exact            reworded         17   0.29   0.59   0.71   0.41   0.29   0.59   0.59   0.40
+vector_exact            cross_article    13   0.54   1.00   1.00   0.76   0.46   0.92   0.92   0.67
+vector_exact            filtered         12   0.58   0.83   0.92   0.68   0.50   0.75   0.92   0.62
+fulltext                answerable       96   0.39   0.79   0.88   0.54   0.24   0.58   0.67   0.37
+fulltext                named            17   0.41   0.94   0.94   0.58   0.06   0.59   0.71   0.25
+fulltext                unnamed          37   0.46   0.81   0.92   0.60   0.38   0.68   0.76   0.50
+fulltext                reworded         17   0.18   0.41   0.53   0.27   0.18   0.35   0.35   0.23
+fulltext                cross_article    13   0.31   0.92   1.00   0.51   0.00   0.46   0.69   0.16
+fulltext                filtered         12   0.50   0.92   1.00   0.67   0.42   0.75   0.75   0.56
+hybrid_rrf              answerable       96   0.60   0.90   0.96   0.73   0.48   0.78   0.88   0.60
+hybrid_rrf              named            17   0.76   1.00   1.00   0.88   0.59   0.88   0.94   0.72
+hybrid_rrf              unnamed          37   0.62   0.95   1.00   0.76   0.51   0.84   0.92   0.64
+hybrid_rrf              reworded         17   0.24   0.59   0.82   0.39   0.24   0.53   0.71   0.35
+hybrid_rrf              cross_article    13   0.69   1.00   1.00   0.80   0.38   0.85   1.00   0.56
+hybrid_rrf              filtered         12   0.75   0.92   0.92   0.79   0.67   0.75   0.75   0.69
+vector_hnsw_no_filter   filtered         12   0.50   0.67   0.75   0.54   0.42   0.67   0.67   0.47
+stage                              n  median ms   p95 ms
+database: vector_hnsw            510       2.76     4.22
+database: vector_exact           510       8.92     9.53
+database: fulltext               510      20.61    39.02
+database: hybrid_rrf             510      19.30    32.51
+embed question (CPU)             510      14.24    16.12
+HNSW index vs exact search, recall@10 over all questions: 0.983
+Top-1 cosine distance, median: unfiltered answerable 0.255, unanswerable 0.364. A cut-off at 0.372 keeps all unfiltered answerable question and rejects 3/6 unanswerable ones (not rejected: una-eros, una-mimas, una-mars-walk). FULLTEXT returned no rows for 0/6 unanswerable questions.
+vector_hnsw: no relevant chunk in the top 10 for:
+  pio-anomaly-named            top: Pioneer anomaly | Pioneer anomaly | Pioneer anomaly | Pioneer anomaly | Pioneer anomaly
+  hau-shape-unnamed            top: Dwarf planet | Makemake | Solar System | Dwarf planet | Hyperion (moon)
+  sun-type-unnamed             top: Sun | Galaxy | Solar System | Solar System | Alpha Centauri
+  nep-predict-unnamed          top: Uranus | Planets beyond Neptune | Mercury (planet) | Sun | Pluto
+  bet-dimming-unnamed          top: Betelgeuse | Proxima Centauri | Betelgeuse | Betelgeuse | Tabby's Star
+  ven-warmer-reworded          top: Solar System | Mercury (planet) | Solar System | Mars | Habitability of G-type main-sequence star systems
+  mar-rusty-reworded           top: Jupiter | Europa (moon) | Exoplanet | Sedna (dwarf planet) | Makemake
+  sw-lights-reworded           top: Comet | Comet tail | Comet | Comet | Comet tail
+  moo-collision-reworded       top: Aldebaran | Orion Nebula | Galileo project | Star lore | Rhea (moon)
+  tri-backwards-reworded       top: Kallichore (moon) | Francisco (moon) | Hyperion (moon) | Francisco (moon) | Moons of Uranus
+  cal-battered-reworded        top: Moon | Moon | Moon | Moon | Mars
+  sun-power-reworded           top: Star | Star | Star | Star | Star
+  clusters-cross               top: Star cluster | Open cluster | Star cluster | Globular cluster | Open cluster
+  filt-cat-lg-satellite        top: Local Group | Satellite galaxies of the Milky Way | Satellite galaxies of the Milky Way | Local Group | Sagittarius Dwarf Spheroidal Galaxy
+Wrote CSV files and environment.json to ~\Desktop\mariadb-full-check\repo\results
+vector_hnsw               chunk_hit@5     0.771  [0.688, 0.854]
+vector_hnsw               chunk_mrr@10    0.615  [0.533, 0.693]
+fulltext                  chunk_hit@5     0.583  [0.479, 0.677]
+fulltext                  chunk_mrr@10    0.368  [0.293, 0.448]
+hybrid_rrf                chunk_hit@5     0.781  [0.698, 0.865]
+hybrid_rrf                chunk_mrr@10    0.599  [0.517, 0.679]
+hybrid_rrf - vector_hnsw  chunk_hit@5     0.010  [-0.073, 0.094]
+hybrid_rrf - vector_hnsw  chunk_mrr@10   -0.016  [-0.090, 0.057]
+vector_hnsw - fulltext    chunk_hit@5     0.188  [0.083, 0.292]
+vector_hnsw - fulltext    chunk_mrr@10    0.247  [0.145, 0.346]
+hybrid_rrf - fulltext     chunk_hit@5     0.198  [0.125, 0.281]
+hybrid_rrf - fulltext     chunk_mrr@10    0.231  [0.159, 0.301]
+Wrote ~\Desktop\mariadb-full-check\repo\results\eval_confidence.csv
+==> Fast path vs joined vs exact  (at 66 s)
+  k form               n  overlap   min short  median ms  p95 ms
+  5 joined           102    1.000  1.00     0       7.89    8.72
+  5 fast             102    0.992  0.80     0       2.39    2.98
+  5 exact            102    1.000  1.00     0       8.54    9.19
+  5 filtered_joined   12    1.000  1.00     0       3.51    8.86
+  5 filtered_exact    12    1.000  1.00     0       3.31    9.41
+ 10 joined           102    1.000  1.00     0       8.07    8.81
+ 10 fast             102    0.993  0.70     0       2.56    3.14
+ 10 exact            102    1.000  1.00     0       8.69    9.26
+ 10 filtered_joined   12    1.000  1.00     0       3.75    9.41
+ 10 filtered_exact    12    1.000  1.00     0       3.55    9.59
+==> Index settings: M x 3 builds x ef_search  (at 103 s)
+Main tables before: {'articles': 291, 'chunks': 10417}
+mhnsw_max_cache_size: 67,108,864 bytes
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.6461, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.67, 'p95_ms': 0.78}
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.7667, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.69, 'p95_ms': 0.84}
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.852, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.71, 'p95_ms': 0.81}
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.8951, 'min_recall': 0.3, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.76, 'p95_ms': 0.9}
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.9167, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.82, 'p95_ms': 1.1}
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'ef_search': 320, 'recall_at_10': 0.9451, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.92, 'p95_ms': 1.12}
+{'table': 'exp_hnsw_m4_b1', 'M': 4, 'build': 1, 'build_seconds': 1.05, 'index_mb': 19.0, 'fresh_recall_ef20': 0.7422, 'later_recall_ef20': 0.7667}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'ef_search': 10, 'recall_at_10': 0.7225, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.69, 'p95_ms': 0.84}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'ef_search': 20, 'recall_at_10': 0.8206, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.7, 'p95_ms': 0.83}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'ef_search': 40, 'recall_at_10': 0.8833, 'min_recall': 0.3, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.73, 'p95_ms': 0.86}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'ef_search': 80, 'recall_at_10': 0.9176, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.79, 'p95_ms': 0.98}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'ef_search': 160, 'recall_at_10': 0.9392, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.87, 'p95_ms': 1.04}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'ef_search': 320, 'recall_at_10': 0.95, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.03, 'p95_ms': 1.3}
+{'table': 'exp_hnsw_m4_b2', 'M': 4, 'build': 2, 'build_seconds': 0.95, 'index_mb': 19.0, 'fresh_recall_ef20': 0.7275, 'later_recall_ef20': 0.8206}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'ef_search': 10, 'recall_at_10': 0.6922, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.67, 'p95_ms': 0.78}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'ef_search': 20, 'recall_at_10': 0.8059, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.68, 'p95_ms': 0.79}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'ef_search': 40, 'recall_at_10': 0.8559, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.71, 'p95_ms': 0.84}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'ef_search': 80, 'recall_at_10': 0.8951, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.78, 'p95_ms': 0.9}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'ef_search': 160, 'recall_at_10': 0.9225, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.84, 'p95_ms': 1.0}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'ef_search': 320, 'recall_at_10': 0.9471, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.96, 'p95_ms': 1.17}
+{'table': 'exp_hnsw_m4_b3', 'M': 4, 'build': 3, 'build_seconds': 0.88, 'index_mb': 18.0, 'fresh_recall_ef20': 0.7363, 'later_recall_ef20': 0.8059}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.898, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.72, 'p95_ms': 0.87}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9333, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.75, 'p95_ms': 0.88}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9627, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.8, 'p95_ms': 0.95}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9784, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.87, 'p95_ms': 1.05}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.9892, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.98, 'p95_ms': 1.22}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 320, 'recall_at_10': 0.9951, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.16, 'p95_ms': 1.46}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'build_seconds': 1.57, 'index_mb': 18.0, 'fresh_recall_ef20': 0.9088, 'later_recall_ef20': 0.9333}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'ef_search': 10, 'recall_at_10': 0.849, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.69, 'p95_ms': 0.8}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'ef_search': 20, 'recall_at_10': 0.9069, 'min_recall': 0.1, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.72, 'p95_ms': 0.87}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'ef_search': 40, 'recall_at_10': 0.9471, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.75, 'p95_ms': 0.87}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'ef_search': 80, 'recall_at_10': 0.9765, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.83, 'p95_ms': 0.98}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'ef_search': 160, 'recall_at_10': 0.9873, 'min_recall': 0.8, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.96, 'p95_ms': 1.15}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'ef_search': 320, 'recall_at_10': 0.9941, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.13, 'p95_ms': 1.59}
+{'table': 'exp_hnsw_m8_b2', 'M': 8, 'build': 2, 'build_seconds': 1.55, 'index_mb': 19.0, 'fresh_recall_ef20': 0.8804, 'later_recall_ef20': 0.9069}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'ef_search': 10, 'recall_at_10': 0.8559, 'min_recall': 0.1, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.69, 'p95_ms': 0.84}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'ef_search': 20, 'recall_at_10': 0.9196, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.73, 'p95_ms': 0.85}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'ef_search': 40, 'recall_at_10': 0.9569, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.77, 'p95_ms': 0.93}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'ef_search': 80, 'recall_at_10': 0.9745, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.84, 'p95_ms': 1.03}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'ef_search': 160, 'recall_at_10': 0.9853, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.94, 'p95_ms': 1.16}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'ef_search': 320, 'recall_at_10': 0.9951, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.12, 'p95_ms': 1.4}
+{'table': 'exp_hnsw_m8_b3', 'M': 8, 'build': 3, 'build_seconds': 1.54, 'index_mb': 18.0, 'fresh_recall_ef20': 0.899, 'later_recall_ef20': 0.9196}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.9461, 'min_recall': 0.1, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.73, 'p95_ms': 0.88}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9676, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.81, 'p95_ms': 0.98}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9833, 'min_recall': 0.8, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.87, 'p95_ms': 1.11}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9922, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.08, 'p95_ms': 1.86}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.9971, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.15, 'p95_ms': 1.58}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 320, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.43, 'p95_ms': 1.83}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'build_seconds': 4.09, 'index_mb': 19.0, 'fresh_recall_ef20': 0.95, 'later_recall_ef20': 0.9676}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'ef_search': 10, 'recall_at_10': 0.9451, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.72, 'p95_ms': 0.87}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'ef_search': 20, 'recall_at_10': 0.9696, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.78, 'p95_ms': 0.96}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'ef_search': 40, 'recall_at_10': 0.9814, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.86, 'p95_ms': 1.23}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'ef_search': 80, 'recall_at_10': 0.9912, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.99, 'p95_ms': 1.3}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'ef_search': 160, 'recall_at_10': 0.9971, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.17, 'p95_ms': 1.59}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.43, 'p95_ms': 2.02}
+{'table': 'exp_hnsw_m16_b2', 'M': 16, 'build': 2, 'build_seconds': 4.1, 'index_mb': 19.0, 'fresh_recall_ef20': 0.9471, 'later_recall_ef20': 0.9696}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'ef_search': 10, 'recall_at_10': 0.9569, 'min_recall': 0.3, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.75, 'p95_ms': 0.92}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'ef_search': 20, 'recall_at_10': 0.9765, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.8, 'p95_ms': 1.01}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'ef_search': 40, 'recall_at_10': 0.9892, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.88, 'p95_ms': 1.13}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'ef_search': 80, 'recall_at_10': 0.9922, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.03, 'p95_ms': 1.35}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'ef_search': 160, 'recall_at_10': 0.9971, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.21, 'p95_ms': 1.8}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'ef_search': 320, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.48, 'p95_ms': 1.95}
+{'table': 'exp_hnsw_m16_b3', 'M': 16, 'build': 3, 'build_seconds': 3.99, 'index_mb': 19.0, 'fresh_recall_ef20': 0.9696, 'later_recall_ef20': 0.9765}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.9882, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.0, 'p95_ms': 1.51}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9931, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.11, 'p95_ms': 1.96}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9971, 'min_recall': 0.8, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.32, 'p95_ms': 2.1}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 80, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.77, 'p95_ms': 2.72}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 160, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 2.05, 'p95_ms': 3.18}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 2.11, 'p95_ms': 2.95}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'build_seconds': 13.83, 'index_mb': 22.0, 'fresh_recall_ef20': 0.9853, 'later_recall_ef20': 0.9931}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'ef_search': 10, 'recall_at_10': 0.9824, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.95, 'p95_ms': 1.28}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'ef_search': 20, 'recall_at_10': 0.9902, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.95, 'p95_ms': 1.35}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'ef_search': 40, 'recall_at_10': 0.9961, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.11, 'p95_ms': 1.84}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'ef_search': 80, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.52, 'p95_ms': 2.31}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'ef_search': 160, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.82, 'p95_ms': 2.8}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.82, 'p95_ms': 2.65}
+{'table': 'exp_hnsw_m32_b2', 'M': 32, 'build': 2, 'build_seconds': 13.68, 'index_mb': 22.0, 'fresh_recall_ef20': 0.9794, 'later_recall_ef20': 0.9902}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'ef_search': 10, 'recall_at_10': 0.9775, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.92, 'p95_ms': 1.26}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'ef_search': 20, 'recall_at_10': 0.9833, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.04, 'p95_ms': 1.54}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'ef_search': 40, 'recall_at_10': 0.9941, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.11, 'p95_ms': 1.57}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'ef_search': 80, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.27, 'p95_ms': 1.72}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'ef_search': 160, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.5, 'p95_ms': 2.35}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.86, 'p95_ms': 2.56}
+{'table': 'exp_hnsw_m32_b3', 'M': 32, 'build': 3, 'build_seconds': 13.8, 'index_mb': 22.0, 'fresh_recall_ef20': 0.9794, 'later_recall_ef20': 0.9833}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 10, 'recall_at_10': 0.9745, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.83, 'p95_ms': 1.08}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 20, 'recall_at_10': 0.9892, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.81, 'p95_ms': 1.1}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 40, 'recall_at_10': 0.9941, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.89, 'p95_ms': 1.25}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 80, 'recall_at_10': 0.9961, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.08, 'p95_ms': 1.61}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 160, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.31, 'p95_ms': 1.96}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.77, 'p95_ms': 2.47}
+Main tables after: {'articles': 291, 'chunks': 10417}
+  M          build s         index MB         fresh ef20         later ef20
+  4 0.960 [0.880-1.050] 18.667 [18.000-19.000] 0.735 [0.728-0.742] 0.798 [0.767-0.821]
+  8 1.553 [1.540-1.570] 18.333 [18.000-19.000] 0.896 [0.880-0.909] 0.920 [0.907-0.933]
+ 16 4.060 [3.990-4.100] 19.000 [19.000-19.000] 0.956 [0.947-0.970] 0.971 [0.968-0.977]
+ 32 13.770 [13.680-13.830] 22.000 [22.000-22.000] 0.981 [0.979-0.985] 0.989 [0.983-0.993]
+  M   ef   recall@10 mean [min-max over builds]  median ms   p95 ms
+  4   10                0.687 [0.646-0.723]       0.68     0.80
+  4   20                0.798 [0.767-0.821]       0.69     0.82
+  4   40                0.864 [0.852-0.883]       0.72     0.84
+  4   80                0.903 [0.895-0.918]       0.78     0.93
+  4  160                0.926 [0.917-0.939]       0.84     1.05
+  4  320                0.947 [0.945-0.950]       0.97     1.20
+  8   10                0.868 [0.849-0.898]       0.70     0.84
+  8   20                0.920 [0.907-0.933]       0.73     0.87
+  8   40                0.956 [0.947-0.963]       0.77     0.92
+  8   80                0.976 [0.975-0.978]       0.85     1.02
+  8  160                0.987 [0.985-0.989]       0.96     1.18
+  8  320                0.995 [0.994-0.995]       1.14     1.48
+ 16   10                0.949 [0.945-0.957]       0.73     0.89
+ 16   20                0.971 [0.968-0.977]       0.80     0.98
+ 16   40                0.985 [0.981-0.989]       0.87     1.16
+ 16   80                0.992 [0.991-0.992]       1.03     1.50
+ 16  160                0.997 [0.997-0.997]       1.18     1.66
+ 16  320                0.999 [0.999-1.000]       1.45     1.93
+ 32   10                0.983 [0.978-0.988]       0.96     1.35
+ 32   20                0.989 [0.983-0.993]       1.03     1.62
+ 32   40                0.996 [0.994-0.997]       1.18     1.84
+ 32   80                1.000 [0.999-1.000]       1.52     2.25
+ 32  160                1.000 [1.000-1.000]       1.79     2.78
+ 32  320                1.000 [1.000-1.000]       1.93     2.72
+==> Cache size: 16 MB (MariaDB default) vs 64 MB (compose.yaml)  (at 236 s)
+Main tables before: {'articles': 291, 'chunks': 10417}
+mhnsw_max_cache_size: 16,777,216 bytes
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.8794, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.69, 'p95_ms': 0.84}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9235, 'min_recall': 0.4, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.73, 'p95_ms': 0.87}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9588, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.77, 'p95_ms': 0.95}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9725, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.95, 'p95_ms': 1.23}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.9833, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.98, 'p95_ms': 1.24}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 320, 'recall_at_10': 0.9961, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.16, 'p95_ms': 1.48}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'build_seconds': 1.64, 'index_mb': 18.0, 'fresh_recall_ef20': 0.9088, 'later_recall_ef20': 0.9235}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.9167, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.76, 'p95_ms': 0.95}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9422, 'min_recall': 0.1, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.8, 'p95_ms': 1.07}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9735, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.87, 'p95_ms': 1.17}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9853, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.92, 'p95_ms': 1.98}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.9951, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.01, 'p95_ms': 3.39}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 320, 'recall_at_10': 0.9971, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.3, 'p95_ms': 9.54}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'build_seconds': 4.21, 'index_mb': 19.0, 'fresh_recall_ef20': 0.9353, 'later_recall_ef20': 0.9422}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.9441, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.88, 'p95_ms': 1.96}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9716, 'min_recall': 0.6, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.89, 'p95_ms': 4.22}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9843, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.01, 'p95_ms': 5.86}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9941, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.27, 'p95_ms': 11.73}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 160, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 3.06, 'p95_ms': 18.43}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 5.04, 'p95_ms': 28.41}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'build_seconds': 17.06, 'index_mb': 22.0, 'fresh_recall_ef20': 0.9608, 'later_recall_ef20': 0.9716}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 10, 'recall_at_10': 0.9088, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.76, 'p95_ms': 0.98}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 20, 'recall_at_10': 0.949, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.81, 'p95_ms': 1.08}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 40, 'recall_at_10': 0.9716, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.86, 'p95_ms': 1.28}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 80, 'recall_at_10': 0.9843, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.92, 'p95_ms': 2.4}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 160, 'recall_at_10': 0.9961, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.02, 'p95_ms': 3.69}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 320, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.35, 'p95_ms': 9.42}
+Main tables after: {'articles': 291, 'chunks': 10417}
+  M          build s         index MB         fresh ef20         later ef20
+  8 1.640 [1.640-1.640] 18.000 [18.000-18.000] 0.909 [0.909-0.909] 0.923 [0.923-0.923]
+ 16 4.210 [4.210-4.210] 19.000 [19.000-19.000] 0.935 [0.935-0.935] 0.942 [0.942-0.942]
+ 32 17.060 [17.060-17.060] 22.000 [22.000-22.000] 0.961 [0.961-0.961] 0.972 [0.972-0.972]
+  M   ef   recall@10 mean [min-max over builds]  median ms   p95 ms
+  8   10                0.879 [0.879-0.879]       0.69     0.84
+  8   20                0.923 [0.923-0.923]       0.73     0.87
+  8   40                0.959 [0.959-0.959]       0.77     0.95
+  8   80                0.973 [0.973-0.973]       0.95     1.23
+  8  160                0.983 [0.983-0.983]       0.98     1.24
+  8  320                0.996 [0.996-0.996]       1.16     1.48
+ 16   10                0.917 [0.917-0.917]       0.76     0.95
+ 16   20                0.942 [0.942-0.942]       0.80     1.07
+ 16   40                0.974 [0.974-0.974]       0.87     1.17
+ 16   80                0.985 [0.985-0.985]       0.92     1.98
+ 16  160                0.995 [0.995-0.995]       1.01     3.39
+ 16  320                0.997 [0.997-0.997]       1.30     9.54
+ 32   10                0.944 [0.944-0.944]       0.88     1.96
+ 32   20                0.972 [0.972-0.972]       0.89     4.22
+ 32   40                0.984 [0.984-0.984]       1.01     5.86
+ 32   80                0.994 [0.994-0.994]       1.27    11.73
+ 32  160                1.000 [1.000-1.000]       3.06    18.43
+ 32  320                1.000 [1.000-1.000]       5.04    28.41
+Main tables before: {'articles': 291, 'chunks': 10417}
+mhnsw_max_cache_size: 67,108,864 bytes
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.8431, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.66, 'p95_ms': 0.77}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.8961, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.7, 'p95_ms': 0.82}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.948, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.73, 'p95_ms': 0.86}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9725, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.79, 'p95_ms': 0.92}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.9843, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.9, 'p95_ms': 1.09}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'ef_search': 320, 'recall_at_10': 0.9951, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.06, 'p95_ms': 1.3}
+{'table': 'exp_hnsw_m8_b1', 'M': 8, 'build': 1, 'build_seconds': 1.55, 'index_mb': 18.0, 'fresh_recall_ef20': 0.8716, 'later_recall_ef20': 0.8961}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.948, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.74, 'p95_ms': 0.88}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9686, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.78, 'p95_ms': 0.93}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9775, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.84, 'p95_ms': 1.02}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.9922, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.02, 'p95_ms': 1.33}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.16, 'p95_ms': 1.67}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.47, 'p95_ms': 1.92}
+{'table': 'exp_hnsw_m16_b1', 'M': 16, 'build': 1, 'build_seconds': 4.0, 'index_mb': 19.0, 'fresh_recall_ef20': 0.9627, 'later_recall_ef20': 0.9686}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 10, 'recall_at_10': 0.9843, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.9, 'p95_ms': 1.29}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 20, 'recall_at_10': 0.9892, 'min_recall': 0.5, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.09, 'p95_ms': 1.56}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 40, 'recall_at_10': 0.9961, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.14, 'p95_ms': 1.7}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 80, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.34, 'p95_ms': 1.94}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 160, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.65, 'p95_ms': 2.31}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'ef_search': 320, 'recall_at_10': 1.0, 'min_recall': 1.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 2.07, 'p95_ms': 3.06}
+{'table': 'exp_hnsw_m32_b1', 'M': 32, 'build': 1, 'build_seconds': 13.84, 'index_mb': 22.0, 'fresh_recall_ef20': 0.9804, 'later_recall_ef20': 0.9892}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 10, 'recall_at_10': 0.9324, 'min_recall': 0.0, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.8, 'p95_ms': 1.03}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 20, 'recall_at_10': 0.9676, 'min_recall': 0.2, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.78, 'p95_ms': 0.97}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 40, 'recall_at_10': 0.9804, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.84, 'p95_ms': 1.09}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 80, 'recall_at_10': 0.9902, 'min_recall': 0.7, 'short_results': 0, 'timed_runs': 510, 'median_ms': 0.95, 'p95_ms': 1.25}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 160, 'recall_at_10': 0.998, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.11, 'p95_ms': 1.48}
+{'table': 'chunks', 'M': 16, 'build': 'main', 'ef_search': 320, 'recall_at_10': 0.999, 'min_recall': 0.9, 'short_results': 0, 'timed_runs': 510, 'median_ms': 1.47, 'p95_ms': 2.06}
+Main tables after: {'articles': 291, 'chunks': 10417}
+  M          build s         index MB         fresh ef20         later ef20
+  8 1.550 [1.550-1.550] 18.000 [18.000-18.000] 0.872 [0.872-0.872] 0.896 [0.896-0.896]
+ 16 4.000 [4.000-4.000] 19.000 [19.000-19.000] 0.963 [0.963-0.963] 0.969 [0.969-0.969]
+ 32 13.840 [13.840-13.840] 22.000 [22.000-22.000] 0.980 [0.980-0.980] 0.989 [0.989-0.989]
+  M   ef   recall@10 mean [min-max over builds]  median ms   p95 ms
+  8   10                0.843 [0.843-0.843]       0.66     0.77
+  8   20                0.896 [0.896-0.896]       0.70     0.82
+  8   40                0.948 [0.948-0.948]       0.73     0.86
+  8   80                0.973 [0.973-0.973]       0.79     0.92
+  8  160                0.984 [0.984-0.984]       0.90     1.09
+  8  320                0.995 [0.995-0.995]       1.06     1.30
+ 16   10                0.948 [0.948-0.948]       0.74     0.88
+ 16   20                0.969 [0.969-0.969]       0.78     0.93
+ 16   40                0.978 [0.978-0.978]       0.84     1.02
+ 16   80                0.992 [0.992-0.992]       1.02     1.33
+ 16  160                0.999 [0.999-0.999]       1.16     1.67
+ 16  320                1.000 [1.000-1.000]       1.47     1.92
+ 32   10                0.984 [0.984-0.984]       0.90     1.29
+ 32   20                0.989 [0.989-0.989]       1.09     1.56
+ 32   40                0.996 [0.996-0.996]       1.14     1.70
+ 32   80                0.999 [0.999-0.999]       1.34     1.94
+ 32  160                0.999 [0.999-0.999]       1.65     2.31
+ 32  320                1.000 [1.000-1.000]       2.07     3.06
+==> Embedding models: bge-small vs all-MiniLM-L6-v2  (at 361 s)
+minilm: embedded 10417 chunks in 158.9 s
+bge: embedded 10417 chunks in 309.4 s
+minilm: stored 10417 vectors (`M`='16' `DISTANCE`='cosine') in 6.4 s
+model   group             n  art@5 artMRR  chk@5 chkMRR
+minilm  answerable       96   0.78   0.60   0.67   0.46
+minilm  named            17   1.00   0.90   0.82   0.65
+minilm  unnamed          37   0.81   0.52   0.68   0.40
+minilm  reworded         17   0.41   0.28   0.24   0.16
+minilm  cross_article    13   1.00   0.82   1.00   0.68
+minilm  filtered         12   0.67   0.66   0.67   0.54
+bge     answerable       96   0.84   0.70   0.77   0.62
+bge     named            17   1.00   0.93   0.94   0.82
+bge     unnamed          37   0.84   0.71   0.73   0.60
+bge     reworded         17   0.59   0.41   0.59   0.40
+bge     cross_article    13   1.00   0.76   0.92   0.67
+bge     filtered         12   0.83   0.68   0.75   0.62
+minilm  embed all chunks         158.9 s  (66 chunks/s)
+bge     embed all chunks         309.4 s  (34 chunks/s)
+minilm  embed one question     median    7.01 ms  p95    8.44 ms  (n=510)
+minilm  database search        median    1.73 ms  p95    8.41 ms  (n=510)
+bge     embed one question     median   13.97 ms  p95   16.24 ms  (n=510)
+bge     database search        median    1.87 ms  p95    3.71 ms  (n=510)
+Wrote results to ~\Desktop\mariadb-full-check\repo\results
+==> Transaction and foreign key demo  (at 925 s)
+Start: {'articles': 291, 'chunks': 10417, 'categories': 2066}
+Question: 'Which comet sings in radio waves?'
+1. INSERT a chunk with its vector, then ROLLBACK
+  before the transaction:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+  inserted temporary article id 292 and one chunk (not committed)
+  same session, before COMMIT:
+    1. Demo article (temporary, demo_transactions.py)  (distance 0.289)
+    2. Comet nucleus  (distance 0.344)
+    3. Comet  (distance 0.348)
+  second session, same moment:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+  counts in the transaction: {'articles': 292, 'chunks': 10418, 'categories': 2066}
+  ROLLBACK
+  after ROLLBACK:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+  counts after ROLLBACK: {'articles': 291, 'chunks': 10417, 'categories': 2066}
+  a top-10 search after ROLLBACK returns 10 rows (no stale index entry)
+2. ON DELETE RESTRICT and the correct delete order
+  committed temporary article id 293 with 1 chunk and 1 category: {'articles': 292, 'chunks': 10418, 'categories': 2067}
+  vector search now:
+    1. Demo article (temporary, demo_transactions.py)  (distance 0.289)
+    2. Comet nucleus  (distance 0.344)
+    3. Comet  (distance 0.348)
+  DELETE FROM articles WHERE id = 293  (chunks still exist)
+  -> blocked, error 1451: Cannot delete or update a parent row: a foreign key constraint fails (`wikipedia`.`chunks`, CONSTRAINT `fk_chu...
+  counts after the blocked delete: {'articles': 292, 'chunks': 10418, 'categories': 2067}
+  correct order, in one transaction:
+    DELETE FROM chunks WHERE article_id = 293  -> 1 row(s)
+    DELETE FROM articles WHERE id = 293  -> 1 row(s) (its category goes by CASCADE; that table has no vector index)
+    COMMIT
+  vector search now:
+    1. Comet nucleus  (distance 0.344)
+    2. Comet  (distance 0.348)
+    3. Comet  (distance 0.351)
+End: {'articles': 291, 'chunks': 10417, 'categories': 2066}
+Counts equal the start; a top-10 search returns 10 rows.
+==> Bug reproductions  (at 937 s)
+==> Copy-paste SQL examples (README)  (at 939 s)
++----------------+----------+--------------------------------------------------------------+
+| title          | distance | passage                                                      |
++----------------+----------+--------------------------------------------------------------+
+| Europa (moon)  |    0.000 | surface striated by light tan cracks and streaks; the surfac |
+| Galilean moons |    0.102 | and smoothness of the surface have led to the hypothesis tha |
+| Io (moon)      |    0.112 | rock under the surface. The movement of this magma would gen |
+| Europa (moon)  |    0.120 | decay ==== In addition to tidal heating, the interior of Eur |
+| Europa (moon)  |    0.135 | lacks volcanic hydrothermal activity, a 2016 NASA study foun |
++----------------+----------+--------------------------------------------------------------+
++-----------------+------------+----------+
+| title           | word_count | distance |
++-----------------+------------+----------+
+| Moons of Saturn |       7100 |    0.172 |
+| Enceladus       |       7784 |    0.183 |
+| Moons of Saturn |       7100 |    0.192 |
+| Enceladus       |       7784 |    0.192 |
+| Enceladus       |       7784 |    0.197 |
++-----------------+------------+----------+
++----------------------+----------+
+| title                | distance |
++----------------------+----------+
+| Ceres (dwarf planet) |    0.152 |
+| Solar System         |    0.156 |
+| Triton (moon)        |    0.160 |
+| Ceres (dwarf planet) |    0.169 |
+| Moons of Saturn      |    0.172 |
++----------------------+----------+
++----------------+-----------+-------------+--------------+
+| title          | rrf_score | vector_rank | keyword_rank |
++----------------+-----------+-------------+--------------+
+| Europa (moon)  |    0.0315 |           1 |            6 |
+| Galilean moons |    0.0286 |           2 |           20 |
+| Europa (moon)  |    0.0280 |           6 |           18 |
+| Europa (moon)  |    0.0272 |           9 |           19 |
+| Europa (moon)  |    0.0271 |          11 |           17 |
++----------------+-----------+-------------+--------------+
++------+-------------+--------+-------+---------------+---------------+---------+------+------+-------+
+| id   | select_type | table  | type  | possible_keys | key           | key_len | ref  | rows | Extra |
++------+-------------+--------+-------+---------------+---------------+---------+------+------+-------+
+|    1 | SIMPLE      | chunks | index | NULL          | idx_embedding | 1538    | NULL | 5    |       |
++------+-------------+--------+-------+---------------+---------------+---------+------+------+-------+
+==> Database size  (at 939 s)
++--------------------------------------------+---------+
+| part                                       | size_mb |
++--------------------------------------------+---------+
+| articles: table + B-tree indexes           |    16.0 |
+| article_categories: table + B-tree indexes |     0.3 |
+| article_links: table + B-tree indexes      |    13.0 |
+| chunks: FULLTEXT index                     |    20.6 |
+| chunks: table + B-tree indexes             |    36.0 |
+| chunks: vector index (HNSW)                |    19.0 |
+| NULL                                       |   105.0 |
++--------------------------------------------+---------+
+==> Charts  (at 939 s)
+Wrote ~\Desktop\mariadb-full-check\repo\docs\eval_quality.png
+Wrote ~\Desktop\mariadb-full-check\repo\docs\eval_latency.png
+Wrote ~\Desktop\mariadb-full-check\repo\docs\eval_unanswerable.png
+Wrote ~\Desktop\mariadb-full-check\repo\docs\model_comparison.png
+Wrote ~\Desktop\mariadb-full-check\repo\docs\index_params.png
+Done in 943 s. Review the changes with: git diff --stat
+--> exit 0, 943 s
+warning: in the working copy of 'results/db_size.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'results/example_queries.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'results/repro/11.8.9-repro_alter_fk_vector_index.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'results/repro/11.8.9-repro_cascade_vector_index.txt', LF will be replaced by CRLF the next time Git touches it
+ docs/eval_latency.png                              |  Bin 49388 -> 50596 bytes
+ docs/eval_quality.png                              |  Bin 62444 -> 60832 bytes
+ docs/eval_unanswerable.png                         |  Bin 44025 -> 35287 bytes
+ docs/index_params.png                              |  Bin 94644 -> 91634 bytes
+ docs/model_comparison.png                          |  Bin 60515 -> 56544 bytes
+ results/db_size.txt                                |    6 +-
+ results/demo_transactions.txt                      |   10 +-
+ results/environment.json                           |   27 +-
+ results/eval_confidence.csv                        |   14 +-
+ results/eval_per_question.csv                      |  534 +--
+ results/eval_summary.csv                           |   50 +-
+ results/fast_path.csv                              |   20 +-
+ results/index_builds.csv                           |   24 +-
+ results/index_builds_cache16.csv                   |    6 +-
+ results/index_builds_cache64.csv                   |    6 +-
+ results/index_params.csv                           |  156 +-
+ results/index_params_cache16.csv                   |   48 +-
+ results/index_params_cache64.csv                   |   48 +-
+ results/latency_samples.csv                        | 4080 ++++++++++----------
+ results/latency_summary.csv                        |   10 +-
+ results/model_comparison.csv                       |   24 +-
+ results/model_comparison_per_question.csv          |  408 +-
+ results/model_comparison_timing.csv                |   12 +-
+ .../repro/11.8.9-repro_alter_fk_vector_index.txt   |   12 +-
+ 24 files changed, 2749 insertions(+), 2746 deletions(-)
+=================== Web app in Docker (first build takes several minutes)  (22:04:24)
+$ docker compose up -d --build
+ Image mariadb-hackathon-2026-web Building
+ Image fullcheck-reader-init Building
+ Image mariadb-hackathon-2026-web Built
+ Image fullcheck-reader-init Built
+ Container fullcheck-mariadb-1 Running
+ Container fullcheck-reader-init-1 Creating
+ Container fullcheck-reader-init-1 Created
+ Container fullcheck-app-1 Creating
+ Container fullcheck-app-1 Created
+ Container fullcheck-mariadb-1 Waiting
+ Container fullcheck-mariadb-1 Healthy
+ Container fullcheck-reader-init-1 Starting
+ Container fullcheck-reader-init-1 Started
+ Container fullcheck-reader-init-1 Waiting
+ Container fullcheck-reader-init-1 Exited
+ Container fullcheck-app-1 Starting
+ Container fullcheck-app-1 Started
+--> exit 0, 282 s
+{"status":"ready","database":"11.8.9-MariaDB-ubu2404","model":"BAAI/bge-small-en-v1.5","ef_search":40}
+{"data_version":"52a466ba0ed5","question":"Which moons may have liquid water under the ice?","mode":"vector","limit":3,"group_by_article":false,"filters":{"category":null,"min_words":null,"edited_after":null,"linked_from":null},"ef_search":40,"timings":{"embed_ms":15.433,"embed_cached":false,"search_ms":34.228,"di ... (truncated)
+NAME                  IMAGE                                                                                    COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+fullcheck-app-1       mariadb-hackathon-2026-web                                                               "python src/web/serv…"   app       12 seconds ago   Up 11 seconds (healthy)   127.0.0.1:8017->8000/tcp
+fullcheck-mariadb-1   mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443   "docker-entrypoint.s…"   mariadb   28 minutes ago   Up 28 minutes (healthy)   127.0.0.1:3317->3306/tcp
+IMAGE                               ID             DISK USAGE   CONTENT SIZE   EXTRA
+mariadb-hackathon-2026-web:latest   65463bd3ec51       2.27GB          523MB   U
+=================== Clean up (removes this check's containers and volume, keeps the log)  (22:09:17)
+ Container fullcheck-app-1 Stopping
+ Container fullcheck-app-1 Stopped
+ Container fullcheck-app-1 Removing
+ Container fullcheck-app-1 Removed
+ Container fullcheck-reader-init-1 Stopping
+ Container fullcheck-reader-init-1 Stopped
+ Container fullcheck-reader-init-1 Removing
+ Container fullcheck-reader-init-1 Removed
+ Container fullcheck-mariadb-1 Stopping
+ Container fullcheck-mariadb-1 Stopped
+ Container fullcheck-mariadb-1 Removing
+ Container fullcheck-mariadb-1 Removed
+ Network fullcheck_default Removing
+ Volume fullcheck_mariadb_data Removing
+ Volume fullcheck_mariadb_socket Removing
+ Volume fullcheck_mariadb_data Removed
+ Volume fullcheck_mariadb_socket Removed
+ Network fullcheck_default Removed
+ALL DONE. Log: ~/Desktop/mariadb-full-check/full_check.log

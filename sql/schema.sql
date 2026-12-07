@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     -- M=16: recall@10 0.987 at ef_search 40 and little spread between
     -- builds (README, "Index settings"). search.py sets ef_search 40.
     VECTOR INDEX idx_embedding (embedding) M=16 DISTANCE=cosine,
-    -- Keyword index, used only as a baseline in src/evaluate_search.py.
+    -- Keyword index: the FULLTEXT baseline in src/evaluate_search.py and the
+    -- keyword half of hybrid search (search.py --hybrid, the web app).
     FULLTEXT INDEX ft_content (content)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
