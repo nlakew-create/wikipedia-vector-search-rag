@@ -11,23 +11,7 @@ jobs:
       TEST_DB_HOST: 127.0.0.1
       TEST_DB_PORT: "3306"
       TEST_DB_USER: test
-      TEST_DB_PASSWORD: ci-test-only-for-this-job
       TEST_DB_NAME: wikitest
-    services:
-      mariadb:
-        # The exact image the project was developed and measured on
-        # (same digest as compose.yaml).
-        image: mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
-        env:
-          MARIADB_ROOT_PASSWORD: ci-root-only-for-this-job
-          MARIADB_DATABASE: wikitest
-          MARIADB_USER: test
-          MARIADB_PASSWORD: ci-test-only-for-this-job
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -36,12 +20,30 @@ jobs:
       # Only what the tests import: no embedding model, no torch. The
       # integration test uses precomputed vectors (tests/fixtures/).
       - run: python -m pip install -r requirements-test.txt
-      # The service is started with a health check, and we also wait until a
-      # real query works (the fixture retries too; this gives a clear error).
+      # MariaDB for the integration tests. The passwords are generated for
+      # each run, masked in the log, and the container is discarded with the
+      # runner, so no credential is written in this file.
+      - name: Start MariaDB with throwaway passwords
+        run: |
+          TEST_DB_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$TEST_DB_PASSWORD"
+          echo "TEST_DB_PASSWORD=$TEST_DB_PASSWORD" >> "$GITHUB_ENV"
+          # The exact image the project was developed and measured on
+          # (same digest as compose.yaml).
+          docker run -d --name mariadb-test -p 3306:3306 \
+            -e MARIADB_ROOT_PASSWORD="$(openssl rand -hex 24)" \
+            -e MARIADB_DATABASE=wikitest \
+            -e MARIADB_USER=test \
+            -e MARIADB_PASSWORD="$TEST_DB_PASSWORD" \
+            --health-cmd="healthcheck.sh --connect --innodb_initialized" \
+            --health-interval=5s --health-timeout=5s --health-retries=20 \
+            mariadb:11.8.9@sha256:6a4b3c20cffebc8b2d9248924f6a63285176c15a532b8e4840b8804e1c2c0443
+      # Wait for the health check, then until a real query works (the
+      # fixture retries too; this gives a clear error).
       - name: Wait for MariaDB
         run: |
-          for i in $(seq 1 60); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' "${{ job.services.mariadb.id }}")" = healthy ] && break
+          for i in $(seq 1 90); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' mariadb-test)" = healthy ] && break
             sleep 1
           done
           python tests/dbwait.py
