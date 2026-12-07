@@ -24,8 +24,9 @@ from urllib.request import Request, urlopen
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 API_URL = "https://en.wikipedia.org/w/api.php"
 USER_AGENT = (
-    "MariaDBHackathon2026/0.2 "
-    "(https://github.com/nlakew-create/mariadb-hackathon-2026)"
+    "WikipediaVectorSearchRAG/0.2 "
+    "(https://github.com/nlakew-create/wikipedia-vector-search-rag; "
+    "student project, contact through GitHub issues)"
 )
 
 
