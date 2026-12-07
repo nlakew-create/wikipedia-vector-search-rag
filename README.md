@@ -108,6 +108,23 @@ If you generated embeddings with an older checkout, rerun
 `python src/chunk_articles.py` and `python src/embed_chunks.py` before
 running `python src/import_chunks.py` again.
 
+**Windows with Git Bash.** If you would rather not open a WSL terminal, Git Bash
+(installed with Git for Windows) also works. Docker Desktop must be running before you
+start. Use Python 3.12 (`winget install Python.Python.3.12`, then reopen the terminal).
+From the repository folder, in Git Bash:
+
+```bash
+py -3.12 -m venv .venv
+source .venv/Scripts/activate
+python -m pip install -r requirements.txt
+cp .env.example .env        # then replace all three password placeholders
+bash scripts/setup.sh
+```
+
+Run `bash scripts/setup.sh` in Git Bash, not in PowerShell: PowerShell's `bash`
+starts WSL, and fails with `execvpe(/bin/bash) failed` if no WSL Linux distribution
+is installed.
+
 If port 3306 is in use on your machine, set `DB_PORT` in `.env`. To run a second copy
 next to an existing one, also set `COMPOSE_PROJECT_NAME=<another name>` in `.env`. The
 copy then gets its own container and volume.
@@ -218,6 +235,13 @@ a lot) and `playwright-core`:
   volume (for example to `tc.log.bad`) and start again. Check the tables with
   `CHECK TABLE`. If they are not OK, run `docker compose down -v` and
   `bash scripts/setup.sh`.
+
+- **Docker is not running (Windows).** `setup.sh` stops with `failed to connect to the
+  docker API at npipe:////./pipe/dockerDesktopLinuxEngine`. Start Docker Desktop,
+  wait until it reports that it is running, then run the script again.
+- **`Unknown column` while importing after you update the code.** The Docker volume
+  still holds an older schema. Run `docker compose down -v`, then
+  `bash scripts/setup.sh`. This deletes the local database, which the script rebuilds.
 
 ## Architecture
 
