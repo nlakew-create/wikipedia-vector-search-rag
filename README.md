@@ -906,17 +906,16 @@ docs/                       charts, MariaDB Jira drafts
 ```
 
 ## Team
-Hillary Ssemanda
 
-Kelly Ndungu
+- Hillary Ssemanda
+- Kelly Ndungu
+- Nahom Tesfaye
+- Nathan Lakew
 
-Nahom tesfaye
-
-Nathan Lakew
-
-
-We built this with help from Claude, an AI assistant. Under our direction it drafted the evaluation questions, questions and answers based on the extracted articles for testing purposes and running the tests as an external user. we also used claude to draft the CSV files after the runs done as well as creating the CSV diagrams
-
+We built this with help from Claude, an AI assistant. Under our direction it
+drafted the evaluation questions and answers from the extracted articles, ran
+the tests as an external user would, drafted the CSV result files after the
+runs, and made the charts from those CSV files.
 
 ## License
 
